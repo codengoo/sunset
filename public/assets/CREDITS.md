@@ -18,3 +18,4 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 - Reed Roof 03 — Rob Tuytel — https://polyhaven.com/a/reed_roof_03 — CC0 1.0
 - Raw Plank Wall — Dimitrios Savva — https://polyhaven.com/a/raw_plank_wall — CC0 1.0
 - Bark Willow 02 — Charlotte Baglioni — https://polyhaven.com/a/bark_willow_02 — CC0 1.0
+- Concrete Layers 02 — Rob Tuytel — https://polyhaven.com/a/concrete_layers_02 — CC0 1.0

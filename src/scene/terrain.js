@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { fbm } from './util.js';
 import { DIRT, SUMMIT, pathCut, pathDist, pathType } from './route.js';
+import { matte, pbrMat } from './props.js';
 
 export const IC = new THREE.Vector2(150, 0); // tâm đảo chính
 function hRaw(x, z) {
@@ -172,14 +173,26 @@ export function addLighthouse(scene) {
     lhx = 60,
     lhz = -58,
     lhy = hAt(lhx, lhz);
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2, 14, 24), new THREE.MeshStandardMaterial({ color: 0xf2eee6, roughness: 0.6 }));
+  // thân bê tông đổ khuôn (Concrete Layers 02, CC0): sơn trắng / đỏ đã cũ, vân lớp ván khuôn chạy ngang, mờ
+  // UV theo mét: texture ~2m, quanh thân lặp 5 lần, dọc thân theo chiều cao
+  const cyl = (rt, rb, h) => {
+    const g = new THREE.CylinderGeometry(rt, rb, h, 32),
+      uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 5, (uv.getY(i) * h) / 2);
+    return g;
+  };
+  const paint = { sat: 0.12, k: 1, moss: 0.05, rough: 0.8, env: 0.35 };
+  const white = matte(pbrMat('concrete_layers_02', 1024, 1), paint);
+  white.color.setRGB(3.2, 3.15, 3.0);
+  const tower = new THREE.Mesh(cyl(1.3, 2, 14), white);
   tower.position.y = 7;
   // hai vành đỏ (bán kính theo độ thon của tháp + 2cm) + ban công quanh đèn
-  const red = new THREE.MeshStandardMaterial({ color: 0xb2352a, roughness: 0.6 });
+  const red = matte(pbrMat('concrete_layers_02', 1024, 1), { ...paint, sat: 0 });
+  red.color.setRGB(2.2, 0.2, 0.13);
   const rAt = (y) => 2 - (0.7 * y) / 14 + 0.02;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(rAt(7.2), rAt(4.8), 2.4, 24), red);
+  const band = new THREE.Mesh(cyl(rAt(7.2), rAt(4.8), 2.4), red);
   band.position.y = 6;
-  const band2 = new THREE.Mesh(new THREE.CylinderGeometry(rAt(11.6), rAt(10), 1.6, 24), red);
+  const band2 = new THREE.Mesh(cyl(rAt(11.6), rAt(10), 1.6), red);
   band2.position.y = 10.8;
   const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.18, 24), new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.6 }));
   deck.position.y = 14;

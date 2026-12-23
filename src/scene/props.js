@@ -56,8 +56,13 @@ export function matte(mat, o = {}) {
   mat.onBeforeCompile = (sh, r) => {
     if (ob) ob.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
+      // khử màu riêng ảnh texture rồi mới nhân màu vật liệu (để màu nhuộm như đỏ / vàng nâu không bị mất)
       .replace('#include <map_fragment>', `#include <map_fragment>
-{float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=mix(vec3(l)*vec3(${tint.map(f)}),diffuseColor.rgb,${f(sat)});}`)
+#ifdef USE_MAP
+{float l=dot(sampledDiffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=diffuse*mix(vec3(l)*vec3(${tint.map(f)}),sampledDiffuseColor.rgb,${f(sat)});}
+#else
+{float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=mix(vec3(l)*vec3(${tint.map(f)}),diffuseColor.rgb,${f(sat)});}
+#endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor=max(roughnessFactor,${f(rough)});`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
