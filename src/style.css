@@ -1,0 +1,102 @@
+html,body{margin:0;height:100%;background:#05070d;color:#fff}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;overflow:hidden}
+button,select,input{font-family:inherit}
+.sx{position:relative;height:100vh;height:100dvh;overflow:hidden;background:#05070d;color:#fff;user-select:none;-webkit-user-select:none}
+.sx>canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.sx>canvas:active{cursor:grabbing}
+.glass{background:rgba(12,16,30,.42);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(255,255,255,.12);border-radius:16px}
+:focus-visible{outline:2px solid #ffb27a;outline-offset:2px}
+
+/* ---- Thanh trên ---- */
+.top{position:absolute;left:16px;right:16px;top:16px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;pointer-events:none;transition:right .3s}
+.top>*{pointer-events:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px;max-width:60%}
+.chip{border:0;background:transparent;color:rgba(255,255,255,.8);border-radius:99px;padding:7px 14px;font-weight:500;font-size:13px;cursor:pointer;transition:.2s}
+.chip:hover{background:rgba(255,255,255,.1);color:#fff}
+.chip.on{background:linear-gradient(135deg,#ff9a4d,#ff5e3a);color:#fff;box-shadow:0 4px 18px rgba(255,110,60,.45)}
+.hero{padding:14px 18px;text-align:right;min-width:210px;max-width:380px}
+.hero .t{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.hero .v{font-size:52px;font-weight:700;line-height:1.05;background:linear-gradient(180deg,#ffd9a8,#ff7a3d);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+.hero .s{font-size:12.5px;color:rgba(255,255,255,.72);margin-top:2px;line-height:1.45}
+.cd{display:inline-block;margin-top:8px;background:rgba(255,122,61,.18);border:1px solid rgba(255,138,77,.35);color:#ffd2b3;border-radius:99px;padding:4px 12px;font-size:12.5px}
+.clock{position:absolute;left:50%;top:18px;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.clock b{display:block;font-size:30px;font-weight:300;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.clock span{font-size:12px;color:rgba(255,255,255,.8)}
+
+/* ---- Bảng điều khiển dưới ---- */
+.bot{position:absolute;left:16px;right:16px;bottom:16px;padding:14px 16px 12px;transition:right .3s}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px;padding-right:36px}
+.st{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.st b{display:block;font-size:19px;font-weight:600;letter-spacing:0;text-transform:none;color:#fff;margin-top:2px;font-variant-numeric:tabular-nums}
+.st.gold b{color:#ffc46b}.st.blue b{color:#9db8ff}
+.rows{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 20px}
+.row{display:flex;align-items:center;gap:10px;font-size:12px;color:rgba(255,255,255,.7)}
+.row b{min-width:52px;text-align:right;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;background:rgba(255,255,255,.2);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,122,61,.45);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,122,61,.45);cursor:pointer}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px #ffb27a}
+#time{background:linear-gradient(90deg,#1b2350,#3a4a8f 22%,#ff9a5a 28%,#9fd0ff 40%,#9fd0ff 62%,#ff8a4a 74%,#3a4a8f 80%,#1b2350)}
+.mini-b{position:absolute;right:10px;top:10px;padding:2px 9px}
+.bot.mini .stats,.bot.mini .row:not(:first-child){display:none}
+.bot.mini .btns>:not(#bPanel){display:none}
+.bot.mini .rows{grid-template-columns:1fr;padding-right:40px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.btns .sp{flex:1}
+.tg{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:10px;padding:6px 12px;font-weight:500;font-size:12.5px;cursor:pointer;transition:.2s}
+.tg:hover{background:rgba(255,255,255,.14)}
+.tg[aria-pressed=true],.tg[aria-expanded=true].acc{background:rgba(255,122,61,.25);border-color:#ff8a4d}
+.tg.acc{border-color:rgba(255,138,77,.55)}
+select.tg{padding:5px 8px}
+select.tg option{background:#141a2e;color:#fff}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:rgba(255,255,255,.6);pointer-events:none}
+
+/* ---- Bảng biểu đồ ---- */
+.panel{position:absolute;top:16px;right:16px;bottom:16px;width:min(560px,calc(100% - 32px));box-sizing:border-box;padding:14px 18px 18px;overflow-y:auto;overscroll-behavior:contain;
+ background:rgba(10,14,28,.62);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;animation:pin .25s ease-out}
+@keyframes pin{from{opacity:0;transform:translateX(24px)}}
+.panel[hidden]{display:none}
+.sx.has-panel .top,.sx.has-panel .bot{right:calc(min(560px,100% - 32px) + 32px)}
+.sx.has-panel .clock{left:calc((100% - min(560px,100% - 32px) - 16px)/2)}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ph h2{font-size:15px;font-weight:600;margin:0;letter-spacing:.02em}
+.tg.x{padding:4px 10px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:12.5px;color:rgba(255,255,255,.7)}
+.tools label{display:flex;align-items:center;gap:6px}
+#msg{color:#ffb27a}
+.wrap{position:relative}
+#cv,#arc{width:100%;display:block;border-radius:10px;font-size:12px;fill:rgba(255,255,255,.62);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#cv{cursor:ew-resize}#arc{cursor:pointer}
+#cv.drag,#arc.drag{cursor:grabbing}[data-g]{cursor:grab}
+#hd,#ga,#gb,#sd{outline:none}
+#hd:focus-visible circle,#ga:focus-visible,#gb:focus-visible,#sd:focus-visible{stroke:#fff;stroke-width:4}
+.tip{position:absolute;pointer-events:none;background:rgba(6,9,20,.92);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:12.5px;padding:6px 9px;border-radius:8px;display:none;white-space:nowrap;line-height:1.45}
+.leg{display:flex;gap:6px 16px;font-size:12.5px;color:rgba(255,255,255,.7);margin:10px 0 0;flex-wrap:wrap}
+.leg i{display:inline-block;width:16px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle;border:1px solid rgba(255,255,255,.12)}
+.rng{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;margin-top:16px;font-size:12.5px;color:rgba(255,255,255,.7)}
+.rng b{color:#fff}
+.ystats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.yst{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:9px 11px;font-size:12px;color:rgba(255,255,255,.65)}
+.yst b{display:block;font-size:19px;font-weight:600;color:#fff;margin-top:2px;font-variant-numeric:tabular-nums}
+.yst small{display:block;margin-top:2px}
+.lat{display:flex;align-items:center;gap:10px;font-size:12.5px;color:rgba(255,255,255,.7);margin-top:14px}
+.lat b{color:#fff;min-width:48px;text-align:right}
+.arcp{margin-top:18px;border-top:1px solid rgba(255,255,255,.1);padding-top:14px}
+.arch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.arch h3{font-size:14px;font-weight:600;margin:0}
+.arci{font-size:12.5px;color:rgba(255,255,255,.7);margin:4px 0 10px}
+
+@media (max-width:1100px){
+ .sx.has-panel .top,.sx.has-panel .bot{right:16px}
+ .sx.has-panel .clock{left:50%}
+ .panel{top:auto;left:16px;right:16px;width:auto;height:min(72%,720px);animation-name:pup}
+ @keyframes pup{from{opacity:0;transform:translateY(24px)}}
+}
+@media (max-width:640px){
+ .stats{grid-template-columns:repeat(3,1fr)}.rows{grid-template-columns:1fr}.chips{max-width:100%}
+ .top{flex-direction:column}.hero{text-align:left;max-width:none}.clock{display:none}
+ .panel{left:8px;right:8px;bottom:8px;height:80%;padding:12px}
+ .ystats{gap:6px}.yst{padding:8px;font-size:11.5px}.yst b{font-size:16px}
+ .chip,.tg{min-height:34px}.tip{white-space:normal;max-width:220px}
+}
+@media (min-width:1101px) and (max-width:1380px){.sx.has-panel .clock{display:none}}
