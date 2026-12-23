@@ -1,0 +1,278 @@
+/* Đường mòn: dải đất/sỏi bám địa hình, đá lát + bậc đá chỗ dốc, đá viền, đèn đá, cọc gỗ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DIRT, ROUTES, STONE } from './route.js';
+import { meshH } from './terrain.js';
+import { mulberry32, rngKit } from './rng.js';
+import { tex } from './util.js';
+
+function groundTex(kind) {
+  const K = rngKit(mulberry32(kind == DIRT ? 5 : 6));
+  return tex(128, 256, (g, w, h) => {
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const u = x / (w - 1),
+          edge = Math.min(u, 1 - u) * 2, // 0 ở mép, 1 ở giữa
+          n = K.rng(),
+          o = (y * w + x) * 4;
+        // mép lởm chởm: alpha theo nhiễu
+        const rag = 0.18 + 0.22 * Math.sin(y * 0.21 + Math.sin(y * 0.047) * 4) * Math.sin(y * 0.09 + 1.3) + (n - 0.5) * 0.12;
+        const a = edge > rag ? 255 : 0;
+        if (kind == DIRT) {
+          const b = 0.75 + 0.35 * n + (edge < 0.45 ? 0.1 : 0);
+          img.data[o] = 112 * b;
+          img.data[o + 1] = 84 * b;
+          img.data[o + 2] = 56 * b;
+        } else {
+          const b = 0.7 + 0.45 * n;
+          img.data[o] = 92 * b;
+          img.data[o + 1] = 86 * b;
+          img.data[o + 2] = 76 * b;
+        }
+        img.data[o + 3] = a;
+      }
+    g.putImageData(img, 0, 0);
+    // vệt bánh/chân, sỏi to
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = kind == DIRT ? `rgba(60,42,26,${K.r(0.1, 0.35)})` : `rgba(${K.r(100, 140)},${K.r(95, 132)},${K.r(85, 120)},${K.r(0.4, 0.9)})`;
+      g.globalCompositeOperation = 'source-atop';
+      g.beginPath();
+      g.ellipse(K.r(20, 108), K.r(0, 256), K.r(1, 4), K.r(1, 3), K.r(0, 3), 0, 6.283);
+      g.fill();
+    }
+  });
+}
+
+/** Dải mặt đường bám đúng lưới tam giác địa hình */
+function ribbon(R, width, lift) {
+  const pts = R.pts.filter((_, i) => i % 2 == 0),
+    C = 7,
+    pos = [],
+    uv = [],
+    idx = [];
+  pts.forEach((p, i) => {
+    const nx = -p.tz,
+      nz = p.tx;
+    for (let c = 0; c < C; c++) {
+      const u = c / (C - 1),
+        o = (u - 0.5) * width,
+        x = p.x + nx * o,
+        z = p.z + nz * o;
+      pos.push(x, meshH(x, z) + lift, z);
+      uv.push(u, p.s / 3);
+    }
+    if (i)
+      for (let c = 0; c < C - 1; c++) {
+        const a = (i - 1) * C + c,
+          b = a + C;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Hòn đá dẹt không đều (lăng trụ 7 cạnh, đỉnh rung) */
+function flagGeo(seed) {
+  const K = rngKit(mulberry32(seed));
+  const g = new THREE.CylinderGeometry(0.5, 0.52, 1, 7, 1);
+  const p = g.attributes.position;
+  const jit = Array.from({ length: 8 }, () => K.r(0.72, 1.12));
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      a = Math.atan2(z, x),
+      k = jit[Math.round(((a + Math.PI) / 6.283) * 7) % 7];
+    p.setXYZ(i, x * k, p.getY(i) + (p.getY(i) > 0 ? K.r(-0.06, 0.06) : 0), z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export function addPaths(scene) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const K = rngKit(mulberry32(808));
+  const _m = new THREE.Matrix4(),
+    _q = new THREE.Quaternion(),
+    _p = new THREE.Vector3(),
+    _s = new THREE.Vector3(),
+    _e = new THREE.Euler(),
+    _c = new THREE.Color();
+
+  for (const R of ROUTES) {
+    const m = new THREE.Mesh(
+      ribbon(R, R.width + 0.9, 0.035),
+      new THREE.MeshStandardMaterial({ map: groundTex(R.type), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    );
+    m.receiveShadow = true;
+    group.add(m);
+  }
+
+  /* --- Đường đá: đá lát chỗ thoải, bậc đá chỗ dốc --- */
+  const S = ROUTES.find((r) => r.type == STONE),
+    flags = [],
+    steps = [],
+    edges = [];
+  let lastS = -99,
+    lastStepH = null,
+    lastStepS = 0;
+  const hs = S.pts.map((p) => meshH(p.x, p.z));
+  for (let i = 4; i < S.pts.length - 4; i++) {
+    const p = S.pts[i],
+      grade = Math.abs(hs[i + 4] - hs[i - 4]) / 2;
+    const yaw = Math.atan2(p.tx, p.tz);
+    if (grade > 0.28) {
+      // bậc: mỗi khi đường lên thêm ~0.24m thì đặt một bậc, mặt bậc ngang bằng đất ở mép trên
+      if (lastStepH == null) {
+        lastStepH = hs[i];
+        lastStepS = p.s;
+      }
+      const rise = hs[i] - lastStepH;
+      if (Math.abs(rise) >= 0.24 || p.s - lastStepS > 1.4) {
+        const depth = p.s - lastStepS + 0.15,
+          back = S.pts[Math.max(0, i - Math.round((depth / 0.25) * 0.5))];
+        const top = Math.max(hs[i], lastStepH) + 0.06;
+        steps.push({ x: back.x, z: back.z, y: top, yaw, depth, w: S.width * K.r(0.95, 1.05), c: K.r(0, 1) });
+        lastStepH = hs[i];
+        lastStepS = p.s;
+      }
+      lastS = p.s;
+    } else {
+      lastStepH = null;
+      if (p.s - lastS > 0.72) {
+        lastS = p.s;
+        const side = K.r(-0.35, 0.35),
+          sz = K.r(0.55, 0.8),
+          x = p.x - p.tz * side,
+          z = p.z + p.tx * side;
+        flags.push({ x, z, y: meshH(x, z), yaw: yaw + K.r(-0.4, 0.4), sx: sz * K.r(1, 1.4), sz, c: K.r(0, 1), tilt: K.r(-0.04, 0.04) });
+        // thỉnh thoảng thêm phiến nhỏ hai bên
+        if (K.rng() < 0.6) {
+          const o = (K.rng() < 0.5 ? -1 : 1) * K.r(0.65, 0.85),
+            x2 = p.x - p.tz * o,
+            z2 = p.z + p.tx * o,
+            s2 = K.r(0.3, 0.45);
+          flags.push({ x: x2, z: z2, y: meshH(x2, z2), yaw: K.r(0, 6), sx: s2 * 1.2, sz: s2, c: K.r(0, 1), tilt: 0 });
+        }
+      }
+    }
+    // đá viền hai bên
+    if (i % 5 == 0)
+      for (const sd of [-1, 1]) {
+        if (K.rng() < 0.25) continue;
+        const o = sd * (S.width * 0.5 + K.r(0.15, 0.35)),
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o;
+        edges.push({ x, z, y: meshH(x, z), s: K.r(0.18, 0.34), r: K.r(0, 6), c: K.r(0, 1) });
+      }
+  }
+  const stoneMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  const fg = flagGeo(3);
+  const flagM = new THREE.InstancedMesh(fg, stoneMat, flags.length);
+  flags.forEach((f, i) => {
+    _q.setFromEuler(_e.set(f.tilt, f.yaw, -f.tilt, 'YXZ'));
+    _m.compose(_p.set(f.x, f.y + 0.01, f.z), _q, _s.set(f.sx, 0.16, f.sz));
+    flagM.setMatrixAt(i, _m);
+    flagM.setColorAt(i, _c.setHSL(0.09 + f.c * 0.05, 0.08 + f.c * 0.06, 0.24 + f.c * 0.12, THREE.SRGBColorSpace));
+  });
+  const stepGeo = new THREE.BoxGeometry(1, 1, 1);
+  stepGeo.translate(0, -0.5, 0);
+  const stepM = new THREE.InstancedMesh(stepGeo, stoneMat, steps.length);
+  steps.forEach((s, i) => {
+    _q.setFromEuler(_e.set(0, s.yaw, 0));
+    _m.compose(_p.set(s.x, s.y, s.z), _q, _s.set(s.w, 0.7, s.depth));
+    stepM.setMatrixAt(i, _m);
+    stepM.setColorAt(i, _c.setHSL(0.08 + s.c * 0.04, 0.07 + s.c * 0.05, 0.22 + s.c * 0.1, THREE.SRGBColorSpace));
+  });
+  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+  const edgeM = new THREE.InstancedMesh(rockGeo, stoneMat, edges.length);
+  edges.forEach((r, i) => {
+    _q.setFromEuler(_e.set(r.r, r.r * 2, 0));
+    _m.compose(_p.set(r.x, r.y + r.s * 0.2, r.z), _q, _s.set(r.s * 1.3, r.s * 0.7, r.s));
+    edgeM.setMatrixAt(i, _m);
+    edgeM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.2 + r.c * 0.14, THREE.SRGBColorSpace));
+  });
+  for (const m of [flagM, stepM, edgeM]) {
+    m.castShadow = m.receiveShadow = true;
+    m.computeBoundingSphere();
+    group.add(m);
+  }
+
+  /* --- Đèn đá dọc đường đá, cọc gỗ dọc đường đất --- */
+  const lanternParts = [];
+  const add = (g, y) => {
+    g.translate(0, y, 0);
+    lanternParts.push(g);
+  };
+  add(new THREE.BoxGeometry(0.5, 0.18, 0.5), 0.09);
+  add(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 6), 0.53);
+  add(new THREE.BoxGeometry(0.42, 0.08, 0.42), 0.92);
+  add(new THREE.ConeGeometry(0.42, 0.28, 4), 1.37);
+  lanternParts[3].rotateY(Math.PI / 4);
+  const pillar = [-1, 1].flatMap((a) => [-1, 1].map((b) => new THREE.BoxGeometry(0.06, 0.3, 0.06).translate(a * 0.15, 1.11, b * 0.15)));
+  const lanternGeo = mergeGeometries([...lanternParts, ...pillar]);
+  const lampGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(0, 1.1, 0);
+  const lanterns = [];
+  let lastL = -12,
+    sideL = 1;
+  for (const p of S.pts) {
+    if (p.s - lastL < 17 || p.s < 6 || p.s > S.len - 6) continue;
+    lastL = p.s;
+    sideL = -sideL;
+    const o = sideL * (S.width * 0.5 + 0.75),
+      x = p.x - p.tz * o,
+      z = p.z + p.tx * o;
+    lanterns.push({ x, z, y: meshH(x, z), r: Math.atan2(p.tx, p.tz) });
+  }
+  const lanM = new THREE.InstancedMesh(lanternGeo, stoneMat, lanterns.length);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x3a3022, emissive: 0xffb860, emissiveIntensity: 0 });
+  const lampM = new THREE.InstancedMesh(lampGeo, lampMat, lanterns.length);
+  lanterns.forEach((l, i) => {
+    _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, l.r);
+    _m.compose(_p.set(l.x, l.y - 0.05, l.z), _q, _s.set(1, 1, 1));
+    lanM.setMatrixAt(i, _m);
+    lampM.setMatrixAt(i, _m);
+    lanM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.32, THREE.SRGBColorSpace));
+  });
+  lanM.castShadow = true;
+  group.add(lanM, lampM);
+
+  const D = ROUTES.find((r) => r.type == DIRT),
+    posts = [];
+  let lastP = -10;
+  for (const p of D.pts) {
+    if (p.s - lastP < 11 || p.s < 4) continue;
+    lastP = p.s;
+    for (const sd of [-1, 1]) {
+      if (K.rng() < 0.35) continue;
+      const o = sd * (D.width * 0.5 + 0.45),
+        x = p.x - p.tz * o,
+        z = p.z + p.tx * o;
+      posts.push({ x, z, y: meshH(x, z), h: K.r(0.7, 1.0), t: K.r(-0.08, 0.08) });
+    }
+  }
+  const postGeo = new THREE.CylinderGeometry(0.065, 0.08, 1, 6).translate(0, 0.5, 0);
+  const postM = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.95 }), posts.length);
+  posts.forEach((p, i) => {
+    _q.setFromEuler(_e.set(p.t, 0, -p.t));
+    _m.compose(_p.set(p.x, p.y - 0.15, p.z), _q, _s.set(1, p.h + 0.15, 1));
+    postM.setMatrixAt(i, _m);
+  });
+  postM.castShadow = true;
+  group.add(postM);
+
+  return {
+    group,
+    stats: { flags: flags.length, steps: steps.length, lanterns: lanterns.length, posts: posts.length },
+    /** Đèn đá sáng dần khi trời tối (0..1) */
+    setNight(k) {
+      lampMat.emissiveIntensity = k * 5;
+    },
+  };
+}

@@ -8,7 +8,9 @@ import { addSky } from './sky.js';
 import { createSunPath } from './sunPath.js';
 import { CAM0, IC, addIslets, addLighthouse, addTerrain, hAt } from './terrain.js';
 import { WIND } from './util.js';
-import { addVegetation } from './vegetation.js';
+import { addHut } from './hut.js';
+import { addPaths } from './paths.js';
+import { QUALITY, buildVegetation, layoutOf } from './vegetation.js';
 import { addSurf, addWater } from './water.js';
 
 const ss = THREE.MathUtils.smoothstep;
@@ -34,7 +36,9 @@ export function createScene(stage, { onFrame } = {}) {
   const { su, stars, twi, refreshEnv } = addSky(scene, renderer);
   const water = addWater(scene);
   addTerrain(scene);
-  const veg = addVegetation(scene);
+  let veg = null;
+  const paths = addPaths(scene);
+  addHut(scene);
   const { cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
   const birds = addBirds(scene);
@@ -135,6 +139,7 @@ export function createScene(stage, { onFrame } = {}) {
     stars.material.opacity = 1 - ss(alt, -12, -3);
     const night = 1 - ss(alt, -8, -1);
     lamp.material.emissiveIntensity = night * 6;
+    paths.setNight(1 - ss(alt, -6, 1));
     beam.intensity = night * 1800;
     const key = Math.round(alt * 2) + day * 1000;
     if (key !== lastEnvKey) {
@@ -144,16 +149,28 @@ export function createScene(stage, { onFrame } = {}) {
     return alt;
   }
 
-  /* Chất lượng: 'high' | 'low' */
-  let quality = 'high',
-    frame = 0;
+  /* Chất lượng: 'low' | 'mid' (mặc định) | 'high' */
+  let quality = null,
+    frame = 0,
+    stats = {};
   const waterBR = water.onBeforeRender;
   function setQuality(q) {
+    if (!QUALITY[q]) q = 'mid';
+    if (q == quality) return stats;
     quality = q;
-    const low = q == 'low';
+    const low = q == 'low',
+      high = q == 'high';
     renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 2));
     sunL.castShadow = !low;
-    veg.grass.count = low ? Math.round(veg.grass.userData.full / 5) : veg.grass.userData.full;
+    const ms = high ? 4096 : 2048;
+    if (sunL.shadow.mapSize.x != ms) {
+      sunL.shadow.mapSize.set(ms, ms);
+      if (sunL.shadow.map) {
+        sunL.shadow.map.dispose();
+        sunL.shadow.map = null;
+      }
+    }
+    sunL.shadow.radius = high ? 2 : 1;
     bloom.enabled = !low;
     // máy yếu: phản chiếu mặt biển vẽ lại cách 1 khung hình
     water.onBeforeRender = low
@@ -161,7 +178,17 @@ export function createScene(stage, { onFrame } = {}) {
           if (frame % 2 == 0) waterBR.apply(this, a);
         }
       : waterBR;
+    // dựng lại thực vật theo mức chi tiết
+    const t0 = performance.now();
+    if (veg) {
+      scene.remove(veg.group);
+      veg.dispose();
+    }
+    veg = buildVegetation(q);
+    scene.add(veg.group);
+    stats = { quality: q, ...veg.stats, ...paths.stats, buildMs: Math.round(performance.now() - t0) };
     resize();
+    return stats;
   }
 
   // phần bên phải bị bảng biểu đồ che: dời tâm phối cảnh sang trái để chân trời/mặt trời nằm giữa vùng còn thấy
@@ -214,5 +241,18 @@ export function createScene(stage, { onFrame } = {}) {
     });
   }
 
-  return { setSun, lookSun, setQuality, setInset, start, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
+  /** Chỉ để kiểm thử (?debug): đặt máy quay, đọc thống kê */
+  const debug = {
+    cam(px, py, pz, tx, ty, tz) {
+      goal = null;
+      cam.position.set(px, py, pz);
+      ctl.target.set(tx, ty, tz);
+      ctl.update();
+    },
+    stats: () => ({ ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    hAt,
+    find: (key, i = 0) => layoutOf(key)[i],
+    scene,
+  };
+  return { setSun, lookSun, setQuality, setInset, start, debug, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
 }

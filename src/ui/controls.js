@@ -147,13 +147,18 @@ export function initControls({ jump, lookSun, togglePlay, togglePath, setQuality
     e.currentTarget.setAttribute('aria-expanded', !m);
     e.currentTarget.title = m ? 'Mở rộng' : 'Thu gọn';
   };
-  const qBtn = $('bQ'),
-    showQ = (q) => {
-      qBtn.textContent = '⚙ Chất lượng: ' + (q == 'low' ? 'Thấp' : 'Cao');
-      qBtn.setAttribute('aria-pressed', q == 'low');
-    };
-  showQ(quality);
-  qBtn.onclick = () => showQ(setQuality());
+  const qSel = $('qSel');
+  qSel.value = quality;
+  // dựng lại cây cối mất một lúc: đổi chữ trước, dựng ở khung hình sau
+  qSel.onchange = () => {
+    qSel.disabled = true;
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        setQuality(qSel.value);
+        qSel.disabled = false;
+      }, 20)
+    );
+  };
 
   // công cụ biểu đồ (như bản gốc)
   $('tRise').onclick = () => {

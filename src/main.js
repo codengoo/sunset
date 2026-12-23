@@ -11,6 +11,8 @@ import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
 
 const $ = (id) => document.getElementById(id);
+// ?debug: đọc ngay lúc tải (URL sẽ được viết lại theo trạng thái)
+const DEBUG = new URLSearchParams(location.search).has('debug');
 const stage = $('stage');
 const store = {
   get: (k, d) => {
@@ -38,7 +40,14 @@ function vecAt(m) {
 let scene = null,
   play = false,
   showPath = false,
-  quality = store.get('sunset.q', 'high');
+  quality = (() => {
+    // ?q=low|mid|high (để thử) > lựa chọn đã lưu > mặc định "Vừa"; khóa cũ 'sunset.q' chỉ có low/high(=mặc định cũ)
+    const u = new URLSearchParams(location.search).get('q');
+    if (['low', 'mid', 'high'].includes(u)) return u;
+    const s = store.get('sunset.q2', null);
+    if (['low', 'mid', 'high'].includes(s)) return s;
+    return store.get('sunset.q', '') == 'low' ? 'low' : 'mid';
+  })();
 
 function updateScene(dayChanged) {
   const t = arcTime(),
@@ -126,10 +135,13 @@ initControls({
     updateScene(true);
     return showPath;
   },
-  setQuality: () => {
-    quality = quality == 'low' ? 'high' : 'low';
-    store.set('sunset.q', quality);
-    if (scene) scene.setQuality(quality);
+  setQuality: (q) => {
+    quality = q;
+    store.set('sunset.q2', quality);
+    if (scene) {
+      const st = scene.setQuality(quality);
+      console.info('[chất lượng]', st);
+    }
     return quality;
   },
   quality,
@@ -162,7 +174,8 @@ requestAnimationFrame(() =>
           if (play) setTime((arcTime() + dt * 0.04) % 1440);
         },
       });
-      if (quality == 'low') scene.setQuality('low');
+      scene.setQuality(quality);
+      if (DEBUG) window.__sx = scene.debug;
       syncInset();
       updateScene(true);
       lookSun(false);

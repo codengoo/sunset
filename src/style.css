@@ -100,3 +100,6 @@ select.tg option{background:#141a2e;color:#fff}
  .chip,.tg{min-height:34px}.tip{white-space:normal;max-width:220px}
 }
 @media (min-width:1101px) and (max-width:1380px){.sx.has-panel .clock{display:none}}
+.qsel{display:inline-flex;align-items:center;gap:6px;cursor:default}
+.qsel select{background:transparent;border:0;color:#fff;font:inherit;font-weight:600;cursor:pointer;padding:0 2px}
+.qsel select option{background:#141a2e}
