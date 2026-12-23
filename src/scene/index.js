@@ -1,0 +1,218 @@
+/* Ráp cảnh 3D: renderer, ánh sáng, máy quay, cập nhật theo vị trí mặt trời, vòng lặp, chất lượng */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { addBirds } from './birds.js';
+import { CL_DAY, CL_NIGHT, CL_ORG, CL_PINK, addClouds } from './clouds.js';
+import { createComposer } from './post.js';
+import { addSky } from './sky.js';
+import { createSunPath } from './sunPath.js';
+import { CAM0, IC, addIslets, addLighthouse, addTerrain, hAt } from './terrain.js';
+import { WIND } from './util.js';
+import { addVegetation } from './vegetation.js';
+import { addSurf, addWater } from './water.js';
+
+const ss = THREE.MathUtils.smoothstep;
+const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
+  FOG_S = new THREE.Color(1.1, 0.5, 0.26),
+  FOG_D = new THREE.Color(1.5, 1.7, 2.0),
+  FOG_B = new THREE.Color(0.25, 0.16, 0.3);
+const V3 = (v) => new THREE.Vector3(v.x, v.y, v.z);
+const cWarm = new THREE.Color(1, 0.42, 0.16),
+  cWhite = new THREE.Color(1, 0.96, 0.9);
+
+export function createScene(stage, { onFrame } = {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.5;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 80000);
+
+  const { su, stars, twi, refreshEnv } = addSky(scene, renderer);
+  const water = addWater(scene);
+  addTerrain(scene);
+  const veg = addVegetation(scene);
+  const { cloudU } = addClouds(scene);
+  const { surfU } = addSurf(scene);
+  const birds = addBirds(scene);
+  const { lamp, beam } = addLighthouse(scene);
+  scene.fog = new THREE.FogExp2(0x000000, 0.00032);
+  addIslets(scene);
+
+  /* Ánh sáng */
+  const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
+  scene.add(hemi);
+  const sunL = new THREE.DirectionalLight(0xffffff, 3);
+  sunL.castShadow = true;
+  sunL.shadow.mapSize.set(2048, 2048);
+  sunL.shadow.bias = -0.0004;
+  sunL.shadow.normalBias = 0.4;
+  Object.assign(sunL.shadow.camera, { left: -220, right: 220, top: 220, bottom: -220, near: 10, far: 1200 });
+  sunL.target.position.set(IC.x, 0, 0);
+  scene.add(sunL, sunL.target);
+
+  const path = createSunPath(scene);
+  const { composer, bloom, grade } = createComposer(renderer, scene, cam);
+
+  /* Máy quay */
+  cam.position.copy(CAM0);
+  const ctl = new OrbitControls(cam, renderer.domElement);
+  ctl.enableDamping = true;
+  ctl.dampingFactor = 0.06;
+  ctl.enablePan = false;
+  ctl.minDistance = 4;
+  ctl.maxDistance = 400;
+  ctl.rotateSpeed = 0.5;
+  let goal = null;
+  /** Quay máy về hướng mặt trời (v: {x,y,z} đơn vị). */
+  function lookSun(v, smooth = true) {
+    v = V3(v);
+    const dir = new THREE.Vector3(v.x, 0, v.z).normalize();
+    if (!isFinite(dir.x)) dir.set(-1, 0, 0);
+    goal = {
+      pos: CAM0.clone().addScaledVector(dir, -12).setY(CAM0.y + 3),
+      tgt: CAM0.clone()
+        .addScaledVector(dir, 40)
+        .setY(CAM0.y + 1 + 40 * Math.tan(Math.min(Math.max(v.y, 0), 0.2))),
+    };
+    if (!smooth) {
+      cam.position.copy(goal.pos);
+      ctl.target.copy(goal.tgt);
+      goal = null;
+    }
+  }
+
+  /* Cập nhật toàn cảnh theo hướng mặt trời */
+  const sunCol = new THREE.Color(),
+    tmpC = new THREE.Color();
+  let lastEnvKey = -999,
+    envDirty = true;
+  function setSun(v, day) {
+    v = V3(v);
+    const alt = Math.asin(Math.max(-1, Math.min(1, v.y))) / (Math.PI / 180);
+    su.sunPosition.value.copy(v);
+    water.material.uniforms.sunDirection.value.copy(v).normalize();
+    const day01 = ss(alt, -4, 10);
+    sunCol.copy(cWarm).lerp(cWhite, ss(alt, 1, 28));
+    sunL.color.copy(sunCol);
+    sunL.intensity = 3.2 * ss(alt, -1.5, 6);
+    sunL.position.copy(v).multiplyScalar(600).add(sunL.target.position);
+    water.material.uniforms.sunColor.value.copy(sunCol).multiplyScalar(ss(alt, -2, 3));
+    hemi.intensity = 0.04 + 0.4 * day01;
+    hemi.color.setRGB(0.55 + 0.2 * day01, 0.65 + 0.15 * day01, 1);
+    su.rayleigh.value = 2.4 + 1.2 * (1 - ss(alt, 0, 25));
+    su.mieCoefficient.value = 0.0025;
+    su.turbidity.value = 3 + 7 * (1 - ss(alt, 0, 30));
+    renderer.toneMappingExposure = 0.25 + 0.2 * ss(alt, 5, 40) + 0.12 * (1 - ss(alt, -8, 0));
+    {
+      const a = ss(alt, -8, 2),
+        b = ss(alt, 2, 20),
+        c = 1 - Math.abs(THREE.MathUtils.clamp((alt + 4) / 6, -1, 1));
+      scene.fog.color
+        .copy(FOG_N)
+        .lerp(FOG_B, c * 0.8)
+        .lerp(tmpC.copy(FOG_S).lerp(FOG_D, b), a);
+      water.material.uniforms.waterColor.value.setRGB(0.01 + 0.03 * b, 0.08 + 0.16 * b, 0.11 + 0.2 * b);
+    }
+    {
+      const L = ss(alt, -8, 2),
+        D = ss(alt, 2, 22);
+      cloudU.sunDir.value.copy(v);
+      cloudU.uLit.value.copy(CL_PINK).lerp(CL_ORG, ss(alt, -4, 1)).lerp(CL_DAY, D).multiplyScalar(L).add(CL_NIGHT);
+      cloudU.uShade.value.copy(scene.fog.color).multiplyScalar(0.55).add(CL_NIGHT);
+    }
+    twi.material.uniforms.sunDir.value.copy(v);
+    twi.material.uniforms.k.value = (1 - ss(alt, -3, 1.5)) * (0.12 + 0.88 * ss(alt, -17, -9));
+    twi.material.uniforms.night.value = 1 - ss(alt, -14, -6);
+    surfU.col.value
+      .copy(sunCol)
+      .multiplyScalar(0.25 + 1.6 * ss(alt, -2, 10))
+      .add(tmpC.copy(scene.fog.color).multiplyScalar(0.35));
+    grade.uniforms.warm.value = Math.max(0, 1 - Math.abs(alt - 2) / 10) * 0.8;
+    stars.material.opacity = 1 - ss(alt, -12, -3);
+    const night = 1 - ss(alt, -8, -1);
+    lamp.material.emissiveIntensity = night * 6;
+    beam.intensity = night * 1800;
+    const key = Math.round(alt * 2) + day * 1000;
+    if (key !== lastEnvKey) {
+      lastEnvKey = key;
+      envDirty = true;
+    }
+    return alt;
+  }
+
+  /* Chất lượng: 'high' | 'low' */
+  let quality = 'high',
+    frame = 0;
+  const waterBR = water.onBeforeRender;
+  function setQuality(q) {
+    quality = q;
+    const low = q == 'low';
+    renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 2));
+    sunL.castShadow = !low;
+    veg.grass.count = low ? Math.round(veg.grass.userData.full / 5) : veg.grass.userData.full;
+    bloom.enabled = !low;
+    // máy yếu: phản chiếu mặt biển vẽ lại cách 1 khung hình
+    water.onBeforeRender = low
+      ? function (...a) {
+          if (frame % 2 == 0) waterBR.apply(this, a);
+        }
+      : waterBR;
+    resize();
+  }
+
+  // phần bên phải bị bảng biểu đồ che: dời tâm phối cảnh sang trái để chân trời/mặt trời nằm giữa vùng còn thấy
+  let inset = 0;
+  function setInset(px) {
+    inset = Math.max(0, Math.round(px) || 0);
+    resize();
+  }
+  function resize() {
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+    bloom.resolution.set(w, h);
+    const ins = inset < w * 0.6 ? inset : 0;
+    cam.aspect = (w + ins) / h;
+    if (ins) cam.setViewOffset(w + ins, h, ins, 0, w, h);
+    else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  let last = performance.now();
+  function start() {
+    renderer.setAnimationLoop((t) => {
+      const dt = Math.min(100, t - last);
+      last = t;
+      frame++;
+      if (onFrame) onFrame(dt);
+      if (goal) {
+        cam.position.lerp(goal.pos, 0.08);
+        ctl.target.lerp(goal.tgt, 0.08);
+        if (cam.position.distanceTo(goal.pos) < 0.05) goal = null;
+      }
+      water.material.uniforms.time.value += (dt / 1000) * 0.6;
+      WIND.value += dt / 1000;
+      birds.update(WIND.value);
+      if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
+        envDirty = false;
+        refreshEnv();
+      }
+      ctl.update();
+      const gh = hAt(cam.position.x, cam.position.z) + 1.2;
+      if (cam.position.y < gh) cam.position.y = Math.max(gh, 1.2);
+      if (cam.position.y < 1.2) cam.position.y = 1.2;
+      composer.render();
+    });
+  }
+
+  return { setSun, lookSun, setQuality, setInset, start, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
+}
