@@ -40,4 +40,5 @@ Menu "Chất lượng": Tự động / Thấp / Vừa / Cao (lưu trong localSto
 `public/assets/` chứa model/texture đã tối ưu (nguồn, tác giả, giấy phép: `public/assets/CREDITS.md`). Bản gốc không nằm trong git.
 Tạo lại: tải bản 1K glTF/JPG từ Poly Haven vào hai thư mục riêng (model / texture), rồi chạy
 `node scripts/optimize-assets.mjs <thư-mục-model> <thư-mục-texture> public/assets` (meshopt simplify + nén meshopt, texture WebP 1024/512).
-Mức Thấp giữ cây lá rộng dựng bằng code; Vừa/Cao dùng Island Tree 01/02/03.
+Các texture thêm sau (vỏ dừa, đá lát, đất sỏi, mái sậy, gỗ xẻ, vỏ liễu) đổi thẳng JPG 1K → WebP 1024/512 bằng sharp; CREDITS.md cập nhật tay.
+Cây đều dựng bằng code (kể cả 5 cây lớn) với vỏ cây CC0; model CC0 chỉ dùng cho đá, gốc cây, thân cây chết. Đá / gỗ chết dùng vật liệu mờ (`matte()` trong `src/scene/props.js`), đá lát / bậc đá chiếu texture ba mặt theo tọa độ thế giới.

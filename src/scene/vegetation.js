@@ -7,14 +7,7 @@ import { CAM0, IC, hAt, meshH, slope } from './terrain.js';
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm, windy } from './util.js';
-import { instanced } from './props.js';
-
-/* Model cây CC0 (Island Tree 01/02/03 của Poly Haven) thay cho 3 loài cây lá rộng dựng thủ tục khi đã tải xong */
-let TREE_MODELS = null;
-export function setTreeModels(M) {
-  TREE_MODELS = M;
-}
-const MODEL_OF = { oak: ['island_tree_01', 8.5], tall: ['island_tree_03', 10], umbrella: ['island_tree_02', 7.5] };
+import { pbr } from './props.js';
 
 /** Mức chất lượng: 0 = Thấp, 1 = Vừa (mặc định), 2 = Cao */
 export const QUALITY = {
@@ -84,6 +77,29 @@ function layout() {
   return LAYOUT;
 }
 
+/* ---- Cây lớn làm điểm nhấn (dựng bằng code, tán xòe rộng): 2 cây hai bên khung nhìn hoàng hôn mặc định,
+ * 2 cây cạnh đường mòn, 1 cây gần đỉnh ---- */
+const BIG = [
+  { x: 27, z: -24, H: 19, w: 1.35, rot: 0.6, seed: 3 },
+  { x: 25, z: 25, H: 17, w: 1.4, rot: 2.1, seed: 8 },
+  { x: 72, z: 30, H: 18, w: 1.3, rot: 4.0, seed: 5 },
+  { x: 92, z: -56, H: 20, w: 1.3, rot: 1.2, seed: 3 },
+  { x: 124, z: 30, H: 16, w: 1.35, rot: 5.1, seed: 8 },
+];
+const BIG_P = { trunk: 4.2, r0: 0.62, depth: 4, kids: [[5, 6], [3, 4], [2, 3], [2, 2]], spread: [1.05, 0.75, 0.6, 0.5], ratio: 0.74, radRatio: 0.58, up: 0.06, bend: 0.2, trunkFrom: 0.55, leaf: 1.9, cards: 4, leafUp: 0.45, bark: 0x5a4636 };
+/** Vị trí đất trống gần (x,z) (tránh đường/hải đăng) */
+function nudge(x, z, pad) {
+  for (let r = 0; r < 14; r += 1.5)
+    for (let a = 0; a < 6.28; a += 0.7) {
+      const px = x + Math.cos(a) * r,
+        pz = z + Math.sin(a) * r;
+      if (!isClear(px, pz, pad) && hAt(px, pz) > 1.2) return [px, pz];
+    }
+  return [x, z];
+}
+let BIG_POS = null;
+const bigPos = () => (BIG_POS ||= BIG.map((b) => [...nudge(b.x, b.z, 2.5), b]));
+
 /** Thân cây để va chạm khi đi bộ (đúng số cây đang hiện theo mức chất lượng); bỏ qua bụi thấp */
 export function trunks(level) {
   const L = layout(),
@@ -98,6 +114,7 @@ export function trunks(level) {
       out.push({ x: a.x, z: a.z, r: Math.max(0.12, r0 * a.s * a.w) });
     }
   }
+  for (const [x, z, b] of bigPos()) out.push({ x, z, r: 0.055 * b.H });
   return out;
 }
 
@@ -192,31 +209,20 @@ export function buildVegetation(level = 'mid') {
     const all = L[S.key],
       n = Math.min(all.length, Math.round(S.n * Q.count));
     if (!n) continue;
-    // loài có model CC0: dùng model (giữ vị trí / tỉ lệ / nghiêng / màu lá theo từng cây)
-    // Thấp: giữ cây dựng bằng code (nhẹ hơn nhiều); Vừa/Cao: model CC0
-    const MD = level != 'low' && TREE_MODELS && MODEL_OF[S.key] && TREE_MODELS[MODEL_OF[S.key][0]];
-    if (MD) {
-      const k = MODEL_OF[S.key][1] / MD.size.y;
-      const list = all.slice(0, n).map((a) => ({ x: a.x, y: a.y - 0.15 * a.s, z: a.z, rot: a.rot, tx: a.tx, tz: a.tz, sx: k * a.s * a.w, sy: k * a.s * a.t, sz: k * a.s * a.w, a }));
-      const [c0, c1] = S.col;
-      const { group: g, meshes } = instanced(MD, list, {
-        wind: [S.sway / Math.pow(MD.size.y, 2), 2],
-        tint: (o, c) => c.setHSL(c0.h + (c1.h - c0.h) * o.a.c, Math.min(1, (c0.s + (c1.s - c0.s) * o.a.c2) * 0.8), 0.55 + 0.4 * o.a.c3),
-      });
-      group.add(g);
-      for (const m of meshes) {
-        mats.push(m.material);
-        tris += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * n;
-      }
-      inst += n;
-      per[S.key] = n;
-      continue;
-    }
     const G = geoFor(S, Q.q),
       H = G.height;
     const stiff = S.kind == 'palm' ? 2.4 : 2,
       amp = S.sway / Math.pow(Math.max(H, 1), stiff);
-    const woodMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), amp, stiff);
+    // vỏ cây CC0 (dừa: Palm Tree Bark có vòng; còn lại: Bark Brown 02), màu đỉnh từng loài nhân lên texture
+    const bt = pbr(S.kind == 'palm' ? 'palm_tree_bark' : 'bark_brown_02', Q.q == 0 ? 512 : 1024);
+    const woodMat = windy(
+      new THREE.MeshStandardMaterial({ vertexColors: true, map: bt.map, normalMap: bt.normalMap, roughnessMap: bt.arm, roughness: 1, metalness: 0, envMapIntensity: 0.45 }),
+      amp,
+      stiff
+    );
+    // bù độ tối do nhân 2 lần màu; cây chết: xám bạc, lạnh hơn
+    if (S.key == 'dead') woodMat.color.setRGB(1.55, 1.58, 1.65);
+    else woodMat.color.setScalar(S.kind == 'palm' ? 1.5 : 1.9);
     const meshes = [new THREE.InstancedMesh(G.wood, woodMat, n)];
     mats.push(woodMat);
     if (G.leaf) {
@@ -249,6 +255,36 @@ export function buildVegetation(level = 'mid') {
     }
     inst += n;
     per[S.key] = n + '/' + all.length;
+  }
+
+  // cây lớn: mỗi hạt giống một dáng, thân / lá cùng gió như cây thường
+  {
+    const bt = pbr('bark_brown_02', Q.q == 0 ? 512 : 1024);
+    for (const seed of [...new Set(BIG.map((b) => b.seed))]) {
+      const G = (GEO['big' + seed + Q.q] ||= broadleaf(BIG_P, Q.q, 400 + seed)),
+        list = bigPos().filter(([, , b]) => b.seed == seed),
+        amp = 0.1 / Math.pow(G.height, 2);
+      const woodMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, map: bt.map, normalMap: bt.normalMap, roughnessMap: bt.arm, roughness: 1, metalness: 0, envMapIntensity: 0.45 }), amp * 0.5, 2);
+      woodMat.color.setScalar(1.9);
+      const leafMat = windy(new THREE.MeshStandardMaterial({ map: T.sprig, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), amp, 2);
+      const meshes = [new THREE.InstancedMesh(G.wood, woodMat, list.length), new THREE.InstancedMesh(G.leaf, leafMat, list.length)];
+      mats.push(woodMat, leafMat);
+      list.forEach(([x, z, b], i) => {
+        const k = b.H / G.height;
+        _qa.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.rot);
+        _m.compose(_p.set(x, meshH(x, z) - 0.25, z), _qa, _s.set(k * b.w, k, k * b.w));
+        for (const m of meshes) m.setMatrixAt(i, _m);
+        meshes[1].setColorAt(i, _c.setHSL(0.25 + 0.02 * i, 0.45, 0.62));
+      });
+      for (const m of meshes) {
+        m.castShadow = m.receiveShadow = true;
+        m.computeBoundingSphere();
+        group.add(m);
+        tris += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * list.length;
+      }
+      inst += list.length;
+    }
+    per.big = BIG.length;
   }
 
   // cỏ phủ cả đảo: chia ô 16m quanh máy quay, gần dày / xa thưa, ngọn ở rìa co dần (không thấy ranh giới)

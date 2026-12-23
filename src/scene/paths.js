@@ -5,6 +5,72 @@ import { DIRT, ROUTES, STONE } from './route.js';
 import { meshH } from './terrain.js';
 import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
+import { pbr } from './props.js';
+
+/* Texture CC0 (Poly Haven): Grey Stone Path cho đá lát / bậc / đá viền / đèn đá, Stony Dirt Path cho mặt đường.
+ * Chiếu ba mặt theo tọa độ thế giới -> không kéo giãn dù mỗi viên / bậc co giãn khác nhau. */
+const WORLD_VS = `varying vec3 vTW,vTN;`;
+const WORLD_POS = `#include <project_vertex>
+{vec4 tw=vec4(transformed,1.);vec3 tn=objectNormal;
+#ifdef USE_INSTANCING
+tw=instanceMatrix*tw;tn=mat3(instanceMatrix)*tn;
+#endif
+tw=modelMatrix*tw;vTW=tw.xyz;vTN=normalize(mat3(modelMatrix)*tn);}`;
+/** Đá: màu / pháp tuyến / AO + độ nhám chiếu ba mặt; rêu đất đọng ở khe (chỗ tối của texture, mặt hướng lên) */
+function stoneLook(mat, size, scale, moss) {
+  const t = pbr('grey_stone_path', size);
+  const f = (v) => v.toFixed(3);
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tMap: { value: t.map }, tNor: { value: t.normalMap }, tArm: { value: t.arm } });
+    sh.vertexShader = WORLD_VS + '\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD_POS);
+    sh.fragmentShader =
+      'uniform sampler2D tMap,tNor,tArm;' + WORLD_VS + '\n' +
+      sh.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `vec3 tbw=pow(abs(normalize(vTN)),vec3(4.));tbw/=tbw.x+tbw.y+tbw.z;
+vec2 tuX=vTW.zy*${f(scale)},tuY=vTW.xz*${f(scale)},tuZ=vTW.xy*${f(scale)};
+vec3 tc=texture2D(tMap,tuX).rgb*tbw.x+texture2D(tMap,tuY).rgb*tbw.y+texture2D(tMap,tuZ).rgb*tbw.z;
+vec3 tArmV=texture2D(tArm,tuX).rgb*tbw.x+texture2D(tArm,tuY).rgb*tbw.y+texture2D(tArm,tuZ).rgb*tbw.z;
+{vec3 avg=max(textureLod(tMap,vec2(.5),12.).rgb,vec3(.02));float l=dot(tc/avg,vec3(.3,.59,.11))*.5;tc=mix(vec3(l),tc/avg*.5,.75);
+float jm=(1.-smoothstep(.1,.27,l))*smoothstep(.3,.8,normalize(vTN).y)*${f(moss)};
+diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`
+        )
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(roughness*tArmV.g,.82);')
+        .replace(
+          '#include <normal_fragment_maps>',
+          `{vec3 wn=normalize(vTN);
+vec3 nX=texture2D(tNor,tuX).xyz*2.-1.,nY=texture2D(tNor,tuY).xyz*2.-1.,nZ=texture2D(tNor,tuZ).xyz*2.-1.;
+nX=vec3(nX.xy*.9+wn.zy,abs(nX.z)*wn.x);nY=vec3(nY.xy*.9+wn.xz,abs(nY.z)*wn.y);nZ=vec3(nZ.xy*.9+wn.xy,abs(nZ.z)*wn.z);
+vec3 wN=normalize(nX.zyx*tbw.x+nY.xzy*tbw.y+nZ.xyz*tbw.z);normal=normalize((viewMatrix*vec4(wN,0.)).xyz);}`
+        )
+        .replace('#include <aomap_fragment>', '{float ao=mix(1.,tArmV.r,.85);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao;}');
+  };
+  mat.customProgramCacheKey = () => 'stone' + size + scale + moss;
+  return mat;
+}
+/** Mặt đường: nhân thêm chi tiết Stony Dirt Path (tỉ lệ so với màu trung bình -> giữ màu cũ, chỉ thêm sỏi / vân) */
+function dirtLook(mat, size, k) {
+  // chỉ cần ảnh màu (không tải normal / arm)
+  const t = { map: new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/stony_dirt_path_diffuse_' + size + '.webp') };
+  t.map.wrapS = t.map.wrapT = THREE.RepeatWrapping;
+  t.map.colorSpace = THREE.SRGBColorSpace;
+  t.map.anisotropy = 8;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.tDirt = { value: t.map };
+    sh.vertexShader = WORLD_VS + '\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD_POS);
+    sh.fragmentShader =
+      'uniform sampler2D tDirt;' + WORLD_VS + '\n' +
+      sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+{vec2 du=vTW.xz*.45;vec3 d=texture2D(tDirt,du).rgb/max(textureLod(tDirt,du,12.).rgb,vec3(.02));
+diffuseColor.rgb*=mix(vec3(1.),clamp(d,0.,2.2),${k.toFixed(2)});}`
+      );
+  };
+  mat.customProgramCacheKey = () => 'dirt' + size + k;
+  return mat;
+}
 
 function groundTex(kind) {
   const K = rngKit(mulberry32(kind == DIRT ? 5 : 6));
@@ -94,7 +160,7 @@ function flagGeo(seed) {
   return g;
 }
 
-export function addPaths(scene) {
+export function addPaths(scene, texSize = 1024) {
   const group = new THREE.Group();
   scene.add(group);
   const K = rngKit(mulberry32(808));
@@ -108,7 +174,7 @@ export function addPaths(scene) {
   for (const R of ROUTES) {
     const m = new THREE.Mesh(
       ribbon(R, R.width + 0.9, 0.035),
-      new THREE.MeshStandardMaterial({ map: groundTex(R.type), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+      dirtLook(new THREE.MeshStandardMaterial({ map: groundTex(R.type), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), texSize, R.type == DIRT ? 0.75 : 0.5)
     );
     m.receiveShadow = true;
     group.add(m);
@@ -172,14 +238,14 @@ export function addPaths(scene) {
         edges.push({ x, z, y: meshH(x, z), s: K.r(0.18, 0.34), r: K.r(0, 6), c: K.r(0, 1) });
       }
   }
-  const stoneMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  const stoneMat = stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.8);
   const fg = flagGeo(3);
   const flagM = new THREE.InstancedMesh(fg, stoneMat, flags.length);
   flags.forEach((f, i) => {
     _q.setFromEuler(_e.set(f.tilt, f.yaw, -f.tilt, 'YXZ'));
     _m.compose(_p.set(f.x, f.y + 0.01, f.z), _q, _s.set(f.sx, 0.16, f.sz));
     flagM.setMatrixAt(i, _m);
-    flagM.setColorAt(i, _c.setHSL(0.09 + f.c * 0.05, 0.08 + f.c * 0.06, 0.24 + f.c * 0.12, THREE.SRGBColorSpace));
+    flagM.setColorAt(i, _c.setHSL(0.09 + f.c * 0.04, 0.05 + f.c * 0.06, 0.72 + f.c * 0.2, THREE.SRGBColorSpace));
   });
   const stepGeo = new THREE.BoxGeometry(1, 1, 1);
   stepGeo.translate(0, -0.5, 0);
@@ -188,7 +254,7 @@ export function addPaths(scene) {
     _q.setFromEuler(_e.set(0, s.yaw, 0));
     _m.compose(_p.set(s.x, s.y, s.z), _q, _s.set(s.w, 0.7, s.depth));
     stepM.setMatrixAt(i, _m);
-    stepM.setColorAt(i, _c.setHSL(0.08 + s.c * 0.04, 0.07 + s.c * 0.05, 0.22 + s.c * 0.1, THREE.SRGBColorSpace));
+    stepM.setColorAt(i, _c.setHSL(0.08 + s.c * 0.04, 0.04 + s.c * 0.05, 0.7 + s.c * 0.2, THREE.SRGBColorSpace));
   });
   const rockGeo = new THREE.IcosahedronGeometry(1, 0);
   const edgeM = new THREE.InstancedMesh(rockGeo, stoneMat, edges.length);
@@ -196,7 +262,7 @@ export function addPaths(scene) {
     _q.setFromEuler(_e.set(r.r, r.r * 2, 0));
     _m.compose(_p.set(r.x, r.y + r.s * 0.2, r.z), _q, _s.set(r.s * 1.3, r.s * 0.7, r.s));
     edgeM.setMatrixAt(i, _m);
-    edgeM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.2 + r.c * 0.14, THREE.SRGBColorSpace));
+    edgeM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.6 + r.c * 0.25, THREE.SRGBColorSpace));
   });
   for (const m of [flagM, stepM, edgeM]) {
     m.castShadow = m.receiveShadow = true;
@@ -238,7 +304,7 @@ export function addPaths(scene) {
     _m.compose(_p.set(l.x, l.y - 0.05, l.z), _q, _s.set(1, 1, 1));
     lanM.setMatrixAt(i, _m);
     lampM.setMatrixAt(i, _m);
-    lanM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.32, THREE.SRGBColorSpace));
+    lanM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.75, THREE.SRGBColorSpace));
   });
   lanM.castShadow = true;
   group.add(lanM, lampM);

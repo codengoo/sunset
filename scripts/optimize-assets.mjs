@@ -79,9 +79,6 @@ const tris = (doc) => {
 
 const MODELS = {
   // cây: lá giữ ~1.3% cụm, phóng 4.2x; cành nhỏ giữ theo cùng ô rồi simplify
-  island_tree_01: { tree: true, trunk: 0.07 },
-  island_tree_02: { tree: true, trunk: 0.07 },
-  island_tree_03: { tree: true, trunk: 0.07 },
   namaqualand_boulder_02: { ratio: 0.05 },
   rock_07: { ratio: 0.2 },
   dead_tree_trunk: { ratio: 0.05 },

@@ -13,7 +13,6 @@ import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
 import { addProps, loadModels } from './props.js';
-import { setTreeModels } from './vegetation.js';
 import { TERRAIN_DETAIL } from './terrain.js';
 import { addSurf, addWater, polarGrid } from './water.js';
 
@@ -191,8 +190,8 @@ export function createScene(stage, { onFrame } = {}) {
     return alt;
   }
 
-  /* Model CC0 + vật dựng thêm: nạp nền, xong thì thay cây lá rộng và dựng cầu gỗ / đá / cây gãy */
-  const MODEL_IDS = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02'];
+  /* Model CC0 + vật dựng thêm: nạp nền, xong thì dựng cây lớn / cầu gỗ / đá / cây gãy */
+  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02'];
   let models = null,
     props = null;
   function buildProps() {
@@ -208,14 +207,11 @@ export function createScene(stage, { onFrame } = {}) {
   const modelsReady = loadModels(MODEL_IDS)
     .then((M) => {
       models = M;
-      setTreeModels(M);
-      const q = quality;
-      quality = null;
-      if (q) setQuality(q);
+      if (quality) buildProps();
       return true;
     })
     .catch((e) => {
-      console.warn('[model] không tải được model CC0, giữ cây dựng bằng code', e);
+      console.warn('[model] không tải được model CC0, bỏ qua đá / gốc cây / cây lớn', e);
       return false;
     });
   // texture chi tiết cho mặt đất (cỏ lá / cát), bật khi cả hai đã tải

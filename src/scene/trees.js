@@ -21,10 +21,19 @@ function colorize(g, c) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
+/** UV vỏ cây theo mét: quanh thân lặp theo chu vi, dọc thân lặp theo chiều dài (texture ~0.9m) */
+const BARK_TILE = 0.9;
+function barkUV(g, r, len) {
+  const uv = g.attributes.uv,
+    ku = Math.max(1, Math.round((2 * Math.PI * r) / BARK_TILE)),
+    kv = len / BARK_TILE;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ku, uv.getY(i) * kv);
+}
 /** Đoạn thân/cành hình nón cụt từ a tới b */
 function seg(a, b, ra, rb, radial, col) {
   const len = a.distanceTo(b);
   const g = new THREE.CylinderGeometry(rb, ra, len, radial, 1, true);
+  barkUV(g, (ra + rb) / 2, len);
   g.translate(0, len / 2, 0);
   _q.setFromUnitVectors(UP, _v.copy(b).sub(a).normalize());
   g.applyQuaternion(_q);
@@ -374,6 +383,11 @@ export function palm(P, q, seed) {
     top = new THREE.Vector3(P.lean, H, 0);
   const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(), new THREE.Vector3(P.lean * P.bow, H * 0.55, 0), top);
   const tr = new THREE.TubeGeometry(curve, [14, 24, 36][q], 0.24, [6, 8, 10][q], false);
+  // UV thân dừa: dọc thân (u) lặp mỗi ~0.8m để thấy các vòng, quanh thân 1 lần
+  {
+    const uv = tr.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (H / 0.8), uv.getY(i));
+  }
   const p = tr.attributes.position,
     c = [];
   for (let i = 0; i < p.count; i++) {
