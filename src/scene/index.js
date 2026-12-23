@@ -141,16 +141,17 @@ export function createScene(stage, { onFrame } = {}) {
     twi.material.uniforms.mw.value = 1 - ss(alt, -16, -10);
     // bloom: ban ngày trời rất sáng (HDR) -> nâng ngưỡng để chỉ đĩa mặt trời/vệt nắng tỏa sáng, không làm mờ đục cả cảnh
     // ban ngày Preetham quá sáng so với cảnh -> trời trắng bệch sau ACES; hạ độ sáng riêng bầu trời để giữ màu xanh
-    su.skyK.value = 1 - 0.45 * ss(alt, 5, 35);
+    su.skyK.value = 1 - 0.6 * ss(alt, 5, 35);
     bloom.threshold = 2.4 + 9 * ss(alt, 4, 30);
     bloom.strength = 0.3 + 0.15 * ss(alt, 4, 30);
     water.material.uniforms.sunColor.value.copy(sunCol).multiplyScalar(ss(alt, -2, 3));
-    hemi.intensity = 0.04 + 0.4 * day01;
+    hemi.intensity = 0.04 + 0.4 * day01 + 0.25 * ss(alt, 10, 40);
     hemi.color.setRGB(0.55 + 0.2 * day01, 0.65 + 0.15 * day01, 1);
     su.rayleigh.value = 2.4 + 1.2 * (1 - ss(alt, 0, 25));
     su.mieCoefficient.value = 0.0025;
     su.turbidity.value = 3 + 7 * (1 - ss(alt, 0, 30));
-    renderer.toneMappingExposure = 0.25 + 0.2 * ss(alt, 5, 40) + 0.12 * (1 - ss(alt, -8, 0));
+    // ban ngày phơi sáng cao hơn cho cảnh sáng sủa (bầu trời đã hạ riêng bằng skyK); hoàng hôn giữ nguyên
+    renderer.toneMappingExposure = 0.25 + 0.4 * ss(alt, 5, 40) + 0.12 * (1 - ss(alt, -8, 0));
     {
       const a = ss(alt, -8, 2),
         b = ss(alt, 2, 20),
