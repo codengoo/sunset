@@ -7,14 +7,15 @@ import { CAM0, IC, hAt, meshH, slope } from './terrain.js';
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm, windy } from './util.js';
-import { pbr } from './props.js';
+import { loadParts, pbr } from './props.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Mức chất lượng: 0 = Thấp, 1 = Vừa (mặc định), 2 = Cao */
 export const QUALITY = {
-  // grass: số ngọn tối đa; grassR: bán kính quanh máy quay; gDens: tỉ lệ mật độ (1 = 3.2 ngọn/m² ở vùng gần)
-  low: { q: 0, count: 0.55, grass: 9000, grassR: 60, gDens: 0.4, bladeSeg: 3 },
-  mid: { q: 1, count: 1, grass: 42000, grassR: 95, gDens: 0.75, bladeSeg: 4 },
-  high: { q: 2, count: 1.35, grass: 100000, grassR: 135, gDens: 1, bladeSeg: 5 },
+  // grass: số thẻ cụm cỏ tối đa; grassR: bán kính quanh máy quay; gDens: tỉ lệ mật độ; near3: bán kính cụm cỏ 3D
+  low: { q: 0, count: 0.55, grass: 9000, grassR: 60, gDens: 0.4, near3: 0 },
+  mid: { q: 1, count: 1, grass: 42000, grassR: 95, gDens: 0.75, near3: 14 },
+  high: { q: 2, count: 1.35, grass: 100000, grassR: 135, gDens: 1, near3: 22 },
 };
 
 const hsl = (h, s, l) => ({ h, s, l });
@@ -176,20 +177,73 @@ const _m = new THREE.Matrix4(),
   _e = new THREE.Euler(),
   _c = new THREE.Color();
 
-function blade(seg) {
-  const b = new THREE.PlaneGeometry(0.09, 0.6, 1, seg);
-  b.translate(0, 0.3, 0);
-  const p = b.attributes.position,
-    c = [];
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i) / 0.6;
-    p.setX(i, p.getX(i) * (1 - y * 0.9));
-    p.setZ(i, y * y * 0.12);
-    c.push(0.06 + 0.22 * y, 0.13 + 0.3 * y, 0.04 + 0.08 * y);
-  }
-  b.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  b.computeVertexNormals();
-  return b;
+/* ---- Cỏ CC0 (Poly Haven "Grass Medium 01"): atlas RGBA dùng chung cho
+ *  - thẻ cụm cỏ: 2 mặt chéo nhau, mỗi thẻ là một trong 5 ảnh cụm cỏ có sẵn trong atlas (phủ cả đảo, nhẹ)
+ *  - cụm cỏ 3D thật (lá rời) quanh máy quay ở Vừa / Cao (scripts/grass-assets.mjs) ---- */
+// 5 ảnh cụm cỏ trong atlas 1024: [x0, y0 (đỉnh), x1, y gốc] (pixel)
+const CARD_RECTS = [
+  [200, 760, 510, 898],
+  [30, 890, 206, 1000],
+  [245, 910, 510, 1006],
+  [600, 776, 812, 878],
+  [590, 882, 808, 1018],
+];
+const GLSL_RECTS = (() => {
+  const r = CARD_RECTS.map(([x0, y0, x1, y1]) => `vec4(${(x0 / 1024).toFixed(4)},${(1 - y1 / 1024).toFixed(4)},${((x1 - x0) / 1024).toFixed(4)},${((y1 - y0) / 1024).toFixed(4)})`),
+    a = CARD_RECTS.map(([x0, y0, x1, y1]) => ((x1 - x0) / (y1 - y0)).toFixed(3));
+  return `const vec4 GR[5]=vec4[5](${r.join(',')});const float GA[5]=float[5](${a.join(',')});`;
+})();
+const GRASS_TEX = {};
+function grassTex(size) {
+  if (GRASS_TEX[size]) return GRASS_TEX[size];
+  const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/textures/grass_clumps_rgba_${size}.webp`);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return (GRASS_TEX[size] = t);
+}
+let CLUMPS = null;
+/** Nạp các cụm cỏ 3D (gọi một lần; cảnh vẫn chạy với thẻ cỏ khi chưa xong) */
+export async function loadGrassClumps() {
+  const P = await loadParts('grass_clumps');
+  CLUMPS = Object.values(P).map((geo) => {
+    geo.computeBoundingBox();
+    return geo;
+  });
+  return CLUMPS.length;
+}
+/** Thẻ cụm cỏ: 2 mặt chéo, gốc ở y=0, cao 1 (rộng nhân theo tỉ lệ ảnh trong shader) */
+function cardGeo() {
+  const a = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  return mergeGeometries([a, a.clone().rotateY(Math.PI / 2)]);
+}
+/** Shader chung cho cỏ: pháp tuyến hướng lên (sáng như mặt đất, mặt sau không bị tối), tối dần về gốc;
+ *  thẻ: chọn 1 trong 5 ảnh cụm theo vị trí, giãn ngang theo tỉ lệ ảnh */
+function grassLook(mat, card, hMax) {
+  const ob = mat.onBeforeCompile,
+    ck = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (sh, r) => {
+    ob(sh, r);
+    let v = 'varying float vGH;\n' + (card ? GLSL_RECTS + '\n' : '') + sh.vertexShader;
+    if (card)
+      v = v.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+vec3 gip=vec3(0.);
+#ifdef USE_INSTANCING
+gip=instanceMatrix[3].xyz;
+#endif
+int gv=int(fract(sin(dot(gip.xz,vec2(12.9898,78.233)))*43758.5453)*4.999);
+vMapUv=GR[gv].xy+vMapUv*GR[gv].zw;float gAsp=GA[gv];`
+      );
+    sh.vertexShader = v.replace('#include <begin_vertex>', `#include <begin_vertex>\nvGH=position.y/${hMax.toFixed(3)};` + (card ? 'transformed.xz*=gAsp;' : ''));
+    sh.fragmentShader =
+      'varying float vGH;\n' +
+      sh.fragmentShader
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.45+.55*smoothstep(0.,.8,vGH);');
+  };
+  mat.customProgramCacheKey = () => ck() + (card ? 'card' : 'clump') + hMax;
+  return mat;
 }
 
 /** Dựng toàn bộ thực vật cho mức chất lượng `level`; trả về { group, stats, dispose } */
@@ -287,15 +341,46 @@ export function buildVegetation(level = 'mid') {
     per.big = BIG.length;
   }
 
-  // cỏ phủ cả đảo: chia ô 16m quanh máy quay, gần dày / xa thưa, ngọn ở rìa co dần (không thấy ranh giới)
-  const bl = blade(Q.bladeSeg),
-    gMat = grassFade(windy(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), 0.35, 2), Q.grassR);
+  // cỏ phủ cả đảo: chia ô 16m quanh máy quay, gần dày / xa thưa, cỏ ở rìa co dần (không thấy ranh giới)
+  // thẻ cụm cỏ ở mọi khoảng cách; cụm cỏ 3D thật trong bán kính near3 (Vừa / Cao) khi đã nạp xong
+  const gt = grassTex(Q.q == 0 ? 512 : 1024),
+    card = cardGeo(),
+    gMat = grassFade(grassLook(windy(new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.5 }), 0.22, 2), true, 1), Q.grassR);
+  gMat.color.setScalar(1.8);
   mats.push(gMat);
-  const grass = new THREE.InstancedMesh(bl, gMat, Q.grass);
+  const grass = new THREE.InstancedMesh(card, gMat, Q.grass);
   grass.count = 0;
   grass.receiveShadow = true;
   grass.frustumCulled = false;
   group.add(grass);
+  const R3 = Q.near3;
+  let clumps = null,
+    n3 = 0;
+  function makeClumps() {
+    if (clumps || !CLUMPS || !R3) return;
+    // UV của glTF tính từ góc trên ảnh: cần bản texture không lật dọc
+    const gt3 = gt.clone();
+    gt3.flipY = false;
+    gt3.needsUpdate = true;
+    const cm = grassFade(grassLook(windy(new THREE.MeshStandardMaterial({ map: gt3, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.5 }), 0.9, 2), false, 0.3), R3);
+    cm.color.copy(gMat.color);
+    mats.push(cm);
+    const cap = Math.ceil((Math.PI * R3 * R3 * 1.4 * Q.gDens) / CLUMPS.length) + 60;
+    clumps = CLUMPS.map((geo) => {
+      const m = new THREE.InstancedMesh(geo, cm, cap);
+      m.count = 0;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      group.add(m);
+      return m;
+    });
+    lastKey = '';
+  }
+  // màu nhuộm từng cụm: xanh hơi khác nhau, ~12% cụm úa vàng
+  const tint = (C, o) =>
+    (C[o + 3] * 7.13) % 1 < 0.12
+      ? _c.setHSL(0.11 + 0.03 * C[o + 7], 0.45, 0.72 + 0.12 * C[o + 8])
+      : _c.setHSL(0.2 + (C[o + 6] - 0.22) * 0.6, 0.22 + 0.35 * (C[o + 7] - 0.4), 0.7 + 0.25 * (C[o + 8] - 0.7));
   let lastKey = '',
     lastX = 1e9,
     lastZ = 1e9,
@@ -303,6 +388,7 @@ export function buildVegetation(level = 'mid') {
   /** Gọi mỗi khung hình: đổ lại cỏ khi máy quay sang ô khác hoặc đi xa > 6m */
   function updateGrass(cp) {
     GCAM.value.copy(cp);
+    makeClumps();
     const ci = Math.floor(cp.x / CH),
       cj = Math.floor(cp.z / CH),
       key = ci + ',' + cj;
@@ -314,6 +400,8 @@ export function buildVegetation(level = 'mid') {
       n = Math.ceil(R / CH) + 1,
       near = Math.min(42, R * 0.45);
     ng = 0;
+    n3 = 0;
+    const cnt = clumps ? clumps.map(() => 0) : null;
     // ô gần trước để khi đầy bộ đệm thì phần thiếu là phần xa
     const cells = [];
     for (let j = cj - n; j <= cj + n; j++)
@@ -324,26 +412,53 @@ export function buildVegetation(level = 'mid') {
     cells.sort((u, v) => u[0] - v[0]);
     for (const [d, i, j] of cells) {
       const C = chunkData(i, j),
-        frac = Q.gDens * (d < near ? 1 : d < R * 0.7 ? 0.42 : 0.16),
-        m = Math.floor((C.length / 9) * frac);
+        N = C.length / 9,
+        frac = Q.gDens * (d < near ? 0.62 : d < R * 0.7 ? 0.28 : 0.1),
+        m = Math.floor(N * frac);
       for (let k = 0; k < m && ng < Q.grass; k++) {
         const o = k * 9,
           x = C[o],
           z = C[o + 2];
         if (Math.hypot(x - cp.x, z - cp.z) > R) continue;
+        const h = 0.3 + 0.3 * C[o + 5];
         _qa.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, C[o + 3]);
-        _m.compose(_p.set(x, C[o + 1], z), _qa, _s.set(C[o + 4], C[o + 5], C[o + 4]));
+        _m.compose(_p.set(x, C[o + 1] + 0.02, z), _qa, _s.set(h, h, h));
         grass.setMatrixAt(ng, _m);
-        grass.setColorAt(ng, _c.setHSL(C[o + 6], C[o + 7], C[o + 8]));
+        grass.setColorAt(ng, tint(C, o));
         ng++;
+      }
+      // cụm 3D: lấy từ cuối danh sách của ô (không trùng chỗ thẻ cỏ)
+      if (clumps && d < R3 + CH) {
+        const m3 = Math.floor(N * 0.36 * Q.gDens);
+        for (let k = N - 1; k >= N - m3; k--) {
+          const o = k * 9,
+            x = C[o],
+            z = C[o + 2];
+          if (Math.hypot(x - cp.x, z - cp.z) > R3) continue;
+          const t = k % clumps.length;
+          if (cnt[t] >= clumps[t].instanceMatrix.count) continue;
+          const s = 2.4 + 1.1 * (C[o + 5] - 0.6);
+          _qa.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, C[o + 3]);
+          _m.compose(_p.set(x, C[o + 1] + 0.03, z), _qa, _s.set(s, s * (0.9 + 0.25 * C[o + 8]), s));
+          clumps[t].setMatrixAt(cnt[t], _m);
+          clumps[t].setColorAt(cnt[t], tint(C, o));
+          cnt[t]++;
+          n3++;
+        }
       }
     }
     grass.count = ng;
     grass.instanceMatrix.needsUpdate = true;
     if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+    if (clumps)
+      clumps.forEach((c, t) => {
+        c.count = cnt[t];
+        c.instanceMatrix.needsUpdate = true;
+        if (c.instanceColor) c.instanceColor.needsUpdate = true;
+      });
   }
   updateGrass(CAM0);
-  tris += (bl.index.count / 3) * ng;
+  tris += (card.index.count / 3) * ng;
 
   return {
     group,
@@ -352,9 +467,12 @@ export function buildVegetation(level = 'mid') {
     get grassCount() {
       return ng;
     },
+    get clumpCount() {
+      return n3;
+    },
     dispose() {
       group.traverse((o) => o.isInstancedMesh && o.dispose());
-      bl.dispose();
+      card.dispose();
       mats.forEach((m) => m.dispose());
     },
   };

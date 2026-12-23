@@ -10,7 +10,7 @@ import { CAM0, IC, addIslets, addLighthouse, addTerrain, hAt } from './terrain.j
 import { WIND } from './util.js';
 import { addHut } from './hut.js';
 import { addPaths } from './paths.js';
-import { QUALITY, buildVegetation, layoutOf, trunks } from './vegetation.js';
+import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
 import { addProps, loadModels } from './props.js';
 import { TERRAIN_DETAIL } from './terrain.js';
@@ -204,6 +204,8 @@ export function createScene(stage, { onFrame } = {}) {
     walker.setProps(props.colliders);
     stats.props = props.stats;
   }
+  // cụm cỏ 3D CC0 (Vừa / Cao): cỏ tự thêm vào khi nạp xong
+  loadGrassClumps().catch((e) => console.warn('[model] không tải được cụm cỏ 3D, chỉ dùng thẻ cỏ', e));
   const modelsReady = loadModels(MODEL_IDS)
     .then((M) => {
       models = M;
@@ -422,7 +424,7 @@ export function createScene(stage, { onFrame } = {}) {
   };
   const info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() });
   debug.walk = walk;
-  debug.grass = () => veg && veg.grassCount;
+  debug.grass = () => veg && [veg.grassCount, veg.clumpCount];
   debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
   debug.camDir = () => cam.getWorldDirection(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2));
   return { setSun, lookSun, setQuality, setInset, start, debug, gpu, audioState, info, walk, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };

@@ -166,6 +166,13 @@ async function loadModel(id) {
   const size = box.getSize(new THREE.Vector3());
   return { id, parts, size };
 }
+/** Nạp các mesh của model theo tên node, giữ tọa độ cục bộ (không gộp, không dời gốc) */
+export async function loadParts(id) {
+  const g = await gltf.loadAsync(`${BASE}models/${id}.glb`),
+    out = {};
+  g.scene.traverse((o) => o.isMesh && (out[o.name] = toFloat(o.geometry.clone())));
+  return out;
+}
 export async function loadModels(ids) {
   const out = {};
   await Promise.all(ids.map(async (id) => (out[id] = await loadModel(id))));
