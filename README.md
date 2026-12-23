@@ -34,3 +34,10 @@ pixel ratio 1, phản chiếu mặt biển vẽ cách khung hình.
 ## Chất lượng & GPU
 
 Menu "Chất lượng": Tự động / Thấp / Vừa / Cao (lưu trong localStorage, thử nhanh bằng `?q=auto|low|mid|high`). Tự động: GPU phần mềm → Thấp, GPU tích hợp → Vừa, card rời → Vừa rồi thử Cao nếu FPS ≥ 55. Chỉ chế độ Tự động mới tự hạ mức khi FPS < 45 (card rời không bao giờ hạ dưới Vừa). `?debug=1` hiện lớp FPS/GPU/draw calls.
+
+## Model & texture CC0 (Poly Haven)
+
+`public/assets/` chứa model/texture đã tối ưu (nguồn, tác giả, giấy phép: `public/assets/CREDITS.md`). Bản gốc không nằm trong git.
+Tạo lại: tải bản 1K glTF/JPG từ Poly Haven vào hai thư mục riêng (model / texture), rồi chạy
+`node scripts/optimize-assets.mjs <thư-mục-model> <thư-mục-texture> public/assets` (meshopt simplify + nén meshopt, texture WebP 1024/512).
+Mức Thấp giữ cây lá rộng dựng bằng code; Vừa/Cao dùng Island Tree 01/02/03.

@@ -12,6 +12,9 @@ import { addHut } from './hut.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
+import { addProps, loadModels } from './props.js';
+import { setTreeModels } from './vegetation.js';
+import { TERRAIN_DETAIL } from './terrain.js';
 import { addSurf, addWater, polarGrid } from './water.js';
 
 const ss = THREE.MathUtils.smoothstep;
@@ -188,6 +191,47 @@ export function createScene(stage, { onFrame } = {}) {
     return alt;
   }
 
+  /* Model CC0 + vật dựng thêm: nạp nền, xong thì thay cây lá rộng và dựng cầu gỗ / đá / cây gãy */
+  const MODEL_IDS = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02'];
+  let models = null,
+    props = null;
+  function buildProps() {
+    if (!models) return;
+    if (props) {
+      scene.remove(props.group);
+      props.group.traverse((o) => (o.isInstancedMesh ? o.dispose() : o.isMesh && o.geometry.dispose()));
+    }
+    props = addProps(scene, models, quality);
+    walker.setProps(props.colliders);
+    stats.props = props.stats;
+  }
+  const modelsReady = loadModels(MODEL_IDS)
+    .then((M) => {
+      models = M;
+      setTreeModels(M);
+      const q = quality;
+      quality = null;
+      if (q) setQuality(q);
+      return true;
+    })
+    .catch((e) => {
+      console.warn('[model] không tải được model CC0, giữ cây dựng bằng code', e);
+      return false;
+    });
+  // texture chi tiết cho mặt đất (cỏ lá / cát), bật khi cả hai đã tải
+  {
+    const tl = new THREE.TextureLoader();
+    let n = 0;
+    const done = () => ++n == 2 && (TERRAIN_DETAIL.k.value = 1);
+    for (const [k, id] of [['grass', 'leafy_grass'], ['sand', 'coast_sand_01']]) {
+      const t = tl.load(import.meta.env.BASE_URL + 'assets/textures/' + id + '_diffuse_1024.webp', done);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      TERRAIN_DETAIL[k].value = t;
+    }
+  }
+
   /* Chất lượng: 'low' | 'mid' (mặc định) | 'high' */
   let quality = null,
     frame = 0,
@@ -234,6 +278,7 @@ export function createScene(stage, { onFrame } = {}) {
     walker.setTrees(trunks(q));
     scene.add(veg.group);
     stats = { quality: q, ...veg.stats, ...paths.stats, buildMs: Math.round(performance.now() - t0) };
+    buildProps();
     resize();
     return stats;
   }

@@ -97,10 +97,36 @@ export function addTerrain(scene) {
   }
   tg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   tg.computeVertexNormals();
-  const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+  const terrain = new THREE.Mesh(tg, detailMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })));
   terrain.receiveShadow = terrain.castShadow = true;
   scene.add(terrain);
   return terrain;
+}
+
+/** Chi tiết texture CC0 (cỏ lá / cát biển) nhân lên màu đỉnh: chia cho màu trung bình (mip nhỏ nhất)
+ *  nên giữ nguyên tông màu đã chỉnh, chỉ thêm vân; mờ dần ở xa; chỉ bật khi ảnh đã tải xong */
+export const TERRAIN_DETAIL = { k: { value: 0 }, grass: { value: null }, sand: { value: null } };
+function detailMat(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.dK = TERRAIN_DETAIL.k;
+    sh.uniforms.tGrass = TERRAIN_DETAIL.grass;
+    sh.uniforms.tSand = TERRAIN_DETAIL.sand;
+    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader =
+      'varying vec3 vWp;uniform float dK;uniform sampler2D tGrass,tSand;\n' +
+      sh.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if(dK>0.){vec2 a=vWp.xz*.33,b=vWp.xz*.071;
+         vec3 g=texture2D(tGrass,a).rgb*.6+texture2D(tGrass,b).rgb*.4,ga=texture2D(tGrass,a,14.).rgb+.03;
+         vec3 s=texture2D(tSand,a*.8).rgb*.6+texture2D(tSand,b).rgb*.4,sa=texture2D(tSand,a,14.).rgb+.03;
+         float sk=1.-smoothstep(1.8,3.4,vWp.y);vec3 d=mix(g/ga,s/sa,sk);
+         float f=dK*(1.-smoothstep(50.,240.,distance(vWp,cameraPosition)));
+         diffuseColor.rgb*=mix(vec3(1.),clamp(d,.35,1.8),f*.7);}`
+      );
+  };
+  mat.customProgramCacheKey = () => 'terrainDetail';
+  return mat;
 }
 
 /** Đảo xa (bóng núi trên mặt biển) */

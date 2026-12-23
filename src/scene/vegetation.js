@@ -7,6 +7,14 @@ import { CAM0, IC, hAt, meshH, slope } from './terrain.js';
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm, windy } from './util.js';
+import { instanced } from './props.js';
+
+/* Model cây CC0 (Island Tree 01/02/03 của Poly Haven) thay cho 3 loài cây lá rộng dựng thủ tục khi đã tải xong */
+let TREE_MODELS = null;
+export function setTreeModels(M) {
+  TREE_MODELS = M;
+}
+const MODEL_OF = { oak: ['island_tree_01', 8.5], tall: ['island_tree_03', 10], umbrella: ['island_tree_02', 7.5] };
 
 /** Mức chất lượng: 0 = Thấp, 1 = Vừa (mặc định), 2 = Cao */
 export const QUALITY = {
@@ -184,6 +192,26 @@ export function buildVegetation(level = 'mid') {
     const all = L[S.key],
       n = Math.min(all.length, Math.round(S.n * Q.count));
     if (!n) continue;
+    // loài có model CC0: dùng model (giữ vị trí / tỉ lệ / nghiêng / màu lá theo từng cây)
+    // Thấp: giữ cây dựng bằng code (nhẹ hơn nhiều); Vừa/Cao: model CC0
+    const MD = level != 'low' && TREE_MODELS && MODEL_OF[S.key] && TREE_MODELS[MODEL_OF[S.key][0]];
+    if (MD) {
+      const k = MODEL_OF[S.key][1] / MD.size.y;
+      const list = all.slice(0, n).map((a) => ({ x: a.x, y: a.y - 0.15 * a.s, z: a.z, rot: a.rot, tx: a.tx, tz: a.tz, sx: k * a.s * a.w, sy: k * a.s * a.t, sz: k * a.s * a.w, a }));
+      const [c0, c1] = S.col;
+      const { group: g, meshes } = instanced(MD, list, {
+        wind: [S.sway / Math.pow(MD.size.y, 2), 2],
+        tint: (o, c) => c.setHSL(c0.h + (c1.h - c0.h) * o.a.c, Math.min(1, (c0.s + (c1.s - c0.s) * o.a.c2) * 0.8), 0.55 + 0.4 * o.a.c3),
+      });
+      group.add(g);
+      for (const m of meshes) {
+        mats.push(m.material);
+        tris += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * n;
+      }
+      inst += n;
+      per[S.key] = n;
+      continue;
+    }
     const G = geoFor(S, Q.q),
       H = G.height;
     const stiff = S.kind == 'palm' ? 2.4 : 2,

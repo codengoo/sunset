@@ -32,6 +32,7 @@ function thatchTex() {
 
 /** Kích thước chòi (dùng cho va chạm khi đi bộ): nửa cạnh sàn, độ cao sàn */
 export const HUT = { S: 2.6, FL: 0.75 };
+import { boxUV, pbrMat } from './props.js';
 
 export function addHut(scene) {
   const K = rngKit(mulberry32(77));
@@ -104,17 +105,15 @@ export function addHut(scene) {
     box(dark, 0.08, y + 0.3, 0.08, x, (y - 0.3) / 2, -0.6);
     box(dark, 0.08, y + 0.3, 0.08, x, (y - 0.3) / 2, 0.6);
   }
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a6342, roughness: 0.85 }),
-    darkMat = new THREE.MeshStandardMaterial({ color: 0x4e3826, roughness: 0.9 });
+  // texture CC0: ván gỗ cho sàn/lan can/ghế, vỏ cây cho cột/dầm, lá lợp cho mái
+  const woodMat = pbrMat('weathered_planks', 1024, 1, { color: 0xd8c2a8 }),
+    darkMat = pbrMat('bark_brown_02', 1024, 1);
   const group = new THREE.Group();
-  const mw = new THREE.Mesh(mergeGeometries(wood), woodMat),
-    md = new THREE.Mesh(mergeGeometries(dark), darkMat);
+  const mw = new THREE.Mesh(mergeGeometries(wood.map((g) => boxUV(g, 1.4))), woodMat),
+    md = new THREE.Mesh(mergeGeometries(dark.map((g) => boxUV(g, 1.2))), darkMat);
 
   // mái lá hai tầng (kiểu chòi Việt): tầng dưới vươn rộng, tầng trên nhỏ có khe thông gió
-  const thatch = thatchTex();
-  thatch.wrapS = thatch.wrapT = THREE.RepeatWrapping;
-  thatch.repeat.set(3, 2);
-  const roofMat = new THREE.MeshStandardMaterial({ map: thatch, roughness: 1, side: THREE.DoubleSide });
+  const roofMat = pbrMat('thatch_roof_angled', 1024, 3, { side: THREE.DoubleSide });
   const roof1 = new THREE.CylinderGeometry(1.25, 4.2, 1.5, 4, 3, true);
   roof1.rotateY(Math.PI / 4);
   roof1.translate(0, TOP + 0.85, 0);
@@ -129,7 +128,7 @@ export function addHut(scene) {
   // chóp + cột đỡ tầng mái trên
   const finial = [new THREE.CylinderGeometry(0.06, 0.1, 0.7, 6).translate(0, TOP + 3.1, 0), new THREE.SphereGeometry(0.12, 8, 6).translate(0, TOP + 3.5, 0)];
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) finial.push(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6).translate(x * 0.85, TOP + 1.7, z * 0.85));
-  const mf = new THREE.Mesh(mergeGeometries(finial), darkMat);
+  const mf = new THREE.Mesh(mergeGeometries(finial.map((g) => boxUV(g, 1))), darkMat);
 
   for (const m of [mw, md, mr, mf]) {
     m.castShadow = m.receiveShadow = true;

@@ -53,7 +53,10 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
         }
     }
   }
-  let staticC = [];
+  let staticC = [],
+    propC = [],
+    treeC = [];
+  const decks = [];
   {
     addC(LIGHTHOUSE.x, LIGHTHOUSE.z, 2.05);
     for (const l of paths.lanterns) addC(l.x, l.z, 0.3);
@@ -75,10 +78,21 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       segs.push({ ax: X + x0, az: Z + z0, bx: X + x1, bz: Z + z1, r: 0.06 });
     staticC = circles.slice();
   }
+  const nHutSegs = segs.length;
   /** Cập nhật thân cây theo mức chất lượng đang hiện */
   function setTrees(list) {
-    circles = staticC.concat(list);
+    treeC = list;
+    circles = staticC.concat(propC, treeC);
     rebuildGrid();
+  }
+  /** Va chạm của vật dựng thêm (model CC0, cầu gỗ, đá...): hình tròn, đoạn thẳng (có độ cao), mặt sàn đi được */
+  function setProps({ circles: c = [], segs: s = [], decks: d = [] }) {
+    propC = c;
+    segs.length = nHutSegs;
+    segs.push(...s);
+    decks.length = 0;
+    decks.push(...d);
+    setTrees(treeC);
   }
 
   /* bậc đá: hình chữ nhật quay theo yaw, mặt trên ở s.y */
@@ -109,6 +123,12 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
               sf = 'stone';
             }
           }
+      }
+    // sàn gỗ (cầu ra biển...)
+    for (const d of decks)
+      if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && d.y > g - 0.4) {
+        g = d.y;
+        sf = d.surf;
       }
     // sàn chòi + bậc lên ở cửa (-X)
     const hx = x - SUMMIT.x,
@@ -155,7 +175,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
           d = Math.hypot(dx, dz),
           m = s.r + BODY;
         // lan can cao ~1m: nhảy qua được khi đang ở trên cao
-        if (d < m && d > 1e-4 && feet < PLAT + HUT.FL + 0.9) {
+        if (d < m && d > 1e-4 && feet < (s.top != null ? s.top : PLAT + HUT.FL + 0.9)) {
           p.x = qx + (dx / d) * m;
           p.z = qz + (dz / d) * m;
         }
@@ -307,6 +327,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     exit,
     update,
     setTrees,
+    setProps,
     groundAt,
     get active() {
       return active;
