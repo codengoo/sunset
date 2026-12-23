@@ -7,5 +7,5 @@
   "routes": [
     { "pattern": "sunset.nghiacn.cloud", "custom_domain": true }
   ],
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./dist" }
 }
