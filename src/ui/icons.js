@@ -20,6 +20,8 @@ import volume from '@tabler/icons/outline/volume.svg?raw';
 import volumeOff from '@tabler/icons/outline/volume-off.svg?raw';
 import loader2 from '@tabler/icons/outline/loader-2.svg?raw';
 import cpu from '@tabler/icons/outline/cpu.svg?raw';
+import walk from '@tabler/icons/outline/walk.svg?raw';
+import mouse from '@tabler/icons/outline/mouse.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -43,6 +45,8 @@ const RAW = {
   'volume-off': volumeOff,
   'loader-2': loader2,
   'cpu': cpu,
+  'walk': walk,
+  'mouse': mouse,
 };
 const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
 const CACHE = {};

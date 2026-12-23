@@ -35,6 +35,7 @@
           <button class="tg" id="bSet"><i data-ic="sunset"></i><span>Hoàng hôn</span></button>
           <button class="tg" id="bPlay" aria-pressed="false"><i data-ic="player-play"></i><span>Tua nhanh</span></button>
           <button class="tg" id="bPath" aria-pressed="false"><i data-ic="orbit"></i><span>Quỹ đạo mặt trời</span></button>
+          <button class="tg" id="bWalk" aria-pressed="false" title="Góc nhìn thứ nhất (phím F)"><i data-ic="walk"></i><span>Đi bộ</span></button>
           <button class="tg" id="bLook"><i data-ic="compass"></i><span>Nhìn về mặt trời</span></button>
           <span class="sp"></span>
           <span class="snd"><button class="tg" id="bSnd" aria-pressed="false" title="Bật/tắt âm thanh (sóng, gió, hải âu, côn trùng)"><i data-ic="volume-off"></i><span>Âm thanh</span></button><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Âm lượng" hidden /></span>
@@ -69,6 +70,7 @@
       </aside>
     </main>
     <script type="module" src="/src/main.js"></script>
-    <div id="dbg" hidden></div>
+    <div id="walkHint" class="walkhint glass" hidden aria-live="polite"></div>
+  <div id="dbg" hidden></div>
 </body>
 </html>

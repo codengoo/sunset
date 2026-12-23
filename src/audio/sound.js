@@ -170,6 +170,23 @@ export function createSound() {
       o.stop(t + 0.1);
     }
   }
+  /* Bước chân (góc nhìn thứ nhất): nhiễu ngắn lọc thấp, cát thì mềm hơn */
+  function step(run, ground) {
+    const t = ctx.currentTime,
+      src = ctx.createBufferSource(),
+      f = ctx.createBiquadFilter(),
+      g = ctx.createGain();
+    src.buffer = buf;
+    f.type = 'lowpass';
+    f.frequency.value = (ground == 'sand' ? 700 : 1300) * (0.85 + Math.random() * 0.3);
+    f.Q.value = 0.7;
+    const v = (run ? 0.22 : 0.14) * (0.8 + Math.random() * 0.4);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + (ground == 'sand' ? 0.16 : 0.1));
+    src.connect(f).connect(g).connect(master);
+    src.start(t, Math.random() * 5, 0.2);
+  }
   /* Tiếng click giao diện */
   let lastClick = 0;
   function click(kind = 'btn') {
@@ -263,6 +280,7 @@ export function createSound() {
       if (on) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
     },
     click: (k) => on && click(k),
+    step: (run, ground) => on && step(run, ground),
     update,
     get running() {
       return on && ctx.state == 'running';

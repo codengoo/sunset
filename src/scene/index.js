@@ -10,7 +10,8 @@ import { CAM0, IC, addIslets, addLighthouse, addTerrain, hAt } from './terrain.j
 import { WIND } from './util.js';
 import { addHut } from './hut.js';
 import { addPaths } from './paths.js';
-import { QUALITY, buildVegetation, layoutOf } from './vegetation.js';
+import { QUALITY, buildVegetation, layoutOf, trunks } from './vegetation.js';
+import { createWalker } from './walk.js';
 import { addSurf, addWater } from './water.js';
 
 const ss = THREE.MathUtils.smoothstep;
@@ -45,6 +46,8 @@ export function createScene(stage, { onFrame } = {}) {
   addTerrain(scene);
   let veg = null;
   const paths = addPaths(scene);
+  let stepCb = null;
+  const walker = createWalker({ cam, dom: renderer.domElement, paths: paths.walk, onStep: (run, ground) => stepCb && stepCb(run, ground) });
   addHut(scene);
   const { cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
@@ -81,6 +84,12 @@ export function createScene(stage, { onFrame } = {}) {
   /** Quay máy về hướng mặt trời (v: {x,y,z} đơn vị). */
   function lookSun(v, smooth = true) {
     v = V3(v);
+    if (walker.active) {
+      // đang đi bộ: quay đầu về phía mặt trời
+      const p = cam.position;
+      cam.lookAt(p.x + v.x * 50, p.y + Math.max(0, v.y) * 15, p.z + v.z * 50);
+      return;
+    }
     const dir = new THREE.Vector3(v.x, 0, v.z).normalize();
     if (!isFinite(dir.x)) dir.set(-1, 0, 0);
     goal = {
@@ -101,8 +110,10 @@ export function createScene(stage, { onFrame } = {}) {
     tmpC = new THREE.Color();
   let lastEnvKey = -999,
     envDirty = true;
+  let sunNow = new THREE.Vector3(-1, 0, 0);
   function setSun(v, day) {
     v = V3(v);
+    sunNow.copy(v);
     const alt = Math.asin(Math.max(-1, Math.min(1, v.y))) / (Math.PI / 180);
     su.sunPosition.value.copy(v);
     water.material.uniforms.sunDirection.value.copy(v).normalize();
@@ -192,6 +203,7 @@ export function createScene(stage, { onFrame } = {}) {
       veg.dispose();
     }
     veg = buildVegetation(q);
+    walker.setTrees(trunks(q));
     scene.add(veg.group);
     stats = { quality: q, ...veg.stats, ...paths.stats, buildMs: Math.round(performance.now() - t0) };
     resize();
@@ -231,7 +243,8 @@ export function createScene(stage, { onFrame } = {}) {
       // nội suy/giảm chấn theo thời gian thực (không phụ thuộc FPS)
       const k60 = dt / 16.667;
       ctl.dampingFactor = 1 - Math.pow(1 - 0.06, k60);
-      if (goal) {
+      if (walker.active) walker.update(dt / 1000);
+      else if (goal) {
         const a = 1 - Math.pow(1 - 0.08, k60);
         cam.position.lerp(goal.pos, a);
         ctl.target.lerp(goal.tgt, a);
@@ -244,10 +257,12 @@ export function createScene(stage, { onFrame } = {}) {
         envDirty = false;
         refreshEnv();
       }
-      ctl.update();
-      const gh = hAt(cam.position.x, cam.position.z) + 1.2;
-      if (cam.position.y < gh) cam.position.y = Math.max(gh, 1.2);
-      if (cam.position.y < 1.2) cam.position.y = 1.2;
+      if (!walker.active) {
+        ctl.update();
+        const gh = hAt(cam.position.x, cam.position.z) + 1.2;
+        if (cam.position.y < gh) cam.position.y = Math.max(gh, 1.2);
+        if (cam.position.y < 1.2) cam.position.y = 1.2;
+      }
       renderer.info.reset();
       composer.render();
     });
@@ -297,6 +312,38 @@ export function createScene(stage, { onFrame } = {}) {
     birds.leader(1, WIND.value, fl1);
     return { t: WIND.value, cam: p, fwd, shore, flock: fl0.distanceTo(p) < fl1.distanceTo(p) ? fl0 : fl1 };
   }
+  /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
+  function setWalk(on) {
+    if (on == walker.active) return on;
+    if (on) {
+      goal = null;
+      ctl.enabled = false;
+      walker.enter(sunNow, { pos: cam.position.clone(), tgt: ctl.target.clone() });
+    } else {
+      const pose = walker.exit();
+      cam.position.copy(pose.pos);
+      ctl.target.copy(pose.tgt);
+      ctl.enabled = true;
+      ctl.update();
+    }
+    return on;
+  }
+  const walk = {
+    set: setWalk,
+    get active() {
+      return walker.active;
+    },
+    get locked() {
+      return walker.locked;
+    },
+    lock: () => walker.lock(),
+    on: (ev, fn) => walker.controls.addEventListener(ev, fn),
+    onStep: (fn) => (stepCb = fn),
+    groundAt: walker.groundAt,
+  };
   const info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() });
-  return { setSun, lookSun, setQuality, setInset, start, debug, gpu, audioState, info, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
+  debug.walk = walk;
+  debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
+  debug.camDir = () => cam.getWorldDirection(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2));
+  return { setSun, lookSun, setQuality, setInset, start, debug, gpu, audioState, info, walk, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
 }

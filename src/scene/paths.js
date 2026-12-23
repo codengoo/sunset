@@ -270,6 +270,8 @@ export function addPaths(scene) {
   return {
     group,
     stats: { flags: flags.length, steps: steps.length, lanterns: lanterns.length, posts: posts.length },
+    /** Cho chế độ đi bộ: mặt bậc đá (để đứng lên) + đèn đá, cọc gỗ (để va chạm) */
+    walk: { steps, lanterns, posts },
     /** Đèn đá sáng dần khi trời tối (0..1) */
     setNight(k) {
       lampMat.emissiveIntensity = k * 5;

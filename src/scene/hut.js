@@ -30,6 +30,9 @@ function thatchTex() {
   });
 }
 
+/** Kích thước chòi (dùng cho va chạm khi đi bộ): nửa cạnh sàn, độ cao sàn */
+export const HUT = { S: 2.6, FL: 0.75 };
+
 export function addHut(scene) {
   const K = rngKit(mulberry32(77));
   const wood = [],
@@ -42,8 +45,8 @@ export function addHut(scene) {
   };
   const cyl = (arr, r, h, x, y, z) => arr.push(new THREE.CylinderGeometry(r, r * 1.08, h, 8).translate(x, y + h / 2, z));
 
-  const S = 2.6, // nửa cạnh sàn
-    FL = 0.75, // độ cao sàn so với nền
+  const S = HUT.S, // nửa cạnh sàn
+    FL = HUT.FL, // độ cao sàn so với nền
     PH = 2.55; // chiều cao cột trên sàn
   // cột chống dưới sàn (3x3), chôn xuống đất
   for (const a of [-1, 0, 1])

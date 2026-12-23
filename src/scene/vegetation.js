@@ -75,6 +75,23 @@ function layout() {
   return LAYOUT;
 }
 
+/** Thân cây để va chạm khi đi bộ (đúng số cây đang hiện theo mức chất lượng); bỏ qua bụi thấp */
+export function trunks(level) {
+  const L = layout(),
+    Q = QUALITY[level] || QUALITY.mid,
+    out = [];
+  for (const S of SPECIES) {
+    if (S.small) continue;
+    const n = Math.min(L[S.key].length, Math.round(S.n * Q.count)),
+      r0 = S.kind == 'palm' ? 0.22 : S.P.r0;
+    for (let i = 0; i < n; i++) {
+      const a = L[S.key][i];
+      out.push({ x: a.x, z: a.z, r: Math.max(0.12, r0 * a.s * a.w) });
+    }
+  }
+  return out;
+}
+
 const GEO = {}; // cache hình học theo loài + mức
 function geoFor(S, q) {
   const k = S.key + q;

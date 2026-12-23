@@ -8,7 +8,7 @@ import { pos, sunDir } from './astro.js';
 import { drawArc, initArcChart } from './charts/arcChart.js';
 import { drawYear, initYearChart, selYear, updRange } from './charts/yearChart.js';
 import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
-import { hydrateIcons, setIconLabel } from './ui/icons.js';
+import { hydrateIcons, icon, setIconLabel } from './ui/icons.js';
 import { initQuality } from './ui/quality.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
 
@@ -120,6 +120,45 @@ document.addEventListener('input', (e) => {
     lastTick = n;
     sound.click('tick');
   }
+});
+
+/* ---- Góc nhìn thứ nhất (nút "Đi bộ" / phím F) ---- */
+let autoMini = false;
+function walkHint() {
+  const h = $('walkHint'),
+    w = scene && scene.walk;
+  h.hidden = !(w && w.active);
+  if (h.hidden) return;
+  h.innerHTML = w.locked
+    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
+    : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · F về góc nhìn quỹ đạo</span>';
+}
+function toggleWalk() {
+  if (!scene) return;
+  const on = scene.walk.set(!scene.walk.active);
+  stage.classList.toggle('walking', on);
+  $('bWalk').setAttribute('aria-pressed', on);
+  // gọn bảng điều khiển khi đi bộ (vẫn mở lại được bằng nút thu gọn)
+  const mini = $('bot').classList.contains('mini');
+  if (on && !mini) {
+    $('bMini').click();
+    autoMini = true;
+  } else if (!on && autoMini) {
+    if (mini) $('bMini').click();
+    autoMini = false;
+  }
+  if (on) {
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    scene.walk.lock();
+  }
+  walkHint();
+}
+$('bWalk').onclick = toggleWalk;
+addEventListener('keydown', (e) => {
+  if (e.code != 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) return;
+  e.preventDefault();
+  toggleWalk();
 });
 
 /* ---- ?debug: lớp FPS/GPU ---- */
@@ -267,6 +306,15 @@ requestAnimationFrame(() =>
         },
       });
       quality.attach(scene.gpu);
+      scene.walk.on('lock', () => {
+        stage.classList.add('locked');
+        walkHint();
+      });
+      scene.walk.on('unlock', () => {
+        stage.classList.remove('locked');
+        walkHint();
+      });
+      scene.walk.onStep((run, ground) => sound && soundOn && sound.step(run, ground));
       if (DEBUG) window.__sx = scene.debug;
       syncInset();
       updateScene(true);
