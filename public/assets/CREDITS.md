@@ -20,3 +20,21 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 - Bark Willow 02 — Charlotte Baglioni — https://polyhaven.com/a/bark_willow_02 — CC0 1.0
 - Concrete Layers 02 — Rob Tuytel — https://polyhaven.com/a/concrete_layers_02 — CC0 1.0
 - Grass Medium 01 (cụm cỏ 3D + atlas thẻ cỏ, scripts/grass-assets.mjs) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/grass_medium_01 — CC0 1.0
+- Rock Face 03 (vách đá trong hầm, suối nguồn) — Dario Barresi, Rico Cilliers — https://polyhaven.com/a/rock_face_03 — CC0 1.0
+- Castle Wall Slates (tường hào hầm, cổng hầm) — Rob Tuytel — https://polyhaven.com/a/castle_wall_slates — CC0 1.0
+- Roof Slates 02 (mái nhà cối xay) — Rob Tuytel — https://polyhaven.com/a/roof_slates_02 — CC0 1.0
+- River Small Rocks (lòng suối) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/river_small_rocks — CC0 1.0
+- Rusty Metal 02 (giá đèn, trục bánh xe nước, lan can hải đăng) — Rob Tuytel — https://polyhaven.com/a/rusty_metal_02 — CC0 1.0
+- Wooden Lantern 01 (đèn trong hầm, scripts/lantern-asset.mjs) — James Ray Cock — https://polyhaven.com/a/wooden_lantern_01 — CC0 1.0
+- Hoa (scripts/flower-assets.mjs → models/flowers.glb):
+  - Flower Empodium — Jenelle van Heerden, Rico Cilliers — https://polyhaven.com/a/flower_empodium — CC0 1.0
+  - Flower Gazania — James Ray Cock, Jenelle van Heerden — https://polyhaven.com/a/flower_gazania — CC0 1.0
+  - Flower Heliophila — Jenelle van Heerden — https://polyhaven.com/a/flower_heliophila — CC0 1.0
+  - Flower Stinkkruid — Jenelle van Heerden, Rico Cilliers — https://polyhaven.com/a/flower_stinkkruid — CC0 1.0
+  - Flower Ursinia — Jenelle van Heerden, Rico Cilliers — https://polyhaven.com/a/flower_ursinia — CC0 1.0
+  - Dandelion 01 — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/dandelion_01 — CC0 1.0
+  - Periwinkle Plant — Amal Kumar — https://polyhaven.com/a/periwinkle_plant — CC0 1.0
+
+Tự làm (không phải tài nguyên tải về):
+- Hải âu: lưới dựng bằng code (src/scene/birds.js) + atlas lông vẽ canvas, vỗ/lượn bằng shader. Không tìm được model hải âu rigged/animated CC0 hoặc giấy phép thoáng dùng được.
+- Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá.

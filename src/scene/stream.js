@@ -1,0 +1,688 @@
+/* Suối nhỏ: mạch nước rỉ ra từ vách đá sườn bắc (thác nhỏ xuống vũng), chảy xuống biển; mặt nước động
+ * (normal map trôi theo dòng, bọt ở chỗ dốc / quanh đá), lòng suối sỏi (River Small Rocks), đá trong lòng suối,
+ * hai cầu ván chỗ đường mòn cắt ngang. Bên suối: nhà guồng nước (đá + gỗ + mái đá phiến), guồng quay, nước bắn.
+ * Trả về vị trí để định vị âm thanh (tiếng suối gần nhất, thác, guồng). */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ROUTES, STREAM_R as R, SPRING } from './route.js';
+import { hAt, meshH } from './terrain.js';
+import { stoneLook } from './paths.js';
+import { WEATHERED, boxUV, matte, pbrMat, timberBox } from './props.js';
+import { mulberry32, rngKit } from './rng.js';
+import { NOISE_GLSL, WIND, fbm } from './util.js';
+import { waterNormals } from './water.js';
+
+/** Mẫu suối tại quãng đường s */
+const at = (s) => R.pts[Math.max(0, Math.min(R.pts.length - 1, Math.round((s / R.len) * (R.pts.length - 1))))];
+/* mặt nước: đáy + 0.22m, không bao giờ cao hơn đoạn phía trên (nước chỉ chảy xuống) */
+const WS = (() => {
+  const out = new Float32Array(R.pts.length);
+  let prev = 1e9;
+  R.pts.forEach((p, i) => {
+    const b = hAt(p.x, p.z);
+    prev = Math.min(prev, b + 0.22);
+    out[i] = Math.max(prev, b + 0.05);
+    prev = out[i];
+  });
+  return out;
+})();
+export const waterY = (s) => WS[Math.max(0, Math.min(R.pts.length - 1, Math.round((s / R.len) * (R.pts.length - 1))))];
+
+/* Nhà guồng nước: bên bờ đông, guồng nằm trong lòng suối */
+export const MILL = (() => {
+  const p = at(72);
+  return {
+    x: 170.45,
+    z: -113.6,
+    w: 4.5,
+    l: 6,
+    wheel: { x: p.x, z: p.z, y: waterY(72) + 1.7 - 0.32, r: 1.7, w: 0.7 },
+  };
+})();
+
+/* ---- vật liệu nước suối ---- */
+function waterMat() {
+  const nor = waterNormals(128);
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0.035, 0.06, 0.05),
+    roughness: 0.08,
+    metalness: 0,
+    envMapIntensity: 0.75,
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = WIND;
+    sh.uniforms.tN = { value: nor };
+    sh.vertexShader =
+      'attribute vec2 aF;varying vec2 vF;varying vec2 vUv2;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvF=aF;vUv2=uv;');
+    sh.fragmentShader =
+      `uniform float uT;uniform sampler2D tN;varying vec2 vF;varying vec2 vUv2;${NOISE_GLSL}\n` +
+      sh.fragmentShader
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+{float sp=.9+vF.x*1.6;vec2 a=vUv2*vec2(1.,.55)+vec2(0.,uT*sp*.55),b=vUv2*vec2(1.7,.9)+vec2(.37,uT*sp*.8);
+vec3 n1=texture2D(tN,a).xyz*2.-1.,n2=texture2D(tN,b).xyz*2.-1.;vec2 d=(n1.xy+n2.xy)*(.35+vF.x*.5);
+vec3 wn=normalize(vec3(d.x,1.,d.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`,
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+float fo;{float sp=.9+vF.x*1.6;float n=fb(vUv2*vec2(3.,1.1)+vec2(0.,uT*sp*1.1))*.65+fb(vUv2*vec2(7.,2.6)+vec2(1.3,uT*sp*1.7))*.45;
+float edge=smoothstep(.2,.0,min(vUv2.x,1.-vUv2.x)*1.0);
+float st=max(0.,vF.x-.3);fo=smoothstep(.7,.98,n+vF.y*.5+st*.45+edge*.15)*(.12+vF.y*.8+st*.9);fo=clamp(fo,0.,.9);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.82),fo);diffuseColor.a=mix(diffuseColor.a,.92,fo)*smoothstep(0.,.28,min(vUv2.x,1.-vUv2.x));}`,
+        )
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.7,fo);');
+  };
+  mat.customProgramCacheKey = () => 'streamWater';
+  return mat;
+}
+
+export function addStream(scene, { level = 'mid' } = {}) {
+  const group = new THREE.Group(),
+    K = rngKit(mulberry32(3131)),
+    texSize = level == 'low' ? 512 : 1024,
+    circles = [],
+    segs = [],
+    decks = [];
+
+  /* --- đá trong lòng suối (đặt trước để mặt nước biết chỗ nào sủi bọt) --- */
+  const stones = [];
+  for (let s = 2; s < R.len - 6; s += K.r(1.2, 3.2)) {
+    const p = at(s),
+      o = K.r(-0.7, 0.7),
+      x = p.x - p.tz * o,
+      z = p.z + p.tx * o,
+      r = K.r(0.12, 0.32) * (Math.abs(o) > 0.45 ? 1.4 : 1);
+    stones.push({ x, z, y: hAt(x, z) + r * 0.25, r, rot: K.r(0, 6.28), s });
+  }
+
+  /* --- mặt nước: dải theo dòng (5 cột), thuộc tính aF = (độ dốc, độ gần đá) --- */
+  {
+    const C = 7,
+      W = 1.5,
+      pos = [],
+      uv = [],
+      af = [],
+      idx = [];
+    let row = 0;
+    for (let i = 2; i < R.pts.length; i += 2) {
+      const p = R.pts[i],
+        y = WS[i],
+        j = Math.min(R.pts.length - 1, i + 6),
+        slope = Math.max(0, (WS[Math.max(0, i - 6)] - WS[j]) / Math.max(0.5, R.pts[j].s - R.pts[Math.max(0, i - 6)].s));
+      for (let c = 0; c < C; c++) {
+        const u = c / (C - 1),
+          o = (u - 0.5) * W,
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o;
+        let near = 0;
+        for (const st of stones) if (Math.abs(st.s - p.s) < 2) near = Math.max(near, 1 - Math.hypot(st.x - x, st.z - z) / (st.r + 0.55));
+        // sườn dốc ngang: nước không cao hơn mặt đất ở mép quá 8cm (thành lớp nước mỏng, không lơ lửng)
+        pos.push(x, Math.min(y, hAt(x, z) + 0.08 + (1 - Math.abs(u - 0.5) * 2) * 0.1), z);
+        uv.push(u, p.s / 1.6);
+        af.push(Math.min(1, slope * 1.2), Math.max(0, near));
+      }
+      if (row)
+        for (let c = 0; c < C - 1; c++) {
+          const a = (row - 1) * C + c,
+            b = a + C;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      row++;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('aF', new THREE.Float32BufferAttribute(af, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, waterMat());
+    m.renderOrder = 2;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+
+  /* --- lòng suối: dải sỏi ướt dưới mặt nước (River Small Rocks, CC0) --- */
+  {
+    const C = 7,
+      W = 2.4,
+      pos = [],
+      uv = [],
+      idx = [];
+    let row = 0;
+    for (let i = 0; i < R.pts.length; i += 2) {
+      const p = R.pts[i];
+      for (let c = 0; c < C; c++) {
+        const u = c / (C - 1),
+          o = (u - 0.5) * W,
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o;
+        pos.push(x, meshH(x, z) + 0.02, z);
+        uv.push(o / 1.6, p.s / 1.6);
+      }
+      if (row)
+        for (let c = 0; c < C - 1; c++) {
+          const a = (row - 1) * C + c,
+            b = a + C;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      row++;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const bedMat = matte(
+      pbrMat('river_small_rocks', 512, 1, {
+        side: THREE.DoubleSide,
+        transparent: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      { sat: 0.55, k: 0.55, rough: 0.35, env: 0.45 },
+    );
+    // mép dải mờ dần vào bờ đất ướt
+    bedMat.onBeforeCompile = ((ob) => (sh, r) => {
+      ob(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <alphamap_fragment>',
+        '#include <alphamap_fragment>\ndiffuseColor.a*=smoothstep(1.2,.55,abs(vMapUv.x));',
+      );
+    })(bedMat.onBeforeCompile);
+    const m = new THREE.Mesh(g, bedMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+
+  /* --- đá: trong lòng suối + đá to hai bên bờ --- */
+  const stoneMat = stoneLook(
+    new THREE.MeshStandardMaterial({
+      color: 0x8a8780,
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.5,
+    }),
+    texSize,
+    0.8,
+    0.6,
+  );
+  {
+    for (let s = 4; s < R.len - 8; s += K.r(4, 9)) {
+      const p = at(s),
+        sd = K.rng() < 0.5 ? -1 : 1,
+        o = sd * K.r(1.3, 2.2),
+        x = p.x - p.tz * o,
+        z = p.z + p.tx * o,
+        r = K.r(0.3, 0.65);
+      stones.push({
+        x,
+        z,
+        y: hAt(x, z) + r * 0.1,
+        r,
+        rot: K.r(0, 6.28),
+        s,
+        bank: true,
+      });
+    }
+    const geo = new THREE.IcosahedronGeometry(1, 1);
+    {
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const k = 0.85 + 0.3 * fbm(p.getX(i) * 2 + 3, p.getZ(i) * 2 + p.getY(i));
+        p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.62, p.getZ(i) * k);
+      }
+      geo.computeVertexNormals();
+    }
+    const im = new THREE.InstancedMesh(geo, stoneMat, stones.length),
+      _m = new THREE.Matrix4(),
+      _q = new THREE.Quaternion(),
+      _c = new THREE.Color();
+    stones.forEach((st, i) => {
+      _q.setFromEuler(new THREE.Euler(K.r(-0.2, 0.2), st.rot, K.r(-0.2, 0.2)));
+      _m.compose(new THREE.Vector3(st.x, st.y, st.z), _q, new THREE.Vector3(st.r * K.r(1, 1.4), st.r, st.r));
+      im.setMatrixAt(i, _m);
+      // đá ướt trong lòng suối sẫm hơn
+      im.setColorAt(i, _c.setScalar(st.bank ? 0.95 : 0.55));
+      if (st.bank && st.r > 0.45) circles.push({ x: st.x, z: st.z, r: st.r * 0.8 });
+    });
+    im.castShadow = im.receiveShadow = true;
+    group.add(im);
+  }
+
+  /* --- mạch nước: vách đá nhỏ phía trên đầu suối, nước rỉ / chảy thành dải xuống vũng --- */
+  const sp0 = at(0.4);
+  const spring = { x: SPRING.x + sp0.tx * -0.5, z: SPRING.z + sp0.tz * -0.5 };
+  {
+    const ux = -sp0.tx,
+      uz = -sp0.tz, // hướng lên dốc (vào vách)
+      base = WS[0];
+    // cụm tảng đá lớn nửa chìm trong sườn dốc (Rock Face 03, rêu phủ mặt trên); nước rỉ ra từ khe giữa hai tảng
+    const rockM = stoneLook(
+      new THREE.MeshStandardMaterial({
+        color: 0x8d8478,
+        roughness: 1,
+        metalness: 0,
+        envMapIntensity: 0.3,
+      }),
+      texSize,
+      0.35,
+      0.9,
+      'rock_face_03',
+    );
+    const rg = [];
+    const KR = rngKit(mulberry32(51));
+    for (const [u, back, sc, sy] of [
+      [-1.75, 0.6, 1.3, 1.5],
+      [1.8, 0.5, 1.4, 1.35],
+      [0, 1.95, 1.7, 1.9],
+      [-3.4, 0.2, 1.0, 0.9],
+      [3.3, 0.3, 0.9, 0.8],
+      [0.6, 3.9, 1.5, 1.3],
+    ]) {
+      const g = new THREE.IcosahedronGeometry(1, 3),
+        p = g.attributes.position,
+        sd = KR.r(0, 9);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          y = p.getY(i),
+          z = p.getZ(i),
+          k = 0.78 + 0.42 * fbm(x * 1.3 + sd, z * 1.3 + y * 1.1 - sd) + 0.08 * fbm(x * 4 + sd, y * 4);
+        // mặt dưới phẳng, khối hơi góc cạnh
+        p.setXYZ(i, x * k * sc, Math.max(-0.35, y) * k * sy, z * k * sc * 0.85);
+      }
+      g.computeVertexNormals();
+      const wx = spring.x - uz * u + ux * back,
+        wz = spring.z + ux * u + uz * back;
+      g.rotateY(KR.r(0, 6.28)).translate(wx, hAt(wx, wz) - 0.15 * sy, wz);
+      rg.push(g);
+      circles.push({ x: wx, z: wz, r: sc * 0.85 });
+    }
+    const cliff = new THREE.Mesh(mergeGeometries(rg), rockM);
+    cliff.castShadow = cliff.receiveShadow = true;
+    group.add(cliff);
+    // dải nước chảy từ khe đá: tấm hẹp hơi cong, cùng vật liệu nước (độ dốc tối đa -> trắng xóa)
+    const fall = new THREE.PlaneGeometry(0.4, 1.3, 2, 8),
+      fp = fall.attributes.position,
+      af = [];
+    for (let i = 0; i < fp.count; i++) {
+      const v = (fp.getY(i) + 0.65) / 1.3; // 0 đáy .. 1 đỉnh
+      const out = 0.1 + (1 - v) * 0.45 * (1 - v);
+      fp.setXYZ(
+        i,
+        spring.x + -uz * fp.getX(i) * (0.6 + v * 0.4) + ux * (0.15 - out),
+        base - 0.05 + v * 1.3,
+        spring.z + ux * fp.getX(i) * (0.6 + v * 0.4) + uz * (0.15 - out),
+      );
+      af.push(0.55, 0.15 + (1 - v) * 0.5);
+    }
+    fall.setAttribute('aF', new THREE.Float32BufferAttribute(af, 2));
+    fall.computeVertexNormals();
+    const fm = new THREE.Mesh(fall, waterMat());
+    fm.material.side = THREE.DoubleSide;
+    fm.renderOrder = 3;
+    group.add(fm);
+  }
+
+  /* --- cầu ván nhỏ chỗ đường mòn cắt ngang suối --- */
+  const timberMat = matte(pbrMat('raw_plank_wall', texSize, 1), {
+    ...WEATHERED,
+    sat: 0.3,
+  });
+  timberMat.color.setRGB(1.0, 0.92, 0.82);
+  {
+    const parts = [];
+    for (const T of ROUTES) {
+      if (T == R) continue;
+      let best = [1e9];
+      for (const p of T.pts)
+        for (let i = 0; i < R.pts.length; i += 2) {
+          const q = R.pts[i],
+            d = Math.hypot(p.x - q.x, p.z - q.z);
+          if (d < best[0]) best = [d, p, q, i];
+        }
+      if (best[0] > 1.5) continue;
+      const [, p, , qi] = best,
+        yaw = Math.atan2(p.tx, p.tz),
+        L = 4.2,
+        y = Math.max(hAt(p.x + p.tx * 2, p.z + p.tz * 2), hAt(p.x - p.tx * 2, p.z - p.tz * 2), WS[qi] + 0.35) + 0.12;
+      const KB = rngKit(mulberry32(qi));
+      for (let k = -5; k <= 5; k++) {
+        const b = timberBox(1.3, 0.07, 0.3, KB);
+        b.rotateY(KB.r(-0.04, 0.04));
+        b.translate(0, -0.035 + KB.r(-0.015, 0.015), k * 0.36);
+        parts.push(b);
+      }
+      for (const sd of [-0.5, 0.5]) {
+        const b = timberBox(0.14, 0.16, L, KB);
+        b.translate(sd, -0.15, 0);
+        parts.push(b);
+      }
+      const n = parts.length - 13;
+      for (let i = n; i < parts.length; i++) parts[i].rotateY(yaw).translate(p.x, y, p.z);
+      decks.push({
+        x: p.x,
+        z: p.z,
+        c: Math.sin(yaw),
+        s: Math.cos(yaw),
+        hl: L / 2,
+        hw: 0.68,
+        y,
+        rot: yaw,
+        surf: 'wood',
+      });
+    }
+    if (parts.length) {
+      const m = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), timberMat);
+      m.castShadow = m.receiveShadow = true;
+      group.add(m);
+    }
+  }
+
+  const mill = addMill(group, {
+    texSize,
+    timberMat,
+    stoneMat,
+    K,
+    circles,
+    segs,
+    decks,
+  });
+
+  scene.add(group);
+  /** Điểm suối gần máy quay nhất (để đặt nguồn âm), khoảng cách */
+  const near = new THREE.Vector3();
+  function nearest(p) {
+    let bd = 1e9,
+      bi = 0;
+    for (let i = 0; i < R.pts.length; i += 4) {
+      const q = R.pts[i],
+        d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+      if (d < bd) ((bd = d), (bi = i));
+    }
+    const q = R.pts[bi];
+    return {
+      pos: near.set(q.x, WS[bi], q.z),
+      d: Math.sqrt(bd + (p.y - WS[bi]) ** 2),
+      slope: bi < 40 ? 1 : 0.4,
+    };
+  }
+  return {
+    group,
+    colliders: { circles, segs, decks },
+    update: mill.update,
+    nearest,
+    spring: new THREE.Vector3(spring.x, WS[0] + 0.8, spring.z),
+    wheel: new THREE.Vector3(MILL.wheel.x, MILL.wheel.y, MILL.wheel.z),
+    get wheelAngle() {
+      return mill.angle;
+    },
+  };
+}
+
+/* ---- Nhà guồng nước ---- */
+function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks }) {
+  const M = MILL,
+    x0 = M.x - M.w / 2,
+    x1 = M.x + M.w / 2,
+    z0 = M.z - M.l / 2,
+    z1 = M.z + M.l / 2;
+  let gmax = -99;
+  for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) gmax = Math.max(gmax, hAt(x, z));
+  const FY = gmax + 0.3, // mặt sàn
+    WH = 2.5, // cao tường
+    stone = [],
+    wood = [],
+    roofG = [];
+  // nền + tường đá (tường dày 0.4), chừa cửa ở mặt +z, cửa sổ ở mặt +x và -z
+  const box = (w, h, d, x, y, z, arr = stone) => {
+    const b = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    arr.push(b.toNonIndexed());
+  };
+  let gmin = 99;
+  for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) gmin = Math.min(gmin, hAt(x, z));
+  box(M.w + 0.3, FY - gmin + 0.4, M.l + 0.3, M.x, (FY + gmin - 0.4) / 2, M.z);
+  const T = 0.4,
+    yW = FY + WH / 2;
+  // tường -x (về phía suối) và +x
+  box(T, WH, M.l, x0 + T / 2, yW, M.z);
+  // tường +x có cửa sổ ở giữa
+  box(T, WH, (M.l - 1) / 2, x1 - T / 2, yW, z0 + (M.l - 1) / 4);
+  box(T, WH, (M.l - 1) / 2, x1 - T / 2, yW, z1 - (M.l - 1) / 4);
+  box(T, 0.9, 1, x1 - T / 2, FY + 0.45, M.z);
+  box(T, WH - 1.9, 1, x1 - T / 2, FY + 1.9 + (WH - 1.9) / 2, M.z);
+  // tường -z
+  box(M.w - 2 * T, WH, T, M.x, yW, z0 + T / 2);
+  // tường +z có cửa (rộng 1, cao 1.9) lệch về +x
+  const dX = M.x + 0.9;
+  box(dX - 0.5 - (x0 + T), WH, T, (x0 + T + dX - 0.5) / 2, yW, z1 - T / 2);
+  box(x1 - T - (dX + 0.5), WH, T, (dX + 0.5 + x1 - T) / 2, yW, z1 - T / 2);
+  box(1, WH - 1.95, T, dX, FY + 1.95 + (WH - 1.95) / 2, z1 - T / 2);
+  // ống khói đá ở góc
+  box(0.7, WH + 2.3, 0.7, x1 - 0.55, FY + (WH + 2.3) / 2, z0 + 0.75);
+  // bậc đá trước cửa
+  box(1.3, FY - hAt(dX, z1 + 0.5) + 0.1, 0.6, dX, (FY + hAt(dX, z1 + 0.5) - 0.1) / 2 - 0.03, z1 + 0.42);
+  const sm = new THREE.Mesh(mergeGeometries(stone), stoneMat);
+  sm.castShadow = sm.receiveShadow = true;
+  group.add(sm);
+
+  // khung gỗ: dầm đỉnh tường, lanh tô cửa / cửa sổ, cánh cửa ván, khung cửa sổ
+  const tb = (w, h, d, x, y, z) => {
+    const b = timberBox(w, h, d, K);
+    b.translate(x, y, z);
+    wood.push(b);
+  };
+  tb(M.w + 0.2, 0.2, 0.25, M.x, FY + WH + 0.1, z0 + 0.12);
+  tb(M.w + 0.2, 0.2, 0.25, M.x, FY + WH + 0.1, z1 - 0.12);
+  tb(0.25, 0.2, M.l + 0.2, x0 + 0.12, FY + WH + 0.1, M.z);
+  tb(0.25, 0.2, M.l + 0.2, x1 - 0.12, FY + WH + 0.1, M.z);
+  tb(1.3, 0.16, 0.5, dX, FY + 1.98, z1 - T / 2);
+  tb(0.5, 0.14, 1.3, x1 - T / 2, FY + 1.97, M.z);
+  // cửa ván (hơi hé)
+  for (let i = 0; i < 5; i++) tb(0.19, 1.9, 0.05, dX - 0.4 + i * 0.2, FY + 0.95, z1 - 0.12);
+  tb(0.95, 0.12, 0.06, dX, FY + 0.45, z1 - 0.08);
+  tb(0.95, 0.12, 0.06, dX, FY + 1.45, z1 - 0.08);
+  // khung + chấn song cửa sổ
+  tb(0.1, 1, 0.1, x1 - 0.05, FY + 1.4, M.z - 0.45);
+  tb(0.1, 1, 0.1, x1 - 0.05, FY + 1.4, M.z + 0.45);
+  tb(0.1, 0.08, 1, x1 - 0.05, FY + 1.4, M.z);
+  tb(0.06, 1, 0.06, x1 - 0.05, FY + 1.4, M.z);
+
+  // mái hai dốc, nóc dọc theo z, đầu hồi gỗ ván; mái đá phiến / ván lợp (Roof Slates 02, CC0)
+  const RH = 1.7,
+    ov = 0.45,
+    hw = M.w / 2 + ov,
+    yE = FY + WH + 0.2,
+    slopeL = Math.hypot(hw, RH);
+  for (const sd of [-1, 1]) {
+    const g = new THREE.BoxGeometry(slopeL + 0.05, 0.12, M.l + ov * 2);
+    g.translate(0, 0, 0);
+    g.rotateZ(sd * Math.atan2(RH, hw));
+    g.translate(M.x - sd * (hw / 2) * 1, yE + RH / 2 - 0.05, M.z);
+    roofG.push(boxUV(g, 1.6));
+  }
+  const roofMat = matte(pbrMat('roof_slates_02', 512, 1), {
+    sat: 0.5,
+    k: 0.85,
+    moss: 0.35,
+    rough: 0.85,
+    env: 0.3,
+  });
+  const rm = new THREE.Mesh(mergeGeometries(roofG), roofMat);
+  rm.castShadow = rm.receiveShadow = true;
+  group.add(rm);
+  // đầu hồi: tam giác ván gỗ
+  for (const zz of [z0 + 0.15, z1 - 0.15]) {
+    const sh = new THREE.Shape();
+    sh.moveTo(-M.w / 2, 0);
+    sh.lineTo(M.w / 2, 0);
+    sh.lineTo(0, RH - 0.1);
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: 0.08,
+      bevelEnabled: false,
+    });
+    g.translate(M.x, yE, zz - 0.04);
+    wood.push(boxUV(g, 1.87));
+  }
+  tb(0.2, 0.2, M.l + ov * 2 + 0.1, M.x, yE + RH, M.z);
+  const wm = new THREE.Mesh(mergeGeometries(wood.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.attributes.uv ? g : boxUV(g, 1.87)))), timberMat);
+  wm.castShadow = wm.receiveShadow = true;
+  group.add(wm);
+
+  // va chạm: 4 tường (cửa mở được đi vào), sàn trong nhà
+  const top = FY + WH;
+  segs.push({ ax: x0, az: z0, bx: x1, bz: z0, r: 0.2, top }, { ax: x0, az: z0, bx: x0, bz: z1, r: 0.2, top }, { ax: x1, az: z0, bx: x1, bz: z1, r: 0.2, top });
+  segs.push({ ax: x0, az: z1, bx: dX - 0.5, bz: z1, r: 0.2, top }, { ax: dX + 0.5, az: z1, bx: x1, bz: z1, r: 0.2, top });
+  decks.push({
+    x0: x0 + 0.2,
+    x1: x1 - 0.2,
+    z0: z0 + 0.2,
+    z1: z1 + 0.1,
+    y: FY,
+    surf: 'wood',
+  });
+  decks.push({
+    x0: dX - 0.65,
+    x1: dX + 0.65,
+    z0: z1,
+    z1: z1 + 0.75,
+    y: (FY + hAt(dX, z1 + 0.5)) / 2,
+    surf: 'stone',
+  });
+
+  /* --- guồng nước: 2 vành, 8 nan hoa mỗi bên, 12 cánh gạt, trục sắt vào tường nhà, giá đỡ bờ tây --- */
+  const W = M.wheel,
+    wheel = new THREE.Group(),
+    wp = [];
+  wheel.position.set(W.x, W.y, W.z);
+  const KW = rngKit(mulberry32(77));
+  for (const sd of [-1, 1]) {
+    // vành: 16 đoạn gỗ tiếp tuyến với vòng tròn (mặt phẳng yz)
+    for (let i = 0; i < 16; i++) {
+      const am = ((i + 0.5) / 16) * Math.PI * 2,
+        L = 2 * W.r * Math.sin(Math.PI / 16) + 0.06,
+        rr = (W.r - 0.08) * Math.cos(Math.PI / 16),
+        b = timberBox(0.1, 0.16, L, KW);
+      b.rotateX(-(am + Math.PI / 2)).translate((sd * W.w) / 2, Math.sin(am) * rr, Math.cos(am) * rr);
+      wp.push(b);
+    }
+    // nan hoa
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (sd > 0 ? 0 : Math.PI / 8),
+        Lr = W.r - 0.12,
+        b = timberBox(0.08, 0.09, Lr, KW);
+      b.translate(0, 0, Lr / 2)
+        .rotateX(-a)
+        .translate((sd * W.w) / 2, 0, 0);
+      wp.push(b);
+    }
+  }
+  // cánh gạt
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2,
+      b = timberBox(W.w + 0.1, 0.42, 0.05, KW);
+    b.translate(0, W.r - 0.2, 0).rotateX(a);
+    wp.push(b);
+  }
+  // moay-ơ
+  wp.push(boxUV(new THREE.CylinderGeometry(0.2, 0.2, W.w + 0.15, 10).rotateZ(Math.PI / 2), 1.87));
+  const wheelMat = timberMat.clone();
+  wheelMat.color.setRGB(0.62, 0.55, 0.48); // gỗ ướt sẫm màu
+  const wm2 = new THREE.Mesh(mergeGeometries(wp.map((g) => (g.index ? g.toNonIndexed() : g))), wheelMat);
+  wm2.castShadow = wm2.receiveShadow = true;
+  wheel.add(wm2);
+  group.add(wheel);
+  // trục sắt + giá đỡ
+  const metal = matte(pbrMat('rusty_metal_02', 512, 1), {
+    sat: 0.35,
+    k: 0.5,
+    rough: 0.6,
+    env: 0.4,
+  });
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, x0 - (W.x - 1.4) + 0.2, 8).rotateZ(Math.PI / 2), metal);
+  axle.position.set((x0 + W.x - 1.4) / 2, W.y, W.z);
+  axle.castShadow = true;
+  group.add(axle);
+  {
+    const fr = [],
+      bx = W.x - 1.2,
+      gy = hAt(bx, W.z);
+    for (const sd of [-1, 1]) {
+      const h = W.y - gy + 0.15,
+        b = timberBox(0.16, h * 1.08, 0.16, KW);
+      b.rotateX(sd * 0.3).translate(bx, gy + h / 2, W.z + sd * h * 0.15);
+      fr.push(b);
+    }
+    fr.push(timberBox(0.18, 0.16, 0.5, KW).translate(bx, W.y - 0.1, W.z));
+    // máng gỗ trên guồng? không — guồng đáy (nước chảy qua dưới đẩy cánh gạt)
+    const m = new THREE.Mesh(mergeGeometries(fr.map((g) => (g.index ? g.toNonIndexed() : g))), timberMat);
+    m.castShadow = true;
+    group.add(m);
+    circles.push({ x: bx, z: W.z, r: 0.35 });
+  }
+  circles.push({ x: W.x, z: W.z, r: Math.max(0.5, W.w / 2 + 0.1) }, { x: W.x, z: W.z + W.r * 0.8, r: 0.45 }, { x: W.x, z: W.z - W.r * 0.8, r: 0.45 });
+
+  /* --- nước bắn ở chỗ cánh gạt chạm mặt nước: hạt điểm bay lên rồi rơi --- */
+  const NP = 90,
+    pg = new THREE.BufferGeometry(),
+    pp = new Float32Array(NP * 3),
+    life = [];
+  for (let i = 0; i < NP; i++)
+    life.push({
+      t: Math.random(),
+      v: new THREE.Vector3(),
+      o: new THREE.Vector3(),
+    });
+  pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  const pts = new THREE.Points(
+    pg,
+    new THREE.PointsMaterial({
+      color: 0xdfe8ea,
+      size: 0.06,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    }),
+  );
+  pts.frustumCulled = false;
+  group.add(pts);
+  const wy = waterY(72);
+
+  let angle = 0,
+    last = null;
+  function update(t) {
+    const dt = last == null ? 0 : Math.min(0.1, t - last);
+    last = t;
+    angle += dt * 0.55; // ~5 vòng/phút
+    wheel.rotation.x = -angle; // đáy guồng đi xuôi dòng (-z)
+    for (let i = 0; i < NP; i++) {
+      const L = life[i];
+      L.t += dt * 1.4;
+      if (L.t > 1) {
+        L.t -= 1;
+        const side = (Math.random() - 0.5) * W.w,
+          zz = W.z + (Math.random() - 0.3) * 0.9;
+        L.o.set(W.x + side, wy + 0.05, zz);
+        L.v.set((Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 1.2, -0.4 - Math.random() * 0.9);
+      }
+      const tt = L.t * 0.7;
+      pp[i * 3] = L.o.x + L.v.x * tt;
+      pp[i * 3 + 1] = Math.max(wy, L.o.y + L.v.y * tt - 4.9 * tt * tt);
+      pp[i * 3 + 2] = L.o.z + L.v.z * tt;
+    }
+    pg.attributes.position.needsUpdate = true;
+  }
+  return {
+    update,
+    get angle() {
+      return angle;
+    },
+  };
+}

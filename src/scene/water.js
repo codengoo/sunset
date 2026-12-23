@@ -5,7 +5,7 @@ import { IC, hAt } from './terrain.js';
 import { NOISE_GLSL, WIND } from './util.js';
 
 /** Normal map sinh thủ công, lát gạch liền mạch */
-function waterNormals(N = 256) {
+export function waterNormals(N = 256) {
   const c = document.createElement('canvas');
   c.width = c.height = N;
   const g = c.getContext('2d'),
@@ -16,7 +16,12 @@ function waterNormals(N = 256) {
   for (let i = 0; i < 40; i++) {
     const k = 1 + Math.floor(rnd() * rnd() * 14);
     const a = rnd() * Math.PI * 2;
-    W.push({ kx: Math.round(Math.cos(a) * k), ky: Math.round(Math.sin(a) * k), ph: rnd() * 6.28, am: 1 / (k + 1.5) });
+    W.push({
+      kx: Math.round(Math.cos(a) * k),
+      ky: Math.round(Math.sin(a) * k),
+      ph: rnd() * 6.28,
+      am: 1 / (k + 1.5),
+    });
   }
   for (let y = 0; y < N; y++)
     for (let x = 0; x < N; x++) {
@@ -91,7 +96,13 @@ export function polarGrid(rings, segs) {
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v, i) => (i % 3 == 2 ? 1 : 0)), 3));
+  g.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(
+      new Float32Array(pos.length).map((v, i) => (i % 3 == 2 ? 1 : 0)),
+      3,
+    ),
+  );
   g.setIndex(idx);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 1.01);
   return g;
@@ -137,32 +148,31 @@ function patchWater(water) {
     gSpan: { value: HS },
     gCam: { value: new THREE.Vector3() },
   });
-  m.vertexShader = m.vertexShader
-    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;\n' + GERST)
-    .replace(
-      /mirrorCoord = modelMatrix \* vec4\( position, 1\.0 \);[\s\S]*?vec4 mvPosition = +modelViewMatrix \* vec4\( position, 1\.0 \);/,
-      `vec4 wp0 = modelMatrix * vec4( position, 1.0 );
+  m.vertexShader = m.vertexShader.replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;\n' + GERST).replace(
+    /mirrorCoord = modelMatrix \* vec4\( position, 1\.0 \);[\s\S]*?vec4 mvPosition = +modelViewMatrix \* vec4\( position, 1\.0 \);/,
+    `vec4 wp0 = modelMatrix * vec4( position, 1.0 );
 					float gf = gFade(wp0.xz);vec3 gn;
 					wp0.xyz += gerst(wp0.xz, gf, gn);gN = gn;
 					mirrorCoord = wp0;
 					worldPosition = wp0;
 					mirrorCoord = textureMatrix * mirrorCoord;
-					vec4 mvPosition = viewMatrix * wp0;`
-    );
+					vec4 mvPosition = viewMatrix * wp0;`,
+  );
   m.fragmentShader = m.fragmentShader
     .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;')
     .replace(
       'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
       // độ dốc sóng lớn cộng với gợn nhỏ của normal map
-      'vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );'
+      'vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
     )
     .replace(
       'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );',
       // vệt nắng: thùy hẹp sáng + thùy rộng lấp lánh theo gợn
-      'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );{vec3 rr=normalize(reflect(-sunDirection,surfaceNormal));float dd=max(0.,dot(eyeDirection,rr));specularLight+=sunColor*(pow(dd,14.)*.35+step(.985,dd)*pow(noise.w*.5+.5,6.)*3.);}'
+      'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );{vec3 rr=normalize(reflect(-sunDirection,surfaceNormal));float dd=max(0.,dot(eyeDirection,rr));specularLight+=sunColor*(pow(dd,14.)*.35+step(.985,dd)*pow(noise.w*.5+.5,6.)*3.);}',
     )
     .replace('float rf0 = 0.3;', 'float rf0 = 0.12;');
-  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = 0.12')) console.warn('[nước] không vá được shader Water');
+  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = 0.12'))
+    console.warn('[nước] không vá được shader Water');
   m.needsUpdate = true;
 }
 
@@ -187,7 +197,13 @@ export function addWater(scene) {
 /** Sóng vỗ bờ: bọt trắng theo độ sâu, cuộn vào bãi */
 export function addSurf(scene) {
   const hmTex = depthMap();
-  const surfU = { uTime: WIND, hMap: { value: hmTex }, col: { value: new THREE.Color(1, 1, 1) }, org: { value: new THREE.Vector3(HX, 0, HZ) }, span: { value: HS } };
+  const surfU = {
+    uTime: WIND,
+    hMap: { value: hmTex },
+    col: { value: new THREE.Color(1, 1, 1) },
+    org: { value: new THREE.Vector3(HX, 0, HZ) },
+    span: { value: HS },
+  };
   const surf = new THREE.Mesh(
     new THREE.PlaneGeometry(HS, HS, 300, 300),
     new THREE.ShaderMaterial({
@@ -208,7 +224,7 @@ export function addSurf(scene) {
   float trail=smoothstep(.5,0.,f)*.35*exp(-max(d,0.)*.8);
   float foam=max(max(line,shore*.9),trail)*smoothstep(.22,.5,n*.7+n2*.5);
   if(foam<.01)discard;gl_FragColor=vec4(col,clamp(foam*1.3,0.,1.)*.95);}`,
-    })
+    }),
   );
   surf.rotation.x = -Math.PI / 2;
   surf.position.set(HX, 0, HZ);

@@ -10,7 +10,7 @@ import { PLAT, hAt, meshH, slope } from './terrain.js';
 import { windy } from './util.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const BASE = import.meta.env.BASE_URL + 'assets/';
+const BASE = (import.meta.env ? import.meta.env.BASE_URL : '/') + 'assets/'; // node (script) không có import.meta.env
 const _m = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
   _p = new THREE.Vector3(),
@@ -32,12 +32,24 @@ export function pbr(id, size, repeat = 1) {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  return (TEX[k] = { map: load('diffuse', true), normalMap: load('nor_gl', false), arm: load('arm', false) });
+  return (TEX[k] = {
+    map: load('diffuse', true),
+    normalMap: load('nor_gl', false),
+    arm: load('arm', false),
+  });
 }
 /** Vật liệu PBR: arm = AO (R) / độ nhám (G) / kim loại (B) */
 export function pbrMat(id, size, repeat = 1, extra = {}) {
   const t = pbr(id, size, repeat);
-  return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0, ...extra });
+  return new THREE.MeshStandardMaterial({
+    map: t.map,
+    normalMap: t.normalMap,
+    roughnessMap: t.arm,
+    aoMap: t.arm,
+    roughness: 1,
+    metalness: 0,
+    ...extra,
+  });
 }
 
 /** Vật liệu mờ, hợp bảng màu đảo: bỏ kim loại, nhám tối thiểu, giảm phản chiếu môi trường, giảm bão hòa / tối màu,
@@ -57,17 +69,26 @@ export function matte(mat, o = {}) {
     if (ob) ob.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
       // khử màu riêng ảnh texture rồi mới nhân màu vật liệu (để màu nhuộm như đỏ / vàng nâu không bị mất)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
 #ifdef USE_MAP
 {float l=dot(sampledDiffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=diffuse*mix(vec3(l)*vec3(${tint.map(f)}),sampledDiffuseColor.rgb,${f(sat)});}
 #else
 {float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=mix(vec3(l)*vec3(${tint.map(f)}),diffuseColor.rgb,${f(sat)});}
-#endif`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor=max(roughnessFactor,${f(rough)});`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#endif`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+roughnessFactor=max(roughnessFactor,${f(rough)});`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
 {vec3 wn=inverseTransformDirection(normal,viewMatrix);float m=smoothstep(.35,.85,wn.y)*${f(moss)};
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.06,.025)+diffuseColor.rgb*vec3(.35,.45,.25),m);}`);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.06,.025)+diffuseColor.rgb*vec3(.35,.45,.25),m);}`,
+      );
   };
   mat.customProgramCacheKey = () => (ck ? ck.call(mat) : '') + key;
   mat.needsUpdate = true;
@@ -75,7 +96,14 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.06,.025)+diffuseColor.rgb*vec3(
 }
 // đá: xám ấm, rêu trên mặt trên; gỗ chết / gỗ cầu: xám bạc dãi nắng
 export const MOSSY = { sat: 0.5, k: 0.85, moss: 0.55, rough: 0.88, env: 0.28 };
-export const WEATHERED = { sat: 0.3, k: 0.85, moss: 0.12, rough: 0.9, env: 0.3, tint: [1.02, 1, 0.96] };
+export const WEATHERED = {
+  sat: 0.3,
+  k: 0.85,
+  moss: 0.12,
+  rough: 0.9,
+  env: 0.3,
+  tint: [1.02, 1, 0.96],
+};
 
 /** Thanh gỗ xẻ dài `len` theo trục X: UV theo mét (u dọc thớ gỗ), lệch ngẫu nhiên để các thanh không giống nhau */
 export function timberGeo(len, h, d, K, tile = 1.87) {
@@ -89,9 +117,10 @@ export function timberGeo(len, h, d, K, tile = 1.87) {
     const ax = Math.abs(n.getX(i)),
       ay = Math.abs(n.getY(i));
     let u, v;
-    if (ax > 0.5) (u = p.getZ(i)), (v = p.getY(i)); // đầu thanh
-    else if (ay > 0.5) (u = p.getX(i)), (v = p.getZ(i));
-    else (u = p.getX(i)), (v = p.getY(i));
+    if (ax > 0.5)
+      ((u = p.getZ(i)), (v = p.getY(i))); // đầu thanh
+    else if (ay > 0.5) ((u = p.getX(i)), (v = p.getZ(i)));
+    else ((u = p.getX(i)), (v = p.getY(i)));
     uv.setXY(i, u / tile + ou, v / tile + ov);
   }
   return g;
@@ -115,9 +144,9 @@ export function boxUV(g, scale = 1) {
       ay = Math.abs(n.getY(i)),
       az = Math.abs(n.getZ(i));
     let u, v;
-    if (ax >= ay && ax >= az) (u = p.getZ(i)), (v = p.getY(i));
-    else if (ay >= az) (u = p.getX(i)), (v = p.getZ(i));
-    else (u = p.getX(i)), (v = p.getY(i));
+    if (ax >= ay && ax >= az) ((u = p.getZ(i)), (v = p.getY(i)));
+    else if (ay >= az) ((u = p.getX(i)), (v = p.getZ(i)));
+    else ((u = p.getX(i)), (v = p.getY(i)));
     uv[i * 2] = u / scale;
     uv[i * 2 + 1] = v / scale;
   }
@@ -247,7 +276,8 @@ export function addProps(scene, M, level) {
       return g;
     };
     // độ võng: giữa hai hàng cọc (3m) võng nhẹ, cả cầu võng ở giữa
-    const sag = (x) => (x < P.x1 + h ? 0 : -0.035 * Math.sin((Math.PI * (x - P.x1 - h)) / (P.x0 - P.x1 - h)) - 0.02 * Math.pow(Math.sin((Math.PI * (P.x0 - 0.5 - x)) / 3), 2));
+    const sag = (x) =>
+      x < P.x1 + h ? 0 : -0.035 * Math.sin((Math.PI * (x - P.x1 - h)) / (P.x0 - P.x1 - h)) - 0.02 * Math.pow(Math.sin((Math.PI * (P.x0 - 0.5 - x)) / 3), 2);
     const box = (w, hh, d, x, y, z, rx = 0, rz = 0, c = tone()) => {
       const g = timberBox(w, hh, d, R).toNonIndexed();
       if (rx) g.rotateX(rx);
@@ -317,7 +347,16 @@ export function addProps(scene, M, level) {
           top = P.deck + (r < 0.2 ? R.r(0.15, 0.5) : 0.95 + R.r(-0.08, 0.04));
         post(x, P.z + s * (P.w / 2 + 0.05), top, r > 0.75 ? R.r(0.06, 0.16) * s : 0, R.r(-0.4, 0.4));
       }
-    for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [0, -1], [0, 1]]) post(P.x1 + a * h, P.z + b * h, P.deck + 0.95);
+    for (const [a, b] of [
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+      [-1, 0],
+      [0, -1],
+      [0, 1],
+    ])
+      post(P.x1 + a * h, P.z + b * h, P.deck + 0.95);
     // lan can quanh bục cuối (chừa lối vào phía +x); một thanh gãy rủ xuống, va chạm vẫn giữ nguyên cho an toàn
     const railSeg = (x0, z0, x1, z1, broken) => {
       const l = Math.hypot(x1 - x0, z1 - z0),
@@ -329,11 +368,18 @@ export function addProps(scene, M, level) {
         planks.push(paint(g.translate(mx, P.deck + 0.9 + R.r(-0.03, 0.01), mz), tone()));
       } else {
         // nửa còn lại gắn cọc, nửa gãy chống xuống sàn
-        const a = timberBox(l * 0.45, 0.08, 0.1, R).toNonIndexed().translate(-l * 0.275, 0, 0).rotateY(yaw);
+        const a = timberBox(l * 0.45, 0.08, 0.1, R)
+          .toNonIndexed()
+          .translate(-l * 0.275, 0, 0)
+          .rotateY(yaw);
         planks.push(paint(a.translate(mx, P.deck + 0.9, mz), tone()));
         const bl = l * 0.5,
           ang = Math.asin(Math.min(0.95, 0.8 / bl)),
-          b = timberBox(bl, 0.08, 0.1, R).toNonIndexed().translate(bl / 2, 0, 0).rotateZ(-ang).rotateY(yaw);
+          b = timberBox(bl, 0.08, 0.1, R)
+            .toNonIndexed()
+            .translate(bl / 2, 0, 0)
+            .rotateZ(-ang)
+            .rotateY(yaw);
         planks.push(paint(b.translate(mx - Math.cos(yaw) * 0.05 * l, P.deck + 0.88, mz + Math.sin(yaw) * 0.05 * l), tone()));
       }
       segs.push({ ax: x0, az: z0, bx: x1, bz: z1, r: 0.06, top: P.deck + 1 });
@@ -344,8 +390,22 @@ export function addProps(scene, M, level) {
     railSeg(P.x1 + h, P.z - h, P.x1 + h, P.z - P.w / 2 - 0.1, false);
     railSeg(P.x1 + h, P.z + h, P.x1 + h, P.z + P.w / 2 + 0.1, false);
     // mặt sàn đi được (chỗ ván mất chỉ là khe < 0.5m, vẫn bước qua được)
-    decks.push({ x0: P.x1 + h, x1: P.x0 + 0.3, z0: P.z - P.w / 2, z1: P.z + P.w / 2, y: P.deck - 0.02, surf: 'wood' });
-    decks.push({ x0: P.x1 - h, x1: P.x1 + h, z0: P.z - h, z1: P.z + h, y: P.deck, surf: 'wood' });
+    decks.push({
+      x0: P.x1 + h,
+      x1: P.x0 + 0.3,
+      z0: P.z - P.w / 2,
+      z1: P.z + P.w / 2,
+      y: P.deck - 0.02,
+      surf: 'wood',
+    });
+    decks.push({
+      x0: P.x1 - h,
+      x1: P.x1 + h,
+      z0: P.z - h,
+      z1: P.z + h,
+      y: P.deck,
+      surf: 'wood',
+    });
     const { mergeGeometries } = THREE_BGU;
     const pm = new THREE.Mesh(mergeGeometries(planks), deckMat),
       po = new THREE.Mesh(mergeGeometries(posts), postMat);
@@ -372,7 +432,11 @@ export function addProps(scene, M, level) {
       p.setZ(i, p.getZ(i) * k);
     }
     g.translate(bx, by + H / 2 - 0.2, bz);
-    const barkM = matte(pbrMat('bark_brown_02', texSize, 1), { ...WEATHERED, sat: 0.2, k: 1.25 });
+    const barkM = matte(pbrMat('bark_brown_02', texSize, 1), {
+      ...WEATHERED,
+      sat: 0.2,
+      k: 1.25,
+    });
     const stump = new THREE.Mesh(boxUV(g, 1), barkM);
     stump.castShadow = stump.receiveShadow = true;
     group.add(stump);
@@ -383,10 +447,32 @@ export function addProps(scene, M, level) {
       fx = bx + 4.2,
       fz = bz + 1.4,
       fy = meshH(fx, fz);
-    const { group: fallen } = instanced(T, [{ x: fx, y: fy - 0.25, z: fz, rot: 0.25, tz: 0.06, sx: k, sy: k * 1.3, sz: k * 1.3 }], { look: WEATHERED });
+    const { group: fallen } = instanced(
+      T,
+      [
+        {
+          x: fx,
+          y: fy - 0.25,
+          z: fz,
+          rot: 0.25,
+          tz: 0.06,
+          sx: k,
+          sy: k * 1.3,
+          sz: k * 1.3,
+        },
+      ],
+      { look: WEATHERED },
+    );
     group.add(fallen);
     const dir = new THREE.Vector2(Math.cos(-0.25), Math.sin(-0.25));
-    segs.push({ ax: fx - dir.x * 3.2, az: fz - dir.y * 3.2, bx: fx + dir.x * 3.2, bz: fz + dir.y * 3.2, r: 0.5, top: fy + 0.9 });
+    segs.push({
+      ax: fx - dir.x * 3.2,
+      az: fz - dir.y * 3.2,
+      bx: fx + dir.x * 3.2,
+      bz: fz + dir.y * 3.2,
+      r: 0.5,
+      top: fy + 0.9,
+    });
     // vài cành khô gãy rơi quanh
     const twigs = [];
     for (let i = 0; i < 7; i++) {
@@ -416,7 +502,17 @@ export function addProps(scene, M, level) {
       if (pathDist(x, z) < 3 || Math.hypot(x - (SUMMIT.x + 8.2), z - (SUMMIT.z + 4.5)) < 4) return;
       const s = K.r(0.7, 1.5),
         k = s * (1 + K.r(-0.15, 0.15));
-      list.push({ x, y: meshH(x, z) - B.size.y * k * 0.32, z, rot: K.r(0, 6.28), tx: K.r(-0.2, 0.2), tz: K.r(-0.2, 0.2), sx: k, sy: s, sz: k * K.r(0.8, 1.2) });
+      list.push({
+        x,
+        y: meshH(x, z) - B.size.y * k * 0.32,
+        z,
+        rot: K.r(0, 6.28),
+        tx: K.r(-0.2, 0.2),
+        tz: K.r(-0.2, 0.2),
+        sx: k,
+        sy: s,
+        sz: k * K.r(0.8, 1.2),
+      });
       circles.push({ x, z, r: 0.45 * Math.max(B.size.x, B.size.z) * k });
     });
     group.add(instanced(B, list, { look: MOSSY }).group);
@@ -432,8 +528,23 @@ export function addProps(scene, M, level) {
         h = hAt(x, z);
       if (!test(x, z, h) || isClear(x, z, 1.2) || Math.hypot(x - 32, z - 6) < 10) continue;
       const s = R.r(scale[0], scale[1]);
-      list.push({ x, y: meshH(x, z) - model.size.y * s * 0.25, z, rot: R.r(0, 6.28), tx: R.r(-0.15, 0.15), tz: R.r(-0.15, 0.15), sx: s, sy: s * R.r(0.8, 1.1), sz: s });
-      if (coll) circles.push({ x, z, r: 0.4 * Math.max(model.size.x, model.size.z) * s });
+      list.push({
+        x,
+        y: meshH(x, z) - model.size.y * s * 0.25,
+        z,
+        rot: R.r(0, 6.28),
+        tx: R.r(-0.15, 0.15),
+        tz: R.r(-0.15, 0.15),
+        sx: s,
+        sy: s * R.r(0.8, 1.1),
+        sz: s,
+      });
+      if (coll)
+        circles.push({
+          x,
+          z,
+          r: 0.4 * Math.max(model.size.x, model.size.z) * s,
+        });
     }
     if (list.length) group.add(instanced(model, list, { look }).group);
     return list.length;
@@ -442,22 +553,43 @@ export function addProps(scene, M, level) {
   const stats = {
     rocks: scatter(M.rock_07, Math.round(40 * n), (x, z, h) => h > 3 && (slope(x, z, h) > 0.9 || h > 28), [6, 14], true, 21, MOSSY),
     boulders: scatter(M.namaqualand_boulder_02, Math.round(10 * n), (x, z, h) => h > 2.5 && h < 45, [0.4, 0.9], true, 22, MOSSY),
-    stumps: scatter(M.tree_stump_01, Math.round(8 * n), (x, z, h) => h > 4 && h < 40, [0.8, 1.2], true, 23, WEATHERED) + scatter(M.tree_stump_02, Math.round(6 * n), (x, z, h) => h > 4 && h < 40, [0.8, 1.2], true, 24, WEATHERED),
+    stumps:
+      scatter(M.tree_stump_01, Math.round(8 * n), (x, z, h) => h > 4 && h < 40, [0.8, 1.2], true, 23, WEATHERED) +
+      scatter(M.tree_stump_02, Math.round(6 * n), (x, z, h) => h > 4 && h < 40, [0.8, 1.2], true, 24, WEATHERED),
     logs: scatter(M.dead_tree_trunk, Math.round(8 * n), (x, z, h) => h > 3 && h < 40 && slope(x, z, h) < 0.7, [1.2, 2], false, 25, WEATHERED),
   };
   // khúc gỗ trang trí quanh chòi (phía nam/bắc, ngoài lối vào)
   {
     const L = M.dead_tree_trunk,
       list = [];
-    for (const [dx, dz, rot] of [[2, -6.2, 0.3], [-1.5, 6.4, 2.8], [4.5, 6.8, 1.9]]) {
+    for (const [dx, dz, rot] of [
+      [2, -6.2, 0.3],
+      [-1.5, 6.4, 2.8],
+      [4.5, 6.8, 1.9],
+    ]) {
       const x = SUMMIT.x + dx,
         z = SUMMIT.z + dz;
       const k = 1.7;
-      list.push({ x, y: meshH(x, z) - 0.05, z, rot, sx: k, sy: k * 1.2, sz: k * 1.2 });
+      list.push({
+        x,
+        y: meshH(x, z) - 0.05,
+        z,
+        rot,
+        sx: k,
+        sy: k * 1.2,
+        sz: k * 1.2,
+      });
       const c = Math.cos(-rot),
         s = Math.sin(-rot),
         hl = (L.size.x * k) / 2;
-      segs.push({ ax: x - c * hl, az: z - s * hl, bx: x + c * hl, bz: z + s * hl, r: 0.25, top: meshH(x, z) + 0.5 });
+      segs.push({
+        ax: x - c * hl,
+        az: z - s * hl,
+        bx: x + c * hl,
+        bz: z + s * hl,
+        r: 0.25,
+        top: meshH(x, z) + 0.5,
+      });
     }
     group.add(instanced(L, list, { look: WEATHERED }).group);
   }

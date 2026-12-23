@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { HUT } from './hut.js';
-import { LIGHTHOUSE, STONE, SUMMIT, routeOf, DIRT, pathType } from './route.js';
+import { LIGHTHOUSE, STONE, STREAM, SUMMIT, routeOf, DIRT, pathDist, pathType } from './route.js';
 import { PLAT, hAt } from './terrain.js';
 
 const EYE = 1.7,
@@ -64,7 +64,16 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     const { S } = HUT,
       e = S - 0.12;
     // cột chòi
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [1, 0]]) addC(SUMMIT.x + a * e, SUMMIT.z + b * e, 0.13);
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+      [0, -1],
+      [0, 1],
+      [1, 0],
+    ])
+      addC(SUMMIT.x + a * e, SUMMIT.z + b * e, 0.13);
     // lan can 3 phía + 2 đoạn bên cửa (-X), giống hut.js
     const X = SUMMIT.x,
       Z = SUMMIT.z;
@@ -78,12 +87,21 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       segs.push({ ax: X + x0, az: Z + z0, bx: X + x1, bz: Z + z1, r: 0.06 });
     staticC = circles.slice();
   }
-  const nHutSegs = segs.length;
+  let nHutSegs = segs.length;
   /** Cập nhật thân cây theo mức chất lượng đang hiện */
   function setTrees(list) {
     treeC = list;
     circles = staticC.concat(propC, treeC);
     rebuildGrid();
+  }
+  /* vùng đặc biệt (đường hầm: sàn + trần riêng khi ở dưới mặt núi), va chạm tĩnh thêm (vách hầm, cầu dài) */
+  const zones = [];
+  function addStatic({ segs: s = [], zones: z = [], circles: c = [] }) {
+    segs.splice(nHutSegs, 0, ...s);
+    nHutSegs += s.length;
+    zones.push(...z);
+    staticC.push(...c);
+    setTrees(treeC);
   }
   /** Va chạm của vật dựng thêm (model CC0, cầu gỗ, đá...): hình tròn, đoạn thẳng (có độ cao), mặt sàn đi được */
   function setProps({ circles: c = [], segs: s = [], decks: d = [] }) {
@@ -124,12 +142,33 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
             }
           }
       }
-    // sàn gỗ (cầu ra biển...)
-    for (const d of decks)
-      if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && d.y > g - 0.4) {
-        g = d.y;
+    // sàn gỗ (cầu ra biển, cầu dài sang đảo: hình chữ nhật quay, mặt sàn có thể dốc theo chiều dài)
+    for (const d of decks) {
+      let y;
+      if (d.rot == null) {
+        if (!(x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1)) continue;
+        y = d.y;
+      } else {
+        const dx = x - d.x,
+          dz = z - d.z,
+          a = dx * d.c + dz * d.s,
+          b = -dx * d.s + dz * d.c;
+        if (Math.abs(a) > d.hl || Math.abs(b) > d.hw) continue;
+        y = d.yf ? d.yf(a) : d.y;
+      }
+      if (y > g - 0.4 || (d.over && feet > y - 0.6)) {
+        g = y;
         sf = d.surf;
       }
+    }
+    // đường hầm: sàn hầm khi đang ở dưới mặt núi
+    for (const zn of zones) {
+      const f = zn.floor(x, z, feet);
+      if (f != null) {
+        g = f;
+        sf = 'stone';
+      }
+    }
     // sàn chòi + bậc lên ở cửa (-X)
     const hx = x - SUMMIT.x,
       hz = z - SUMMIT.z,
@@ -144,7 +183,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     }
     if (!sf) {
       const t = pathType(x, z);
-      sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : g < 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';
+      sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : (t == STREAM && pathDist(x, z) < 0.8) || g < 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';
     }
     groundAt.surf = sf;
     return g;
@@ -175,7 +214,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
           d = Math.hypot(dx, dz),
           m = s.r + BODY;
         // lan can cao ~1m: nhảy qua được khi đang ở trên cao
-        if (d < m && d > 1e-4 && feet < (s.top != null ? s.top : PLAT + HUT.FL + 0.9)) {
+        if (d < m && d > 1e-4 && feet < (s.top != null ? s.top : PLAT + HUT.FL + 0.9) && (s.bot == null || feet > s.bot)) {
           p.x = qx + (dx / d) * m;
           p.z = qz + (dz / d) * m;
         }
@@ -275,6 +314,14 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     if (!grounded) {
       vy -= G * dt;
       feet += vy * dt;
+      // trần hầm
+      for (const zn of zones) {
+        const c = zn.ceil(cam.position.x, cam.position.z) - EYE - 0.1;
+        if (feet > c && feet - vy * dt <= c + 0.05) {
+          feet = c;
+          vy = Math.min(vy, 0);
+        }
+      }
       if (feet <= gHere) {
         // tiếp đất: hụt đầu xuống rồi nảy lại (lò xo giảm chấn), tiếng "bịch"
         const impact = Math.min(1, Math.abs(vy) / 9);
@@ -328,6 +375,16 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     update,
     setTrees,
     setProps,
+    addStatic,
+    /** (kiểm thử) dịch chuyển tới (x,z); y: độ cao chân gần đúng (để chọn tầng: trong hầm / trên mặt núi) */
+    teleport(x, z, y = 1e9) {
+      feet = y;
+      feet = groundAt(x, z);
+      vy = 0;
+      grounded = true;
+      off.set(0, 0, 0);
+      cam.position.set(x, feet + EYE, z);
+    },
     groundAt,
     get active() {
       return active;

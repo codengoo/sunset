@@ -1,11 +1,13 @@
 /* Đường mòn: dải đất/sỏi bám địa hình, đá lát + bậc đá chỗ dốc, đá viền, đèn đá, cọc gỗ */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DIRT, ROUTES, STONE } from './route.js';
+import { DIRT, ROUTES, STONE, isClear, pathDist, routeAt } from './route.js';
 import { meshH } from './terrain.js';
 import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
-import { pbr } from './props.js';
+import { WEATHERED, matte, pbr, pbrMat } from './props.js';
+// chỗ trống trừ đường mòn (rãnh hầm, nhà guồng...) — cọc không cắm vào đó
+const isClearX = (x, z) => isClear(x, z, -0.2) && pathDist(x, z) > 1.5;
 
 /* Texture CC0 (Poly Haven): Grey Stone Path cho đá lát / bậc / đá viền / đèn đá, Stony Dirt Path cho mặt đường.
  * Chiếu ba mặt theo tọa độ thế giới -> không kéo giãn dù mỗi viên / bậc co giãn khác nhau. */
@@ -17,14 +19,20 @@ tw=instanceMatrix*tw;tn=mat3(instanceMatrix)*tn;
 #endif
 tw=modelMatrix*tw;vTW=tw.xyz;vTN=normalize(mat3(modelMatrix)*tn);}`;
 /** Đá: màu / pháp tuyến / AO + độ nhám chiếu ba mặt; rêu đất đọng ở khe (chỗ tối của texture, mặt hướng lên) */
-function stoneLook(mat, size, scale, moss) {
-  const t = pbr('grey_stone_path', size);
+export function stoneLook(mat, size, scale, moss, id = 'grey_stone_path') {
+  const t = pbr(id, size);
   const f = (v) => v.toFixed(3);
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { tMap: { value: t.map }, tNor: { value: t.normalMap }, tArm: { value: t.arm } });
+    Object.assign(sh.uniforms, {
+      tMap: { value: t.map },
+      tNor: { value: t.normalMap },
+      tArm: { value: t.arm },
+    });
     sh.vertexShader = WORLD_VS + '\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD_POS);
     sh.fragmentShader =
-      'uniform sampler2D tMap,tNor,tArm;' + WORLD_VS + '\n' +
+      'uniform sampler2D tMap,tNor,tArm;' +
+      WORLD_VS +
+      '\n' +
       sh.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -34,7 +42,7 @@ vec3 tc=texture2D(tMap,tuX).rgb*tbw.x+texture2D(tMap,tuY).rgb*tbw.y+texture2D(tM
 vec3 tArmV=texture2D(tArm,tuX).rgb*tbw.x+texture2D(tArm,tuY).rgb*tbw.y+texture2D(tArm,tuZ).rgb*tbw.z;
 {vec3 avg=max(textureLod(tMap,vec2(.5),12.).rgb,vec3(.02));float l=dot(tc/avg,vec3(.3,.59,.11))*.5;tc=mix(vec3(l),tc/avg*.5,.75);
 float jm=(1.-smoothstep(.1,.27,l))*smoothstep(.3,.8,normalize(vTN).y)*${f(moss)};
-diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`
+diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`,
         )
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(roughness*tArmV.g,.82);')
         .replace(
@@ -42,17 +50,19 @@ diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`
           `{vec3 wn=normalize(vTN);
 vec3 nX=texture2D(tNor,tuX).xyz*2.-1.,nY=texture2D(tNor,tuY).xyz*2.-1.,nZ=texture2D(tNor,tuZ).xyz*2.-1.;
 nX=vec3(nX.xy*.9+wn.zy,abs(nX.z)*wn.x);nY=vec3(nY.xy*.9+wn.xz,abs(nY.z)*wn.y);nZ=vec3(nZ.xy*.9+wn.xy,abs(nZ.z)*wn.z);
-vec3 wN=normalize(nX.zyx*tbw.x+nY.xzy*tbw.y+nZ.xyz*tbw.z);normal=normalize((viewMatrix*vec4(wN,0.)).xyz);}`
+vec3 wN=normalize(nX.zyx*tbw.x+nY.xzy*tbw.y+nZ.xyz*tbw.z);normal=normalize((viewMatrix*vec4(wN,0.)).xyz);}`,
         )
         .replace('#include <aomap_fragment>', '{float ao=mix(1.,tArmV.r,.85);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao;}');
   };
-  mat.customProgramCacheKey = () => 'stone' + size + scale + moss;
+  mat.customProgramCacheKey = () => 'stone' + id + size + scale + moss;
   return mat;
 }
 /** Mặt đường: nhân thêm chi tiết Stony Dirt Path (tỉ lệ so với màu trung bình -> giữ màu cũ, chỉ thêm sỏi / vân) */
 function dirtLook(mat, size, k) {
   // chỉ cần ảnh màu (không tải normal / arm)
-  const t = { map: new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/stony_dirt_path_diffuse_' + size + '.webp') };
+  const t = {
+    map: new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/stony_dirt_path_diffuse_' + size + '.webp'),
+  };
   t.map.wrapS = t.map.wrapT = THREE.RepeatWrapping;
   t.map.colorSpace = THREE.SRGBColorSpace;
   t.map.anisotropy = 8;
@@ -60,12 +70,14 @@ function dirtLook(mat, size, k) {
     sh.uniforms.tDirt = { value: t.map };
     sh.vertexShader = WORLD_VS + '\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD_POS);
     sh.fragmentShader =
-      'uniform sampler2D tDirt;' + WORLD_VS + '\n' +
+      'uniform sampler2D tDirt;' +
+      WORLD_VS +
+      '\n' +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
 {vec2 du=vTW.xz*.45;vec3 d=texture2D(tDirt,du).rgb/max(textureLod(tDirt,du,12.).rgb,vec3(.02));
-diffuseColor.rgb*=mix(vec3(1.),clamp(d,0.,2.2),${k.toFixed(2)});}`
+diffuseColor.rgb*=mix(vec3(1.),clamp(d,0.,2.2),${k.toFixed(2)});}`,
       );
   };
   mat.customProgramCacheKey = () => 'dirt' + size + k;
@@ -171,10 +183,23 @@ export function addPaths(scene, texSize = 1024) {
     _e = new THREE.Euler(),
     _c = new THREE.Color();
 
-  for (const R of ROUTES) {
+  // mặt đường: mỗi loại một vật liệu, các tuyến cùng loại gộp một mesh (suối không trải mặt đường)
+  for (const type of [DIRT, STONE]) {
+    const geos = ROUTES.filter((R) => R.type == type && R.ribbon !== false).map((R, i) => ribbon(R, R.width + 0.9, 0.035 + i * 0.004));
     const m = new THREE.Mesh(
-      ribbon(R, R.width + 0.9, 0.035),
-      dirtLook(new THREE.MeshStandardMaterial({ map: groundTex(R.type), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), texSize, R.type == DIRT ? 0.75 : 0.5)
+      mergeGeometries(geos),
+      dirtLook(
+        new THREE.MeshStandardMaterial({
+          map: groundTex(type),
+          alphaTest: 0.5,
+          roughness: 1,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+        texSize,
+        type == DIRT ? 0.75 : 0.5,
+      ),
     );
     m.receiveShadow = true;
     group.add(m);
@@ -204,7 +229,15 @@ export function addPaths(scene, texSize = 1024) {
         const depth = p.s - lastStepS + 0.15,
           back = S.pts[Math.max(0, i - Math.round((depth / 0.25) * 0.5))];
         const top = Math.max(hs[i], lastStepH) + 0.06;
-        steps.push({ x: back.x, z: back.z, y: top, yaw, depth, w: S.width * K.r(0.95, 1.05), c: K.r(0, 1) });
+        steps.push({
+          x: back.x,
+          z: back.z,
+          y: top,
+          yaw,
+          depth,
+          w: S.width * K.r(0.95, 1.05),
+          c: K.r(0, 1),
+        });
         lastStepH = hs[i];
         lastStepS = p.s;
       }
@@ -217,14 +250,32 @@ export function addPaths(scene, texSize = 1024) {
           sz = K.r(0.55, 0.8),
           x = p.x - p.tz * side,
           z = p.z + p.tx * side;
-        flags.push({ x, z, y: meshH(x, z), yaw: yaw + K.r(-0.4, 0.4), sx: sz * K.r(1, 1.4), sz, c: K.r(0, 1), tilt: K.r(-0.04, 0.04) });
+        flags.push({
+          x,
+          z,
+          y: meshH(x, z),
+          yaw: yaw + K.r(-0.4, 0.4),
+          sx: sz * K.r(1, 1.4),
+          sz,
+          c: K.r(0, 1),
+          tilt: K.r(-0.04, 0.04),
+        });
         // thỉnh thoảng thêm phiến nhỏ hai bên
         if (K.rng() < 0.6) {
           const o = (K.rng() < 0.5 ? -1 : 1) * K.r(0.65, 0.85),
             x2 = p.x - p.tz * o,
             z2 = p.z + p.tx * o,
             s2 = K.r(0.3, 0.45);
-          flags.push({ x: x2, z: z2, y: meshH(x2, z2), yaw: K.r(0, 6), sx: s2 * 1.2, sz: s2, c: K.r(0, 1), tilt: 0 });
+          flags.push({
+            x: x2,
+            z: z2,
+            y: meshH(x2, z2),
+            yaw: K.r(0, 6),
+            sx: s2 * 1.2,
+            sz: s2,
+            c: K.r(0, 1),
+            tilt: 0,
+          });
         }
       }
     }
@@ -235,10 +286,26 @@ export function addPaths(scene, texSize = 1024) {
         const o = sd * (S.width * 0.5 + K.r(0.15, 0.35)),
           x = p.x - p.tz * o,
           z = p.z + p.tx * o;
-        edges.push({ x, z, y: meshH(x, z), s: K.r(0.18, 0.34), r: K.r(0, 6), c: K.r(0, 1) });
+        edges.push({
+          x,
+          z,
+          y: meshH(x, z),
+          s: K.r(0.18, 0.34),
+          r: K.r(0, 6),
+          c: K.r(0, 1),
+        });
       }
   }
-  const stoneMat = stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.8);
+  const stoneMat = stoneLook(
+    new THREE.MeshStandardMaterial({
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.35,
+    }),
+    texSize,
+    0.55,
+    0.8,
+  );
   const fg = flagGeo(3);
   const flagM = new THREE.InstancedMesh(fg, stoneMat, flags.length);
   flags.forEach((f, i) => {
@@ -297,7 +364,11 @@ export function addPaths(scene, texSize = 1024) {
     lanterns.push({ x, z, y: meshH(x, z), r: Math.atan2(p.tx, p.tz) });
   }
   const lanM = new THREE.InstancedMesh(lanternGeo, stoneMat, lanterns.length);
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0x3a3022, emissive: 0xffb860, emissiveIntensity: 0 });
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0x3a3022,
+    emissive: 0xffb860,
+    emissiveIntensity: 0,
+  });
   const lampM = new THREE.InstancedMesh(lampGeo, lampMat, lanterns.length);
   lanterns.forEach((l, i) => {
     _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, l.r);
@@ -309,33 +380,72 @@ export function addPaths(scene, texSize = 1024) {
   lanM.castShadow = true;
   group.add(lanM, lampM);
 
-  const D = ROUTES.find((r) => r.type == DIRT),
-    posts = [];
-  let lastP = -10;
-  for (const p of D.pts) {
-    if (p.s - lastP < 11 || p.s < 4) continue;
-    lastP = p.s;
-    for (const sd of [-1, 1]) {
-      if (K.rng() < 0.35) continue;
-      const o = sd * (D.width * 0.5 + 0.45),
-        x = p.x - p.tz * o,
-        z = p.z + p.tx * o;
-      posts.push({ x, z, y: meshH(x, z), h: K.r(0.7, 1.0), t: K.r(-0.08, 0.08) });
+  // cọc gỗ cũ dọc các đường đất (đường chính dày hơn, đường vòng / nhánh thưa hơn); bỏ chỗ gần suối / đường khác
+  const posts = [];
+  ROUTES.forEach((D, ri) => {
+    if (D.type != DIRT) return;
+    const gap = ri == 0 ? 11 : 19,
+      KP = rngKit(mulberry32(ri == 0 ? 808 : 900 + ri)),
+      R0 = ri == 0 ? K : KP;
+    let lastP = -10;
+    for (const p of D.pts) {
+      if (p.s - lastP < gap || p.s < 4 || p.s > D.len - 3) continue;
+      lastP = p.s;
+      for (const sd of [-1, 1]) {
+        if (R0.rng() < 0.35) continue;
+        const o = sd * (D.width * 0.5 + 0.45),
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o,
+          h = R0.r(0.7, 1.0),
+          t = R0.r(-0.08, 0.08);
+        if (ri > 0 && (routeAt(x, z) != D || pathDist(x, z) < D.width * 0.5 + 0.2 || isClearX(x, z))) continue;
+        posts.push({
+          x,
+          z,
+          y: meshH(x, z),
+          h,
+          t,
+          r: R0.r(0, 6.28),
+          c: R0.r(0, 1),
+        });
+      }
     }
+  });
+  // cọc gỗ xẻ vuông, đầu vát, UV theo mét: Raw Plank Wall (CC0) dãi nắng, xám bạc
+  const postGeo = new THREE.CylinderGeometry(0.07, 0.085, 1, 4, 3).rotateY(Math.PI / 4).translate(0, 0.5, 0);
+  {
+    const p = postGeo.attributes.position,
+      uv = postGeo.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) > 0.99 && Math.abs(p.getX(i)) + Math.abs(p.getZ(i)) > 0.01) p.setY(i, 0.97 + p.getX(i) * 0.25);
+      uv.setXY(i, uv.getX(i) * 0.17 + 0.3, p.getY(i) * 0.55);
+    }
+    postGeo.computeVertexNormals();
   }
-  const postGeo = new THREE.CylinderGeometry(0.065, 0.08, 1, 6).translate(0, 0.5, 0);
-  const postM = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ color: 0x5a4330, roughness: 0.95 }), posts.length);
+  const postMat = matte(pbrMat('raw_plank_wall', texSize, 1), {
+    ...WEATHERED,
+    sat: 0.35,
+  });
+  postMat.color.setRGB(0.95, 0.85, 0.74);
+  const postM = new THREE.InstancedMesh(postGeo, postMat, posts.length);
   posts.forEach((p, i) => {
-    _q.setFromEuler(_e.set(p.t, 0, -p.t));
+    _q.setFromEuler(_e.set(p.t, p.r, -p.t));
     _m.compose(_p.set(p.x, p.y - 0.15, p.z), _q, _s.set(1, p.h + 0.15, 1));
     postM.setMatrixAt(i, _m);
+    postM.setColorAt(i, _c.setScalar(0.75 + p.c * 0.35));
   });
+  postM.receiveShadow = true;
   postM.castShadow = true;
   group.add(postM);
 
   return {
     group,
-    stats: { flags: flags.length, steps: steps.length, lanterns: lanterns.length, posts: posts.length },
+    stats: {
+      flags: flags.length,
+      steps: steps.length,
+      lanterns: lanterns.length,
+      posts: posts.length,
+    },
     /** Cho chế độ đi bộ: mặt bậc đá (để đứng lên) + đèn đá, cọc gỗ (để va chạm) */
     walk: { steps, lanterns, posts },
     /** Đèn đá sáng dần khi trời tối (0..1) */

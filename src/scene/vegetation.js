@@ -3,7 +3,8 @@
  * Bố cục có hạt giống: đổi chất lượng chỉ thay độ chi tiết/số lượng, vị trí giữ nguyên. */
 import * as THREE from 'three';
 import { isClear } from './route.js';
-import { CAM0, IC, hAt, meshH, slope } from './terrain.js';
+import { CAM0, IC, ISLETS, hAt, meshH, slope } from './terrain.js';
+const WALK_ISLETS = ISLETS.filter((I) => I.walk);
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm, windy } from './util.js';
@@ -22,20 +23,410 @@ const hsl = (h, s, l) => ({ h, s, l });
 /* kind, tham số hình, số lượng (mức Vừa), dải độ cao, độ dốc tối đa, mặt nạ nhiễu, khoảng cách tối thiểu,
  * scale [min,max], rộng/cao tán, nghiêng tối đa (rad), màu lá HSL [min,max], biên độ gió */
 const SPECIES = [
-  { key: 'spruce', kind: 'conifer', P: { H: 10, base: 0.08, R: 2.5, gap: 0.34, per: 7, droop: 0.32, shape: 1, r0: 0.22, card: 1.5, core: true }, n: 200, band: [12, 46], sl: 1.6, mask: (x, z) => fbm(x * 0.03 + 9, z * 0.03) > 0.44, sp: 2.2, sc: [0.7, 1.3], w: [0.85, 1.15], t: [0.85, 1.2], lean: 0.04, col: [hsl(0.24, 0.25, 0.55), hsl(0.33, 0.45, 0.8)], sway: 0.12 },
-  { key: 'pine', kind: 'conifer', P: { H: 13, base: 0.52, R: 2.1, gap: 0.42, per: 6, droop: -0.08, shape: 0.6, r0: 0.26, card: 1.6, core: true, cross: true }, n: 110, band: [18, 52], sl: 1.5, mask: (x, z) => fbm(x * 0.025 - 4, z * 0.025 + 7) > 0.42, sp: 2.6, sc: [0.75, 1.25], w: [0.85, 1.2], t: [0.85, 1.15], lean: 0.05, col: [hsl(0.2, 0.3, 0.55), hsl(0.3, 0.45, 0.78)], sway: 0.14 },
-  { key: 'fir', kind: 'conifer', P: { H: 4.2, base: 0.04, R: 1.4, gap: 0.26, per: 6, droop: 0.2, shape: 1.05, r0: 0.1, card: 1.0, core: true }, n: 120, band: [8, 44], sl: 1.7, mask: (x, z) => fbm(x * 0.04 + 2, z * 0.04 - 6) > 0.4, sp: 1.5, sc: [0.6, 1.25], w: [0.85, 1.15], t: [0.8, 1.2], lean: 0.05, col: [hsl(0.25, 0.3, 0.6), hsl(0.34, 0.5, 0.85)], sway: 0.08 },
-  { key: 'oak', kind: 'broad', P: { trunk: 2.8, r0: 0.3, depth: 3, kids: [[3, 4], [2, 3], [2, 3]], spread: [0.95, 0.75, 0.6], ratio: 0.72, radRatio: 0.62, up: 0.12, bend: 0.22, trunkFrom: 0.55, leaf: 1.25, cards: 4, leafUp: 0.3, bark: 0x4a3626 }, n: 90, band: [3, 22], sl: 1.4, mask: (x, z) => fbm(x * 0.04 - 3, z * 0.04 + 5) > 0.42, sp: 3.2, sc: [0.75, 1.3], w: [0.85, 1.25], t: [0.85, 1.15], lean: 0.06, col: [hsl(0.2, 0.3, 0.45), hsl(0.3, 0.6, 0.72)], sway: 0.18 },
-  { key: 'tall', kind: 'broad', P: { trunk: 4.2, r0: 0.26, depth: 3, kids: [[4, 5], [2, 3], [2, 3]], spread: [0.5, 0.6, 0.55], ratio: 0.6, radRatio: 0.6, up: 0.35, bend: 0.18, trunkFrom: 0.45, leader: 0.55, leaf: 1.1, cards: 4, leafUp: 0.4, bark: 0x5a4a3a }, n: 90, band: [3, 24], sl: 1.4, mask: (x, z) => fbm(x * 0.035 + 11, z * 0.035 - 2) > 0.43, sp: 2.8, sc: [0.75, 1.25], w: [0.8, 1.15], t: [0.85, 1.25], lean: 0.05, col: [hsl(0.18, 0.35, 0.5), hsl(0.27, 0.6, 0.75)], sway: 0.2 },
-  { key: 'umbrella', kind: 'broad', P: { trunk: 2.4, r0: 0.24, depth: 3, kids: [[4, 5], [2, 3], [2, 3]], spread: [1.2, 0.7, 0.5], ratio: 0.75, radRatio: 0.6, up: -0.02, bend: 0.2, trunkFrom: 0.8, leaf: 1.15, cards: 4, leafUp: 0.9, bark: 0x5b4632 }, n: 55, band: [2.5, 12], sl: 1.6, mask: () => true, sp: 3.4, sc: [0.8, 1.2], w: [0.9, 1.3], t: [0.85, 1.1], lean: 0.08, col: [hsl(0.17, 0.4, 0.45), hsl(0.26, 0.6, 0.7)], sway: 0.16 },
-  { key: 'young', kind: 'broad', P: { trunk: 2.6, r0: 0.08, depth: 2, kids: [[4, 6], [2, 3]], spread: [0.6, 0.6], ratio: 0.55, radRatio: 0.55, up: 0.3, bend: 0.25, trunkFrom: 0.4, leader: 0.6, leaf: 0.95, cards: 4, leafUp: 0.4, bark: 0x8a8070 }, n: 80, band: [3, 26], sl: 1.6, mask: (x, z) => fbm(x * 0.05 + 1, z * 0.05 + 1) > 0.38, sp: 1.6, sc: [0.7, 1.3], w: [0.8, 1.2], t: [0.85, 1.3], lean: 0.1, col: [hsl(0.19, 0.4, 0.55), hsl(0.28, 0.65, 0.8)], sway: 0.22 },
-  { key: 'dead', kind: 'broad', P: { trunk: 3.4, r0: 0.22, depth: 3, kids: [[2, 4], [2, 3], [1, 2]], spread: [0.7, 0.7, 0.6], ratio: 0.62, radRatio: 0.6, up: 0.25, bend: 0.3, trunkFrom: 0.5, noLeaves: true, bark: 0x7a7266 }, n: 20, band: [5, 40], sl: 1.6, mask: () => true, sp: 3, sc: [0.7, 1.2], w: [0.9, 1.1], t: [0.9, 1.1], lean: 0.14, sway: 0.08 },
-  { key: 'bush', kind: 'broad', small: true, P: { stems: 6, trunk: 1.0, r0: 0.05, depth: 2, kids: [[0, 0], [3, 4], [2, 3]], spread: [0, 0.6, 0.6], ratio: 0.65, radRatio: 0.6, up: 0.2, bend: 0.3, trunkFrom: 0, leaf: 0.75, cards: 5, leafUp: 0.5, bark: 0x4a3a2a }, n: 200, band: [2.5, 30], sl: 1.8, mask: (x, z) => fbm(x * 0.06 - 7, z * 0.06 + 3) > 0.4, sp: 1.2, sc: [0.6, 1.3], w: [0.9, 1.4], t: [0.7, 1.1], lean: 0.1, col: [hsl(0.18, 0.35, 0.45), hsl(0.3, 0.6, 0.72)], sway: 0.12 },
-  { key: 'shrub', kind: 'broad', small: true, P: { stems: 8, trunk: 0.7, r0: 0.04, depth: 2, kids: [[0, 0], [3, 4], [2, 3]], spread: [0, 0.75, 0.6], ratio: 0.6, radRatio: 0.6, up: 0.1, bend: 0.3, trunkFrom: 0, leaf: 0.65, cards: 5, leafUp: 0.6, bark: 0x4a3a2a }, n: 160, band: [2.4, 20], sl: 1.9, mask: () => true, sp: 1, sc: [0.6, 1.2], w: [1, 1.5], t: [0.7, 1], lean: 0.1, col: [hsl(0.14, 0.35, 0.45), hsl(0.26, 0.55, 0.7)], sway: 0.1 },
-  { key: 'palmA', kind: 'palm', P: { H: 7.5, lean: 1.7, bow: 0.12, fronds: 12, frond: 4.1 }, n: 40, band: [0.5, 4.5], sl: 2.5, mask: () => true, sp: 2.5, minCam: 15, sc: [0.8, 1.2], w: [0.95, 1.05], t: [0.85, 1.15], lean: 0, col: [hsl(0.22, 0.5, 0.55), hsl(0.3, 0.5, 0.8)], sway: 0.25 },
-  { key: 'palmB', kind: 'palm', P: { H: 9.8, lean: 3.2, bow: 0.05, fronds: 13, frond: 4.4 }, n: 28, band: [0.5, 4], sl: 2.5, mask: () => true, sp: 2.5, minCam: 15, sc: [0.85, 1.15], w: [0.95, 1.05], t: [0.9, 1.1], lean: 0, col: [hsl(0.22, 0.5, 0.55), hsl(0.3, 0.5, 0.8)], sway: 0.3 },
-  { key: 'palmC', kind: 'palm', P: { H: 5.2, lean: 0.6, bow: 0.3, fronds: 11, frond: 3.6 }, n: 28, band: [0.6, 5], sl: 2.5, mask: () => true, sp: 2.2, minCam: 15, sc: [0.8, 1.2], w: [0.95, 1.05], t: [0.85, 1.15], lean: 0, col: [hsl(0.22, 0.5, 0.55), hsl(0.3, 0.5, 0.8)], sway: 0.2 },
+  {
+    key: 'spruce',
+    kind: 'conifer',
+    P: {
+      H: 10,
+      base: 0.08,
+      R: 2.5,
+      gap: 0.34,
+      per: 7,
+      droop: 0.32,
+      shape: 1,
+      r0: 0.22,
+      card: 1.5,
+      core: true,
+    },
+    n: 200,
+    band: [12, 46],
+    sl: 1.6,
+    mask: (x, z) => fbm(x * 0.03 + 9, z * 0.03) > 0.44,
+    sp: 2.2,
+    sc: [0.7, 1.3],
+    w: [0.85, 1.15],
+    t: [0.85, 1.2],
+    lean: 0.04,
+    col: [hsl(0.24, 0.25, 0.55), hsl(0.33, 0.45, 0.8)],
+    sway: 0.12,
+  },
+  {
+    key: 'pine',
+    kind: 'conifer',
+    P: {
+      H: 13,
+      base: 0.52,
+      R: 2.1,
+      gap: 0.42,
+      per: 6,
+      droop: -0.08,
+      shape: 0.6,
+      r0: 0.26,
+      card: 1.6,
+      core: true,
+      cross: true,
+    },
+    n: 110,
+    band: [18, 52],
+    sl: 1.5,
+    mask: (x, z) => fbm(x * 0.025 - 4, z * 0.025 + 7) > 0.42,
+    sp: 2.6,
+    sc: [0.75, 1.25],
+    w: [0.85, 1.2],
+    t: [0.85, 1.15],
+    lean: 0.05,
+    col: [hsl(0.2, 0.3, 0.55), hsl(0.3, 0.45, 0.78)],
+    sway: 0.14,
+  },
+  {
+    key: 'fir',
+    kind: 'conifer',
+    P: {
+      H: 4.2,
+      base: 0.04,
+      R: 1.4,
+      gap: 0.26,
+      per: 6,
+      droop: 0.2,
+      shape: 1.05,
+      r0: 0.1,
+      card: 1.0,
+      core: true,
+    },
+    n: 120,
+    band: [8, 44],
+    sl: 1.7,
+    mask: (x, z) => fbm(x * 0.04 + 2, z * 0.04 - 6) > 0.4,
+    sp: 1.5,
+    sc: [0.6, 1.25],
+    w: [0.85, 1.15],
+    t: [0.8, 1.2],
+    lean: 0.05,
+    col: [hsl(0.25, 0.3, 0.6), hsl(0.34, 0.5, 0.85)],
+    sway: 0.08,
+  },
+  {
+    key: 'oak',
+    kind: 'broad',
+    P: {
+      trunk: 2.8,
+      r0: 0.3,
+      depth: 3,
+      kids: [
+        [3, 4],
+        [2, 3],
+        [2, 3],
+      ],
+      spread: [0.95, 0.75, 0.6],
+      ratio: 0.72,
+      radRatio: 0.62,
+      up: 0.12,
+      bend: 0.22,
+      trunkFrom: 0.55,
+      leaf: 1.25,
+      cards: 4,
+      leafUp: 0.3,
+      bark: 0x4a3626,
+    },
+    n: 90,
+    band: [3, 22],
+    sl: 1.4,
+    mask: (x, z) => fbm(x * 0.04 - 3, z * 0.04 + 5) > 0.42,
+    sp: 3.2,
+    sc: [0.75, 1.3],
+    w: [0.85, 1.25],
+    t: [0.85, 1.15],
+    lean: 0.06,
+    col: [hsl(0.2, 0.3, 0.45), hsl(0.3, 0.6, 0.72)],
+    sway: 0.18,
+  },
+  {
+    key: 'tall',
+    kind: 'broad',
+    P: {
+      trunk: 4.2,
+      r0: 0.26,
+      depth: 3,
+      kids: [
+        [4, 5],
+        [2, 3],
+        [2, 3],
+      ],
+      spread: [0.5, 0.6, 0.55],
+      ratio: 0.6,
+      radRatio: 0.6,
+      up: 0.35,
+      bend: 0.18,
+      trunkFrom: 0.45,
+      leader: 0.55,
+      leaf: 1.1,
+      cards: 4,
+      leafUp: 0.4,
+      bark: 0x5a4a3a,
+    },
+    n: 90,
+    band: [3, 24],
+    sl: 1.4,
+    mask: (x, z) => fbm(x * 0.035 + 11, z * 0.035 - 2) > 0.43,
+    sp: 2.8,
+    sc: [0.75, 1.25],
+    w: [0.8, 1.15],
+    t: [0.85, 1.25],
+    lean: 0.05,
+    col: [hsl(0.18, 0.35, 0.5), hsl(0.27, 0.6, 0.75)],
+    sway: 0.2,
+  },
+  {
+    key: 'umbrella',
+    kind: 'broad',
+    P: {
+      trunk: 2.4,
+      r0: 0.24,
+      depth: 3,
+      kids: [
+        [4, 5],
+        [2, 3],
+        [2, 3],
+      ],
+      spread: [1.2, 0.7, 0.5],
+      ratio: 0.75,
+      radRatio: 0.6,
+      up: -0.02,
+      bend: 0.2,
+      trunkFrom: 0.8,
+      leaf: 1.15,
+      cards: 4,
+      leafUp: 0.9,
+      bark: 0x5b4632,
+    },
+    n: 55,
+    band: [2.5, 12],
+    sl: 1.6,
+    mask: () => true,
+    sp: 3.4,
+    sc: [0.8, 1.2],
+    w: [0.9, 1.3],
+    t: [0.85, 1.1],
+    lean: 0.08,
+    col: [hsl(0.17, 0.4, 0.45), hsl(0.26, 0.6, 0.7)],
+    sway: 0.16,
+  },
+  {
+    key: 'young',
+    kind: 'broad',
+    P: {
+      trunk: 2.6,
+      r0: 0.08,
+      depth: 2,
+      kids: [
+        [4, 6],
+        [2, 3],
+      ],
+      spread: [0.6, 0.6],
+      ratio: 0.55,
+      radRatio: 0.55,
+      up: 0.3,
+      bend: 0.25,
+      trunkFrom: 0.4,
+      leader: 0.6,
+      leaf: 0.95,
+      cards: 4,
+      leafUp: 0.4,
+      bark: 0x8a8070,
+    },
+    n: 80,
+    band: [3, 26],
+    sl: 1.6,
+    mask: (x, z) => fbm(x * 0.05 + 1, z * 0.05 + 1) > 0.38,
+    sp: 1.6,
+    sc: [0.7, 1.3],
+    w: [0.8, 1.2],
+    t: [0.85, 1.3],
+    lean: 0.1,
+    col: [hsl(0.19, 0.4, 0.55), hsl(0.28, 0.65, 0.8)],
+    sway: 0.22,
+  },
+  {
+    key: 'dead',
+    kind: 'broad',
+    P: {
+      trunk: 3.4,
+      r0: 0.22,
+      depth: 3,
+      kids: [
+        [2, 4],
+        [2, 3],
+        [1, 2],
+      ],
+      spread: [0.7, 0.7, 0.6],
+      ratio: 0.62,
+      radRatio: 0.6,
+      up: 0.25,
+      bend: 0.3,
+      trunkFrom: 0.5,
+      noLeaves: true,
+      bark: 0x7a7266,
+    },
+    n: 20,
+    band: [5, 40],
+    sl: 1.6,
+    mask: () => true,
+    sp: 3,
+    sc: [0.7, 1.2],
+    w: [0.9, 1.1],
+    t: [0.9, 1.1],
+    lean: 0.14,
+    sway: 0.08,
+  },
+  {
+    key: 'bush',
+    kind: 'broad',
+    small: true,
+    P: {
+      stems: 6,
+      trunk: 1.0,
+      r0: 0.05,
+      depth: 2,
+      kids: [
+        [0, 0],
+        [3, 4],
+        [2, 3],
+      ],
+      spread: [0, 0.6, 0.6],
+      ratio: 0.65,
+      radRatio: 0.6,
+      up: 0.2,
+      bend: 0.3,
+      trunkFrom: 0,
+      leaf: 0.75,
+      cards: 5,
+      leafUp: 0.5,
+      bark: 0x4a3a2a,
+    },
+    n: 200,
+    band: [2.5, 30],
+    sl: 1.8,
+    mask: (x, z) => fbm(x * 0.06 - 7, z * 0.06 + 3) > 0.4,
+    sp: 1.2,
+    sc: [0.6, 1.3],
+    w: [0.9, 1.4],
+    t: [0.7, 1.1],
+    lean: 0.1,
+    col: [hsl(0.18, 0.35, 0.45), hsl(0.3, 0.6, 0.72)],
+    sway: 0.12,
+  },
+  {
+    key: 'shrub',
+    kind: 'broad',
+    small: true,
+    P: {
+      stems: 8,
+      trunk: 0.7,
+      r0: 0.04,
+      depth: 2,
+      kids: [
+        [0, 0],
+        [3, 4],
+        [2, 3],
+      ],
+      spread: [0, 0.75, 0.6],
+      ratio: 0.6,
+      radRatio: 0.6,
+      up: 0.1,
+      bend: 0.3,
+      trunkFrom: 0,
+      leaf: 0.65,
+      cards: 5,
+      leafUp: 0.6,
+      bark: 0x4a3a2a,
+    },
+    n: 160,
+    band: [2.4, 20],
+    sl: 1.9,
+    mask: () => true,
+    sp: 1,
+    sc: [0.6, 1.2],
+    w: [1, 1.5],
+    t: [0.7, 1],
+    lean: 0.1,
+    col: [hsl(0.14, 0.35, 0.45), hsl(0.26, 0.55, 0.7)],
+    sway: 0.1,
+  },
+  {
+    key: 'palmA',
+    kind: 'palm',
+    P: { H: 7.5, lean: 1.7, bow: 0.12, fronds: 12, frond: 4.1 },
+    n: 40,
+    band: [0.5, 4.5],
+    sl: 2.5,
+    mask: () => true,
+    sp: 2.5,
+    minCam: 15,
+    sc: [0.8, 1.2],
+    w: [0.95, 1.05],
+    t: [0.85, 1.15],
+    lean: 0,
+    col: [hsl(0.22, 0.5, 0.55), hsl(0.3, 0.5, 0.8)],
+    sway: 0.25,
+  },
+  {
+    key: 'palmB',
+    kind: 'palm',
+    P: { H: 9.8, lean: 3.2, bow: 0.05, fronds: 13, frond: 4.4 },
+    n: 28,
+    band: [0.5, 4],
+    sl: 2.5,
+    mask: () => true,
+    sp: 2.5,
+    minCam: 15,
+    sc: [0.85, 1.15],
+    w: [0.95, 1.05],
+    t: [0.9, 1.1],
+    lean: 0,
+    col: [hsl(0.22, 0.5, 0.55), hsl(0.3, 0.5, 0.8)],
+    sway: 0.3,
+  },
+  {
+    key: 'palmC',
+    kind: 'palm',
+    P: { H: 5.2, lean: 0.6, bow: 0.3, fronds: 11, frond: 3.6 },
+    n: 28,
+    band: [0.6, 5],
+    sl: 2.5,
+    mask: () => true,
+    sp: 2.2,
+    minCam: 15,
+    sc: [0.8, 1.2],
+    w: [0.95, 1.05],
+    t: [0.85, 1.15],
+    lean: 0,
+    col: [hsl(0.22, 0.5, 0.55), hsl(0.3, 0.5, 0.8)],
+    sway: 0.2,
+  },
 ];
+/* Hai đảo nối cầu: thêm cây (dùng chung hình cây với các loài trên đảo chính; hạt giống riêng, không đổi bố cục đảo chính) */
+for (const [base, n, band] of [
+  ['spruce', 70, [10, 60]],
+  ['pine', 40, [14, 60]],
+  ['oak', 30, [3, 20]],
+  ['umbrella', 22, [2.5, 12]],
+  ['young', 30, [3, 30]],
+  ['bush', 80, [2.5, 40]],
+  ['shrub', 60, [2.4, 30]],
+  ['palmA', 14, [0.5, 4]],
+  ['palmC', 10, [0.6, 5]],
+]) {
+  const S = SPECIES.find((x) => x.key == base);
+  SPECIES.push({
+    ...S,
+    key: base + 'I',
+    geo: base,
+    n,
+    band,
+    area: 'islets',
+    minCam: 0.01,
+  });
+}
 
 /* ---- Bố cục cố định: danh sách vị trí cho mức Cao, mức thấp hơn lấy phần đầu ---- */
 let LAYOUT = null;
@@ -63,15 +454,35 @@ function layout() {
       list = [],
       max = Math.ceil(S.n * QUALITY.high.count);
     for (let i = 0; i < max * 60 && list.length < max; i++) {
-      const x = IC.x + K.r(-205, 205),
-        z = K.r(-205, 205),
-        h = hAt(x, z);
+      let x, z;
+      if (S.area == 'islets') {
+        const I = WALK_ISLETS[K.rng() < 0.3 ? 0 : 1];
+        x = I.x + K.r(-I.r, I.r);
+        z = I.z + K.r(-I.r, I.r);
+      } else {
+        x = IC.x + K.r(-205, 205);
+        z = K.r(-205, 205);
+      }
+      const h = hAt(x, z);
       if (h < S.band[0] || h > S.band[1] || slope(x, z, h) > S.sl || !S.mask(x, z)) continue;
       if (Math.hypot(x - CAM0.x, z - CAM0.z) < (S.minCam || 24) || isClear(x, z, S.sp * 0.6) || near(x, z, S.sp)) continue;
       add(x, z, S.sp);
       const tilt = K.r(0, S.lean),
         ta = K.r(0, 6.283);
-      list.push({ x, z, y: meshH(x, z), rot: K.r(0, 6.283), s: K.r(S.sc[0], S.sc[1]), w: K.r(S.w[0], S.w[1]), t: K.r(S.t[0], S.t[1]), tx: Math.cos(ta) * tilt, tz: Math.sin(ta) * tilt, c: K.r(0, 1), c2: K.r(0, 1), c3: K.r(0, 1) });
+      list.push({
+        x,
+        z,
+        y: meshH(x, z),
+        rot: K.r(0, 6.283),
+        s: K.r(S.sc[0], S.sc[1]),
+        w: K.r(S.w[0], S.w[1]),
+        t: K.r(S.t[0], S.t[1]),
+        tx: Math.cos(ta) * tilt,
+        tz: Math.sin(ta) * tilt,
+        c: K.r(0, 1),
+        c2: K.r(0, 1),
+        c3: K.r(0, 1),
+      });
     }
     LAYOUT[S.key] = list;
   });
@@ -87,7 +498,27 @@ const BIG = [
   { x: 92, z: -56, H: 20, w: 1.3, rot: 1.2, seed: 3 },
   { x: 124, z: 30, H: 16, w: 1.35, rot: 5.1, seed: 8 },
 ];
-const BIG_P = { trunk: 4.2, r0: 0.62, depth: 4, kids: [[5, 6], [3, 4], [2, 3], [2, 2]], spread: [1.05, 0.75, 0.6, 0.5], ratio: 0.74, radRatio: 0.58, up: 0.06, bend: 0.2, trunkFrom: 0.55, leaf: 1.9, cards: 4, leafUp: 0.45, bark: 0x5a4636 };
+const BIG_P = {
+  trunk: 4.2,
+  r0: 0.62,
+  depth: 4,
+  kids: [
+    [5, 6],
+    [3, 4],
+    [2, 3],
+    [2, 2],
+  ],
+  spread: [1.05, 0.75, 0.6, 0.5],
+  ratio: 0.74,
+  radRatio: 0.58,
+  up: 0.06,
+  bend: 0.2,
+  trunkFrom: 0.55,
+  leaf: 1.9,
+  cards: 4,
+  leafUp: 0.45,
+  bark: 0x5a4636,
+};
 /** Vị trí đất trống gần (x,z) (tránh đường/hải đăng) */
 function nudge(x, z, pad) {
   for (let r = 0; r < 14; r += 1.5)
@@ -150,12 +581,17 @@ function chunkData(ci, cj) {
 }
 const ss01 = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** Ngọn cỏ ở rìa bán kính co dần về 0 */
-function grassFade(mat, R) {
+export function grassFade(mat, R) {
   const ob = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh) => {
     ob(sh);
     sh.uniforms.gCam = GCAM;
-    sh.vertexShader = 'uniform vec3 gCam;\n' + sh.vertexShader.replace('transformed.x+=gw*kk;', 'transformed*=smoothstep(' + R.toFixed(1) + ',' + (R * 0.72).toFixed(1) + ',distance(ip.xz,gCam.xz));transformed.x+=gw*kk;');
+    sh.vertexShader =
+      'uniform vec3 gCam;\n' +
+      sh.vertexShader.replace(
+        'transformed.x+=gw*kk;',
+        'transformed*=smoothstep(' + R.toFixed(1) + ',' + (R * 0.72).toFixed(1) + ',distance(ip.xz,gCam.xz));transformed.x+=gw*kk;',
+      );
   };
   const ck = mat.customProgramCacheKey;
   mat.customProgramCacheKey = () => ck() + 'g' + R;
@@ -164,8 +600,11 @@ function grassFade(mat, R) {
 
 const GEO = {}; // cache hình học theo loài + mức
 function geoFor(S, q) {
-  const k = S.key + q;
-  if (!GEO[k]) GEO[k] = S.kind == 'conifer' ? conifer(S.P, q, 7 + S.key.length * 13) : S.kind == 'palm' ? palm(S.P, q, 31 + S.key.length) : broadleaf(S.P, q, 17 + S.key.length * 29);
+  const key = S.geo || S.key,
+    k = key + q;
+  if (!GEO[k])
+    GEO[k] =
+      S.kind == 'conifer' ? conifer(S.P, q, 7 + key.length * 13) : S.kind == 'palm' ? palm(S.P, q, 31 + key.length) : broadleaf(S.P, q, 17 + key.length * 29);
   return GEO[k];
 }
 
@@ -189,7 +628,9 @@ const CARD_RECTS = [
   [590, 882, 808, 1018],
 ];
 const GLSL_RECTS = (() => {
-  const r = CARD_RECTS.map(([x0, y0, x1, y1]) => `vec4(${(x0 / 1024).toFixed(4)},${(1 - y1 / 1024).toFixed(4)},${((x1 - x0) / 1024).toFixed(4)},${((y1 - y0) / 1024).toFixed(4)})`),
+  const r = CARD_RECTS.map(
+      ([x0, y0, x1, y1]) => `vec4(${(x0 / 1024).toFixed(4)},${(1 - y1 / 1024).toFixed(4)},${((x1 - x0) / 1024).toFixed(4)},${((y1 - y0) / 1024).toFixed(4)})`,
+    ),
     a = CARD_RECTS.map(([x0, y0, x1, y1]) => ((x1 - x0) / (y1 - y0)).toFixed(3));
   return `const vec4 GR[5]=vec4[5](${r.join(',')});const float GA[5]=float[5](${a.join(',')});`;
 })();
@@ -233,9 +674,12 @@ vec3 gip=vec3(0.);
 gip=instanceMatrix[3].xyz;
 #endif
 int gv=int(fract(sin(dot(gip.xz,vec2(12.9898,78.233)))*43758.5453)*4.999);
-vMapUv=GR[gv].xy+vMapUv*GR[gv].zw;float gAsp=GA[gv];`
+vMapUv=GR[gv].xy+vMapUv*GR[gv].zw;float gAsp=GA[gv];`,
       );
-    sh.vertexShader = v.replace('#include <begin_vertex>', `#include <begin_vertex>\nvGH=position.y/${hMax.toFixed(3)};` + (card ? 'transformed.xz*=gAsp;' : ''));
+    sh.vertexShader = v.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\nvGH=position.y/${hMax.toFixed(3)};` + (card ? 'transformed.xz*=gAsp;' : ''),
+    );
     sh.fragmentShader =
       'varying float vGH;\n' +
       sh.fragmentShader
@@ -270,9 +714,17 @@ export function buildVegetation(level = 'mid') {
     // vỏ cây CC0 (dừa: Palm Tree Bark có vòng; còn lại: Bark Brown 02), màu đỉnh từng loài nhân lên texture
     const bt = pbr(S.kind == 'palm' ? 'palm_tree_bark' : 'bark_brown_02', Q.q == 0 ? 512 : 1024);
     const woodMat = windy(
-      new THREE.MeshStandardMaterial({ vertexColors: true, map: bt.map, normalMap: bt.normalMap, roughnessMap: bt.arm, roughness: 1, metalness: 0, envMapIntensity: 0.45 }),
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: bt.map,
+        normalMap: bt.normalMap,
+        roughnessMap: bt.arm,
+        roughness: 1,
+        metalness: 0,
+        envMapIntensity: 0.45,
+      }),
       amp,
-      stiff
+      stiff,
     );
     // bù độ tối do nhân 2 lần màu; cây chết: xám bạc, lạnh hơn
     if (S.key == 'dead') woodMat.color.setRGB(1.55, 1.58, 1.65);
@@ -281,7 +733,17 @@ export function buildVegetation(level = 'mid') {
     mats.push(woodMat);
     if (G.leaf) {
       const map = S.kind == 'conifer' ? T.needles : S.kind == 'palm' ? T.frond : S.small ? T.small : T.sprig;
-      const leafMat = windy(new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: S.kind != 'palm' }), amp, stiff);
+      const leafMat = windy(
+        new THREE.MeshStandardMaterial({
+          map,
+          alphaTest: 0.45,
+          side: THREE.DoubleSide,
+          roughness: 0.85,
+          vertexColors: S.kind != 'palm',
+        }),
+        amp,
+        stiff,
+      );
       meshes.push(new THREE.InstancedMesh(G.leaf, leafMat, n));
       mats.push(leafMat);
     }
@@ -305,7 +767,7 @@ export function buildVegetation(level = 'mid') {
       m.receiveShadow = true;
       m.computeBoundingSphere();
       group.add(m);
-      tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * n;
+      tris += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * n;
     }
     inst += n;
     per[S.key] = n + '/' + all.length;
@@ -318,9 +780,31 @@ export function buildVegetation(level = 'mid') {
       const G = (GEO['big' + seed + Q.q] ||= broadleaf(BIG_P, Q.q, 400 + seed)),
         list = bigPos().filter(([, , b]) => b.seed == seed),
         amp = 0.1 / Math.pow(G.height, 2);
-      const woodMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, map: bt.map, normalMap: bt.normalMap, roughnessMap: bt.arm, roughness: 1, metalness: 0, envMapIntensity: 0.45 }), amp * 0.5, 2);
+      const woodMat = windy(
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          map: bt.map,
+          normalMap: bt.normalMap,
+          roughnessMap: bt.arm,
+          roughness: 1,
+          metalness: 0,
+          envMapIntensity: 0.45,
+        }),
+        amp * 0.5,
+        2,
+      );
       woodMat.color.setScalar(1.9);
-      const leafMat = windy(new THREE.MeshStandardMaterial({ map: T.sprig, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }), amp, 2);
+      const leafMat = windy(
+        new THREE.MeshStandardMaterial({
+          map: T.sprig,
+          alphaTest: 0.45,
+          side: THREE.DoubleSide,
+          roughness: 0.85,
+          vertexColors: true,
+        }),
+        amp,
+        2,
+      );
       const meshes = [new THREE.InstancedMesh(G.wood, woodMat, list.length), new THREE.InstancedMesh(G.leaf, leafMat, list.length)];
       mats.push(woodMat, leafMat);
       list.forEach(([x, z, b], i) => {
@@ -345,7 +829,25 @@ export function buildVegetation(level = 'mid') {
   // thẻ cụm cỏ ở mọi khoảng cách; cụm cỏ 3D thật trong bán kính near3 (Vừa / Cao) khi đã nạp xong
   const gt = grassTex(Q.q == 0 ? 512 : 1024),
     card = cardGeo(),
-    gMat = grassFade(grassLook(windy(new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.5 }), 0.22, 2), true, 1), Q.grassR);
+    gMat = grassFade(
+      grassLook(
+        windy(
+          new THREE.MeshStandardMaterial({
+            map: gt,
+            alphaTest: 0.42,
+            side: THREE.DoubleSide,
+            roughness: 1,
+            metalness: 0,
+            envMapIntensity: 0.5,
+          }),
+          0.22,
+          2,
+        ),
+        true,
+        1,
+      ),
+      Q.grassR,
+    );
   gMat.color.setScalar(1.8);
   mats.push(gMat);
   const grass = new THREE.InstancedMesh(card, gMat, Q.grass);
@@ -362,7 +864,25 @@ export function buildVegetation(level = 'mid') {
     const gt3 = gt.clone();
     gt3.flipY = false;
     gt3.needsUpdate = true;
-    const cm = grassFade(grassLook(windy(new THREE.MeshStandardMaterial({ map: gt3, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.5 }), 0.9, 2), false, 0.3), R3);
+    const cm = grassFade(
+      grassLook(
+        windy(
+          new THREE.MeshStandardMaterial({
+            map: gt3,
+            alphaTest: 0.42,
+            side: THREE.DoubleSide,
+            roughness: 1,
+            metalness: 0,
+            envMapIntensity: 0.5,
+          }),
+          0.9,
+          2,
+        ),
+        false,
+        0.3,
+      ),
+      R3,
+    );
     cm.color.copy(gMat.color);
     mats.push(cm);
     const cap = Math.ceil((Math.PI * R3 * R3 * 1.4 * Q.gDens) / CLUMPS.length) + 60;
@@ -462,7 +982,13 @@ export function buildVegetation(level = 'mid') {
 
   return {
     group,
-    stats: { instances: inst, grass: ng, grassMax: Q.grass, vegTris: Math.round(tris), per },
+    stats: {
+      instances: inst,
+      grass: ng,
+      grassMax: Q.grass,
+      vegTris: Math.round(tris),
+      per,
+    },
     updateGrass,
     get grassCount() {
       return ng;

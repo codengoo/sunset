@@ -1,14 +1,77 @@
 /* Tuyến đường mòn trên đảo (chỉ mặt bằng XZ) + trường khoảng cách để đào rãnh, tô màu đất, tránh cây/cỏ.
- * Không phụ thuộc terrain.js (terrain.js dùng module này để tính độ cao). */
+ * Không phụ thuộc terrain.js (terrain.js dùng module này để tính độ cao); vòng đường mòn theo đường đồng mức
+ * tính từ độ cao gốc (height.js). Suối cũng là một "tuyến" (đào lòng suối, không trải mặt đường). */
 import * as THREE from 'three';
+import { SUMMIT, hBase } from './height.js';
+export { SUMMIT };
 
-/** Đỉnh đảo: nền phẳng cho chòi */
-export const SUMMIT = { x: 150, z: 0, r: 7.5 };
 export const LIGHTHOUSE = { x: 60, z: -58 };
 
-/** 1 = đường đất, 2 = đường lát đá */
+/** 1 = đường đất, 2 = đường lát đá, 3 = suối */
 export const DIRT = 1,
-  STONE = 2;
+  STONE = 2,
+  STREAM = 3;
+
+/** Vòng đường mòn quanh núi ở độ cao H: bán kính theo góc (đường đồng mức), làm mượt */
+function ring(H, win, N = 120) {
+  const R = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    let r = 8;
+    while (r < 200 && hBase(SUMMIT.x + Math.cos(a) * r, SUMMIT.z + Math.sin(a) * r) > H) r += 0.5;
+    R.push(r);
+  }
+  return R.map((_, i) => {
+    let s = 0;
+    for (let k = -win; k <= win; k++) s += R[(i + k + N) % N];
+    const r = s / (2 * win + 1),
+      a = (i / N) * Math.PI * 2;
+    return [SUMMIT.x + Math.cos(a) * r, SUMMIT.z + Math.sin(a) * r];
+  });
+}
+
+/* Suối: từ mạch nước ở vách đá sườn bắc chảy thẳng xuống biển (đi theo hướng dốc nhất của địa hình đã làm mượt) */
+export const SPRING = { x: 165, z: -42 };
+function streamPts() {
+  const hs = (x, z) => {
+    let s = 0;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) s += hBase(x + i * 3, z + j * 3);
+    return s / 25;
+  };
+  let x = SPRING.x,
+    z = SPRING.z,
+    dx = 0,
+    dz = 0;
+  const P = [[x, z]];
+  for (let k = 0; k < 400; k++) {
+    const e = 0.5,
+      gx = (hs(x + e, z) - hs(x - e, z)) / (2 * e),
+      gz = (hs(x, z + e) - hs(x, z - e)) / (2 * e),
+      g = Math.hypot(gx, gz) || 1;
+    dx = dx * 0.75 - (gx / g) * 0.25;
+    dz = dz * 0.75 - (gz / g) * 0.25;
+    const l = Math.hypot(dx, dz);
+    x += (dx / l) * 1.5;
+    z += (dz / l) * 1.5;
+    if (k % 4 == 3) P.push([x, z]);
+    if (hBase(x, z) < -2.5) break;
+  }
+  return P;
+}
+
+/* Đường hầm: từ chân núi phía đông (+x) vào trong núi, bậc đá thẳng lên đỉnh cạnh chòi.
+ * Trục là đường thẳng z = SUMMIT.z; s = khoảng cách tới tâm đỉnh theo +x. */
+export const TUNNEL = {
+  W: 3.2, // rộng lòng hầm (m)
+  s0: 4.6, // đầu bậc trên (sát nền đỉnh)
+  sStair: 48, // chân cầu thang trong núi
+  sP1: 16, // cửa hầm trên (phía đỉnh)
+  sP2: 74, // cửa hầm dưới (sườn núi)
+  sEnd: 91, // cuối rãnh dẫn vào cửa dưới (gặp mặt đất)
+  rise: 0.19,
+  run: 0.28,
+};
+
 const DEFS = [
   {
     type: DIRT,
@@ -16,8 +79,22 @@ const DEFS = [
     cut: 0.28,
     // từ bãi cát phía tây nam (gần chỗ đứng) vòng lên đỉnh theo sườn nam
     pts: [
-      [0, 36], [14, 39], [28, 43], [42, 37], [54, 31], [66, 39], [78, 49], [92, 43],
-      [104, 51], [116, 45], [126, 41], [133, 34], [128, 26], [135, 19], [141, 11], [144.5, 3],
+      [0, 36],
+      [14, 39],
+      [28, 43],
+      [42, 37],
+      [54, 31],
+      [66, 39],
+      [78, 49],
+      [92, 43],
+      [104, 51],
+      [116, 45],
+      [126, 41],
+      [133, 34],
+      [128, 26],
+      [135, 19],
+      [141, 11],
+      [144.5, 3],
     ],
   },
   {
@@ -26,18 +103,119 @@ const DEFS = [
     cut: 0.18,
     // từ bãi phía tây bắc, đi ngang hải đăng, rồi bậc đá lên đỉnh
     pts: [
-      [18, -48], [28, -54], [40, -55], [50, -50], [58, -48.5], [68, -46], [80, -41], [92, -45],
-      [104, -37], [115, -30], [124, -22], [132, -14], [139, -7], [143.5, -2.5],
+      [18, -48],
+      [28, -54],
+      [40, -55],
+      [50, -50],
+      [58, -48.5],
+      [68, -46],
+      [80, -41],
+      [92, -45],
+      [104, -37],
+      [115, -30],
+      [124, -22],
+      [132, -14],
+      [139, -7],
+      [143.5, -2.5],
     ],
   },
+  // vòng thấp (~13m) và vòng giữa (~32m) quanh núi
+  { type: DIRT, width: 1.4, cut: 0.22, closed: true, pts: ring(13, 4) },
+  { type: DIRT, width: 1.3, cut: 0.2, closed: true, pts: ring(32, 4) },
+  // nhánh xuống cầu gỗ ra biển (tây)
+  {
+    type: DIRT,
+    width: 1.3,
+    cut: 0.2,
+    pts: [
+      [53, -17],
+      [45, -14.5],
+      [37, -12.8],
+      [28.5, -12],
+    ],
+  },
+  // nhánh xuống bãi biển phía nam
+  {
+    type: DIRT,
+    width: 1.3,
+    cut: 0.2,
+    pts: [
+      [151, 118],
+      [149, 130],
+      [147, 142],
+      [146, 152],
+      [146, 160],
+    ],
+  },
+  // nhánh nối vòng giữa với vòng thấp phía bắc (dọc bờ suối, xuống nhà guồng nước)
+  {
+    type: DIRT,
+    width: 1.2,
+    cut: 0.2,
+    pts: [
+      [176, -60],
+      [178, -72],
+      [177, -84],
+      [175, -95],
+      [173, -101.5],
+    ],
+  },
+  // lối nhỏ từ vòng thấp tới cửa nhà guồng nước
+  {
+    type: DIRT,
+    width: 1.1,
+    cut: 0.15,
+    pts: [
+      [172.5, -102.5],
+      [172.6, -106],
+      [172.4, -108.6],
+    ],
+  },
+  // nhánh tới cửa hầm phía đông
+  {
+    type: DIRT,
+    width: 1.4,
+    cut: 0.2,
+    pts: [
+      [275, 12],
+      [266, 8],
+      [256, 4],
+      [247, 1],
+      [241.5, 0],
+    ],
+  },
+  // nhánh ra đầu cầu sang đảo nhỏ (tây nam) và đảo lớn (tây bắc)
+  {
+    type: DIRT,
+    width: 1.3,
+    cut: 0.2,
+    pts: [
+      [28, 43],
+      [21, 50],
+      [14, 56],
+      [8, 60.5],
+    ],
+  },
+  {
+    type: DIRT,
+    width: 1.3,
+    cut: 0.2,
+    pts: [
+      [18, -48],
+      [15, -58],
+      [11, -68],
+      [8, -76],
+    ],
+  },
+  { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 
 /** Các tuyến đã lấy mẫu đều: { type, width, cut, pts: [{x,z,tx,tz,s}], len } */
 export const ROUTES = DEFS.map((d) => {
   const curve = new THREE.CatmullRomCurve3(
     d.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)),
-    false,
-    'centripetal'
+    !!d.closed,
+    'centripetal',
   );
   const len = curve.getLength(),
     n = Math.ceil(len / 0.25);
@@ -51,8 +229,9 @@ export const ROUTES = DEFS.map((d) => {
   }
   return { ...d, pts, len };
 });
+export const STREAM_R = ROUTES.find((r) => r.type == STREAM);
 
-/* ---- Trường khoảng cách (ô 0.5m) phủ cả đảo ---- */
+/* ---- Trường khoảng cách (ô 0.5m) phủ cả đảo: khoảng cách + tuyến gần nhất + mẫu gần nhất ---- */
 const X0 = -110,
   Z0 = -260,
   CELL = 0.5,
@@ -60,10 +239,14 @@ const X0 = -110,
   NZ = 1040,
   RAD = 7;
 const DIST = new Float32Array(NX * NZ).fill(99);
-const TYPE = new Uint8Array(NX * NZ);
-for (const R of ROUTES) {
+const IDX = new Uint8Array(NX * NZ); // chỉ số tuyến + 1
+const SMP = new Uint16Array(NX * NZ); // chỉ số mẫu trên tuyến
+// suối được ưu tiên trong 0.8m quanh lòng suối (chỗ đường cắt ngang suối vẫn giữ lòng suối)
+const PRI = (R, d) => (R.type == STREAM ? d - 0.8 : d);
+const pri = new Float32Array(NX * NZ).fill(99);
+ROUTES.forEach((R, ri) => {
   const rc = Math.ceil(RAD / CELL);
-  for (const p of R.pts) {
+  R.pts.forEach((p, pi) => {
     const ci = Math.round((p.x - X0) / CELL),
       cj = Math.round((p.z - Z0) / CELL);
     for (let j = cj - rc; j <= cj + rc; j++) {
@@ -71,15 +254,23 @@ for (const R of ROUTES) {
       for (let i = ci - rc; i <= ci + rc; i++) {
         if (i < 0 || i >= NX) continue;
         const d = Math.hypot(X0 + i * CELL - p.x, Z0 + j * CELL - p.z),
-          k = j * NX + i;
-        if (d < DIST[k]) {
+          k = j * NX + i,
+          q = PRI(R, d);
+        if (q < pri[k]) {
+          pri[k] = q;
           DIST[k] = d;
-          TYPE[k] = R.type;
+          IDX[k] = ri + 1;
+          SMP[k] = pi;
         }
       }
     }
-  }
-}
+  });
+});
+const cellK = (x, z) => {
+  const i = Math.round((x - X0) / CELL),
+    j = Math.round((z - Z0) / CELL);
+  return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i;
+};
 /** Khoảng cách (m) tới tâm đường gần nhất (nội suy song tuyến), tối đa ~7m */
 export function pathDist(x, z) {
   const fx = (x - X0) / CELL,
@@ -92,35 +283,90 @@ export function pathDist(x, z) {
     k = j * NX + i;
   return (DIST[k] * (1 - u) + DIST[k + 1] * u) * (1 - v) + (DIST[k + NX] * (1 - u) + DIST[k + NX + 1] * u) * v;
 }
+/** Tuyến gần nhất (null nếu không gần tuyến nào) */
+export function routeAt(x, z) {
+  const k = cellK(x, z);
+  return k < 0 || DIST[k] >= RAD || !IDX[k] ? null : ROUTES[IDX[k] - 1];
+}
+/** Mẫu gần nhất trên tuyến gần nhất */
+export function sampleAt(x, z) {
+  const k = cellK(x, z);
+  return k < 0 || !IDX[k] ? null : ROUTES[IDX[k] - 1].pts[SMP[k]];
+}
 /** Loại đường gần nhất (0 nếu không gần đường nào) */
 export function pathType(x, z) {
-  const i = Math.round((x - X0) / CELL),
-    j = Math.round((z - Z0) / CELL);
-  if (i < 0 || j < 0 || i >= NX || j >= NZ) return 0;
-  const k = j * NX + i;
-  return DIST[k] < RAD ? TYPE[k] : 0;
+  const R = routeAt(x, z);
+  return R ? R.type : 0;
 }
 export const routeOf = (type) => ROUTES.find((r) => r.type == type);
 
-/** Độ sâu rãnh đường tại (x,z) */
+/** Độ sâu rãnh đường / lòng suối tại (x,z) */
 export function pathCut(x, z) {
   const d = pathDist(x, z);
-  if (d > 4) return 0;
-  const R = routeOf(pathType(x, z));
+  if (d > 4.5) return 0;
+  const R = routeAt(x, z);
   if (!R) return 0;
-  const a = R.width * 0.5,
-    t = Math.min(1, Math.max(0, (d - a) / 1.4));
+  const a = R.width * 0.5;
+  if (R.type == STREAM) {
+    // lòng suối hình máng, bờ thoải 2.2m; mạch nước bắt đầu nông rồi sâu dần
+    const p = sampleAt(x, z),
+      k = Math.min(1, 0.25 + p.s / 10),
+      t = Math.min(1, Math.max(0, (d - a) / 2.2)),
+      c = Math.min(1, d / a);
+    return R.cut * k * (d < a ? 1 - 0.45 * c * c : 0.55 * (1 - t * t * (3 - 2 * t)));
+  }
+  const t = Math.min(1, Math.max(0, (d - a) / 1.4));
   return R.cut * (1 - t * t * (3 - 2 * t));
 }
 
+/* ---- Vùng để trống khác (không cây / cỏ / đá): rãnh + cửa hầm, nhà guồng nước, đầu cầu ---- */
+export const CLEAR_RECTS = []; // { x, z, hx, hz, rot } (hình chữ nhật quay)
+export const CLEAR_CIRCLES = []; // { x, z, r }
+{
+  const T = TUNNEL;
+  CLEAR_RECTS.push({
+    x: SUMMIT.x + (T.s0 + T.sP1 + 2) / 2,
+    z: SUMMIT.z,
+    hx: (T.sP1 + 2 - T.s0) / 2,
+    hz: T.W / 2 + 2.4,
+    rot: 0,
+  });
+  CLEAR_RECTS.push({
+    x: SUMMIT.x + (T.sP2 - 3 + T.sEnd + 3) / 2,
+    z: SUMMIT.z,
+    hx: (T.sEnd - T.sP2 + 6) / 2,
+    hz: T.W / 2 + 3,
+    rot: 0,
+  });
+  // nhà guồng nước + guồng + giá đỡ; vách đá mạch nước
+  CLEAR_RECTS.push({ x: 169.3, z: -113.6, hx: 4.6, hz: 4.4, rot: 0 });
+  CLEAR_CIRCLES.push({ x: SPRING.x, z: SPRING.z + 1.6, r: 3.6 });
+}
 /** Có nên để trống (không cây/cỏ) tại (x,z)? `pad`: khoảng đệm thêm (m) ngoài mép đường */
-export function isClear(x, z, pad = 0.6) {
+export function isClear(x, z, pad = 0.6, summit = true) {
   const d = pathDist(x, z);
   if (d < 99) {
-    const R = routeOf(pathType(x, z));
-    if (R && d < R.width * 0.5 + pad) return true;
+    const R = routeAt(x, z);
+    if (R && d < R.width * 0.5 + pad + (R.type == STREAM ? 0.8 : 0)) return true;
   }
-  if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < SUMMIT.r + 2 + pad) return true;
+  if (summit && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < SUMMIT.r + 2 + pad) return true;
   if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 4 + pad) return true;
+  for (const r of CLEAR_RECTS) {
+    const dx = x - r.x,
+      dz = z - r.z,
+      c = Math.cos(r.rot),
+      s = Math.sin(r.rot);
+    if (Math.abs(dx * c + dz * s) < r.hx + pad && Math.abs(-dx * s + dz * c) < r.hz + pad) return true;
+  }
+  for (const c of CLEAR_CIRCLES) if (Math.hypot(x - c.x, z - c.z) < c.r + pad) return true;
   return false;
+}
+
+/** Mặt sàn hầm tại khoảng cách s (theo +x từ tâm đỉnh): bậc đá (mặt trên mỗi bậc) rồi hành lang dốc nhẹ ra cửa dưới */
+export function tunnelFloor(s, PLAT) {
+  const T = TUNNEL;
+  if (s <= T.s0) return PLAT;
+  const nAll = Math.ceil((T.sStair - T.s0) / T.run);
+  if (s <= T.s0 + nAll * T.run) return PLAT - Math.ceil((s - T.s0) / T.run - 1e-6) * T.rise;
+  return PLAT - nAll * T.rise - 0.05 * (s - T.s0 - nAll * T.run);
 }

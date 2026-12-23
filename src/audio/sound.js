@@ -176,7 +176,15 @@ export function createSound() {
     sand: { f: 900, q: 0.6, len: 0.17, lo: 70, loG: 0.25, hi: 0 },
     grass: { f: 2600, q: 0.5, len: 0.14, lo: 85, loG: 0.2, hi: 0.5 },
     dirt: { f: 700, q: 0.8, len: 0.11, lo: 90, loG: 0.55, hi: 0 },
-    stone: { f: 1900, q: 1.6, len: 0.07, lo: 140, loG: 0.45, hi: 0.25, ring: 2200 },
+    stone: {
+      f: 1900,
+      q: 1.6,
+      len: 0.07,
+      lo: 140,
+      loG: 0.45,
+      hi: 0.25,
+      ring: 2200,
+    },
     wood: { f: 1100, q: 2.2, len: 0.09, lo: 180, loG: 0.8, hi: 0, ring: 420 },
     water: { f: 600, q: 1.2, len: 0.22, lo: 60, loG: 0.15, hi: 0.4 },
   };
@@ -271,6 +279,91 @@ export function createSound() {
     o.stop(t + 0.06);
   }
 
+  /* Suối / thác nhỏ / guồng nước: nguồn âm định vị 3D */
+  const mkPan = (ref, roll) => {
+    const p = ctx.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = ref;
+    p.rolloffFactor = roll;
+    p.connect(master);
+    return p;
+  };
+  const setPos = (p, v) => {
+    if (p.positionX) {
+      p.positionX.value = v.x;
+      p.positionY.value = v.y;
+      p.positionZ.value = v.z;
+    } else p.setPosition(v.x, v.y, v.z);
+  };
+  // suối: tiếng chảy rì rào (dải trung) + tiếng róc rách (dải cao, biên độ nhấp nhô ngẫu nhiên)
+  const streamPan = mkPan(3, 1.4),
+    streamG = ctx.createGain(),
+    rush = ctx.createBiquadFilter(),
+    gurgle = ctx.createBiquadFilter(),
+    gurgleG = ctx.createGain();
+  streamG.gain.value = 0;
+  rush.type = 'bandpass';
+  rush.frequency.value = 1300;
+  rush.Q.value = 0.6;
+  gurgle.type = 'bandpass';
+  gurgle.frequency.value = 2600;
+  gurgle.Q.value = 3;
+  noise().connect(rush).connect(streamG);
+  noise().connect(gurgle).connect(gurgleG).connect(streamG);
+  streamG.connect(streamPan);
+  // thác nhỏ ở mạch nước
+  const fallPan = mkPan(3, 1.3),
+    fallG = ctx.createGain(),
+    fallF = ctx.createBiquadFilter();
+  fallG.gain.value = 0;
+  fallF.type = 'bandpass';
+  fallF.frequency.value = 800;
+  fallF.Q.value = 0.5;
+  noise().connect(fallF).connect(fallG).connect(fallPan);
+  // guồng nước: tiếng cót két gỗ + nước bắn theo vòng quay
+  const wheelPan = mkPan(4, 1.2),
+    wheelG = ctx.createGain();
+  wheelG.gain.value = 0;
+  wheelG.connect(wheelPan);
+  function creak(t0) {
+    const o = ctx.createOscillator(),
+      f = ctx.createBiquadFilter(),
+      g = ctx.createGain(),
+      d = 0.35 + Math.random() * 0.3,
+      f0 = 95 + Math.random() * 40;
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.linearRampToValueAtTime(f0 * (1.25 + Math.random() * 0.3), t0 + d * 0.6);
+    o.frequency.linearRampToValueAtTime(f0 * 1.05, t0 + d);
+    f.type = 'bandpass';
+    f.frequency.value = 700 + Math.random() * 300;
+    f.Q.value = 5;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.16, t0 + 0.05);
+    g.gain.setValueAtTime(0.16, t0 + d - 0.08);
+    g.gain.linearRampToValueAtTime(0, t0 + d);
+    o.connect(f).connect(g).connect(wheelG);
+    o.start(t0);
+    o.stop(t0 + d + 0.05);
+  }
+  function splash(t0, k = 1) {
+    const n = noise(),
+      f = ctx.createBiquadFilter(),
+      g = ctx.createGain();
+    f.type = 'bandpass';
+    f.frequency.value = 1500 + Math.random() * 1500;
+    f.Q.value = 0.8;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.35 * k, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
+    n.connect(f).connect(g).connect(wheelG);
+    n.stop(t0 + 0.32);
+  }
+  let lastPaddle = null,
+    lastCreak = null,
+    gurgleT = 0;
+
   let nextGull = ctx.currentTime + 3,
     nextChirp = ctx.currentTime + 2,
     on = false;
@@ -321,6 +414,32 @@ export function createSound() {
       gullPan.setPosition(s.flock.x, s.flock.y, s.flock.z);
     }
     const now = ctx.currentTime;
+    // suối / thác / guồng: chỉ bật khi đủ gần (đỡ tốn CPU)
+    if (s.stream) {
+      setPos(streamPan, s.stream);
+      setPos(fallPan, s.spring);
+      setPos(wheelPan, s.wheel);
+      const dS = s.streamD,
+        dF = Math.hypot(s.cam.x - s.spring.x, s.cam.y - s.spring.y, s.cam.z - s.spring.z),
+        dW = Math.hypot(s.cam.x - s.wheel.x, s.cam.y - s.wheel.y, s.cam.z - s.wheel.z);
+      set(streamG.gain, dS < 70 ? 0.55 : 0, 0.3);
+      set(fallG.gain, dF < 60 ? 0.6 : 0, 0.3);
+      set(wheelG.gain, dW < 60 ? 0.9 : 0, 0.3);
+      if (now > gurgleT) {
+        gurgleT = now + 0.08 + Math.random() * 0.25;
+        set(gurgleG.gain, Math.random() * 0.5, 0.05);
+        set(gurgle.frequency, 1800 + Math.random() * 2200, 0.05);
+      }
+      // mỗi cánh gạt chạm nước: tiếng bắn; mỗi 1/4 vòng: cót két
+      const pad = Math.floor((s.wheelA / (Math.PI * 2)) * 12),
+        cr = Math.floor((s.wheelA / (Math.PI * 2)) * 4);
+      if (dW < 60) {
+        if (lastPaddle != null && pad != lastPaddle) splash(now + 0.01, 0.6 + Math.random() * 0.5);
+        if (lastCreak != null && cr != lastCreak && Math.random() < 0.8) creak(now + 0.02);
+      }
+      lastPaddle = pad;
+      lastCreak = cr;
+    }
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);
       nextGull = now + 6 + Math.random() * 14;

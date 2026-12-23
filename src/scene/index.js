@@ -13,6 +13,10 @@ import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
 import { addProps, loadModels } from './props.js';
+import { addTunnel } from './tunnel.js';
+import { addStream } from './stream.js';
+import { addBridges } from './bridges.js';
+import { addFlowers } from './flowers.js';
 import { TERRAIN_DETAIL } from './terrain.js';
 import { addSurf, addWater, polarGrid } from './water.js';
 
@@ -26,7 +30,10 @@ const cWarm = new THREE.Color(1, 0.42, 0.16),
   cWhite = new THREE.Color(1, 0.96, 0.9);
 
 export function createScene(stage, { onFrame } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.5;
@@ -46,12 +53,25 @@ export function createScene(stage, { onFrame } = {}) {
   const { su, stars, twi, refreshEnv, setMoon } = addSky(scene, renderer);
   const water = addWater(scene);
   addTerrain(scene);
-  let veg = null;
+  let veg = null,
+    flowers = null;
   const paths = addPaths(scene);
   let stepCb = null,
     landCb = null;
-  const walker = createWalker({ cam, dom: renderer.domElement, paths: paths.walk, onStep: (...a) => stepCb && stepCb(...a), onLand: (...a) => landCb && landCb(...a) });
+  const walker = createWalker({
+    cam,
+    dom: renderer.domElement,
+    paths: paths.walk,
+    onStep: (...a) => stepCb && stepCb(...a),
+    onLand: (...a) => landCb && landCb(...a),
+  });
   addHut(scene);
+  // đường hầm: dựng ngay (đèn lồng CC0 thêm khi model tải xong)
+  let tunnel = addTunnel(scene, { level: 'mid' });
+  walker.addStatic({ segs: tunnel.colliders.segs, zones: [tunnel.zone] });
+  // suối + nhà guồng nước (dựng lại theo mức chất lượng cùng vật dựng thêm)
+  let stream = addStream(scene, { level: 'mid' });
+  let bridges = addBridges(scene, { level: 'mid' });
   const { cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
   const birds = addBirds(scene);
@@ -67,7 +87,14 @@ export function createScene(stage, { onFrame } = {}) {
   sunL.shadow.mapSize.set(2048, 2048);
   sunL.shadow.bias = -0.0004;
   sunL.shadow.normalBias = 0.2; // vừa đủ chống "mụn bóng", ít làm bóng tách khỏi chân vật
-  Object.assign(sunL.shadow.camera, { left: -220, right: 220, top: 220, bottom: -220, near: 10, far: 1200 });
+  Object.assign(sunL.shadow.camera, {
+    left: -220,
+    right: 220,
+    top: 220,
+    bottom: -220,
+    near: 10,
+    far: 1200,
+  });
   sunL.target.position.set(IC.x, 0, 0);
   scene.add(sunL, sunL.target);
 
@@ -96,7 +123,9 @@ export function createScene(stage, { onFrame } = {}) {
     const dir = new THREE.Vector3(v.x, 0, v.z).normalize();
     if (!isFinite(dir.x)) dir.set(-1, 0, 0);
     goal = {
-      pos: CAM0.clone().addScaledVector(dir, -12).setY(CAM0.y + 3),
+      pos: CAM0.clone()
+        .addScaledVector(dir, -12)
+        .setY(CAM0.y + 3),
       tgt: CAM0.clone()
         .addScaledVector(dir, 40)
         .setY(CAM0.y + 1 + 40 * Math.tan(Math.min(Math.max(v.y, 0), 0.2))),
@@ -111,7 +140,8 @@ export function createScene(stage, { onFrame } = {}) {
   /* Cập nhật toàn cảnh theo hướng mặt trời */
   const sunCol = new THREE.Color(),
     tmpC = new THREE.Color();
-  let lastEnvKey = -999,
+  let nightK = 0,
+    lastEnvKey = -999,
     envDirty = true;
   let sunNow = new THREE.Vector3(-1, 0, 0);
   const moonDir = new THREE.Vector3();
@@ -166,7 +196,12 @@ export function createScene(stage, { onFrame } = {}) {
       const L = ss(alt, -8, 2),
         D = ss(alt, 2, 22);
       cloudU.sunDir.value.copy(v);
-      cloudU.uLit.value.copy(CL_PINK).lerp(CL_ORG, ss(alt, -4, 1)).lerp(CL_DAY, D).multiplyScalar(L).add(CL_NIGHT);
+      cloudU.uLit.value
+        .copy(CL_PINK)
+        .lerp(CL_ORG, ss(alt, -4, 1))
+        .lerp(CL_DAY, D)
+        .multiplyScalar(L)
+        .add(CL_NIGHT);
       cloudU.uShade.value.copy(scene.fog.color).multiplyScalar(0.55).add(CL_NIGHT);
     }
     twi.material.uniforms.sunDir.value.copy(v);
@@ -181,9 +216,11 @@ export function createScene(stage, { onFrame } = {}) {
     const night = 1 - ss(alt, -8, -1);
     lamp.material.emissiveIntensity = night * 6;
     paths.setNight(1 - ss(alt, -6, 1));
+    tunnel.setNight(1 - ss(alt, -6, 1));
+    nightK = 1 - ss(alt, -6, 1);
     beam.intensity = night * 1800;
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
-    const key = Math.round(alt * 2) * 1000 + Math.round(Math.atan2(v.x, v.z) * 57.3 / 3) + day * 1e6;
+    const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
       lastEnvKey = key;
       envDirty = true;
@@ -192,7 +229,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
 
   /* Model CC0 + vật dựng thêm: nạp nền, xong thì dựng cây lớn / cầu gỗ / đá / cây gãy */
-  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02'];
+  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01'];
   let models = null,
     props = null;
   function buildProps() {
@@ -202,8 +239,36 @@ export function createScene(stage, { onFrame } = {}) {
       props.group.traverse((o) => (o.isInstancedMesh ? o.dispose() : o.isMesh && o.geometry.dispose()));
     }
     props = addProps(scene, models, quality);
-    walker.setProps(props.colliders);
+    // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
+    scene.remove(tunnel.group);
+    tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
+    tunnel = addTunnel(scene, {
+      level: quality,
+      lantern: models.wooden_lantern_01,
+    });
+    tunnel.setNight(nightK);
+    applyColliders();
     stats.props = props.stats;
+  }
+  /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
+  function applyColliders() {
+    const X = [props ? props.colliders : {}, stream.colliders, bridges.colliders],
+      cat = (k) => [].concat(...X.map((c) => c[k] || []));
+    walker.setProps({
+      circles: cat('circles'),
+      segs: cat('segs'),
+      decks: cat('decks'),
+    });
+  }
+  /** Dựng lại suối + cầu theo mức chất lượng (texture 512 ở Thấp) */
+  function rebuildExtras(q) {
+    for (const o of [stream, bridges]) {
+      scene.remove(o.group);
+      o.group.traverse((m) => m.isMesh && m.geometry.dispose());
+    }
+    stream = addStream(scene, { level: q });
+    bridges = addBridges(scene, { level: q });
+    applyColliders();
   }
   // cụm cỏ 3D CC0 (Vừa / Cao): cỏ tự thêm vào khi nạp xong
   loadGrassClumps().catch((e) => console.warn('[model] không tải được cụm cỏ 3D, chỉ dùng thẻ cỏ', e));
@@ -222,7 +287,10 @@ export function createScene(stage, { onFrame } = {}) {
     const tl = new THREE.TextureLoader();
     let n = 0;
     const done = () => ++n == 2 && (TERRAIN_DETAIL.k.value = 1);
-    for (const [k, id] of [['grass', 'leafy_grass'], ['sand', 'coast_sand_01']]) {
+    for (const [k, id] of [
+      ['grass', 'leafy_grass'],
+      ['sand', 'coast_sand_01'],
+    ]) {
       const t = tl.load(import.meta.env.BASE_URL + 'assets/textures/' + id + '_diffuse_1024.webp', done);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = THREE.SRGBColorSpace;
@@ -274,9 +342,17 @@ export function createScene(stage, { onFrame } = {}) {
       veg.dispose();
     }
     veg = buildVegetation(q);
+    if (flowers) flowers.dispose();
+    flowers = addFlowers(scene, q);
+    rebuildExtras(q);
     walker.setTrees(trunks(q));
     scene.add(veg.group);
-    stats = { quality: q, ...veg.stats, ...paths.stats, buildMs: Math.round(performance.now() - t0) };
+    stats = {
+      quality: q,
+      ...veg.stats,
+      ...paths.stats,
+      buildMs: Math.round(performance.now() - t0),
+    };
     buildProps();
     resize();
     return stats;
@@ -326,9 +402,11 @@ export function createScene(stage, { onFrame } = {}) {
       // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
       water.position.set(cam.position.x, 0, cam.position.z);
       if (veg) veg.updateGrass(cam.position);
+      if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
       birds.update(WIND.value);
+      stream.update(WIND.value);
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
         envDirty = false;
         refreshEnv();
@@ -352,7 +430,12 @@ export function createScene(stage, { onFrame } = {}) {
       ctl.target.set(tx, ty, tz);
       ctl.update();
     },
-    stats: () => ({ ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gpu }),
+    stats: () => ({
+      ...stats,
+      calls: renderer.info.render.calls,
+      tris: renderer.info.render.triangles,
+      gpu,
+    }),
     hAt,
     /** vật thể đầu tiên dưới điểm màn hình (NDC -1..1) */
     pick(nx, ny) {
@@ -361,7 +444,14 @@ export function createScene(stage, { onFrame } = {}) {
       return rc
         .intersectObjects(scene.children, true)
         .slice(0, 3)
-        .map((h) => ({ name: h.object.name, type: h.object.type, parent: h.object.parent && h.object.parent.name, id: h.instanceId, dist: +h.distance.toFixed(1), p: h.point.toArray().map((v) => +v.toFixed(1)) }));
+        .map((h) => ({
+          name: h.object.name,
+          type: h.object.type,
+          parent: h.object.parent && h.object.parent.name,
+          id: h.instanceId,
+          dist: +h.distance.toFixed(1),
+          p: h.point.toArray().map((v) => +v.toFixed(1)),
+        }));
     },
     find: (key, i = 0) => layoutOf(key)[i],
     scene,
@@ -380,13 +470,25 @@ export function createScene(stage, { onFrame } = {}) {
   function audioState() {
     const p = cam.position,
       a = Math.atan2(p.z - IC.y, p.x - IC.x),
-      i = Math.round(((a + 6.283) % 6.283) / 6.283 * 72) % 72,
+      i = Math.round((((a + 6.283) % 6.283) / 6.283) * 72) % 72,
       d = Math.abs(Math.hypot(p.x - IC.x, p.z - IC.y) - SHORE[i]);
     const shore = Math.max(0, 1 - d / 110) * Math.max(0.15, 1 - Math.max(0, p.y - 3) / 90);
     cam.getWorldDirection(fwd);
     birds.leader(0, WIND.value, fl0);
     birds.leader(1, WIND.value, fl1);
-    return { t: WIND.value, cam: p, fwd, shore, flock: fl0.distanceTo(p) < fl1.distanceTo(p) ? fl0 : fl1 };
+    const sn = stream.nearest(p);
+    return {
+      t: WIND.value,
+      cam: p,
+      fwd,
+      shore,
+      flock: fl0.distanceTo(p) < fl1.distanceTo(p) ? fl0 : fl1,
+      stream: sn.pos,
+      streamD: sn.d,
+      spring: stream.spring,
+      wheel: stream.wheel,
+      wheelA: stream.wheelAngle,
+    };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
   function setWalk(on) {
@@ -394,7 +496,10 @@ export function createScene(stage, { onFrame } = {}) {
     if (on) {
       goal = null;
       ctl.enabled = false;
-      walker.enter(sunNow, { pos: cam.position.clone(), tgt: ctl.target.clone() });
+      walker.enter(sunNow, {
+        pos: cam.position.clone(),
+        tgt: ctl.target.clone(),
+      });
     } else {
       const pose = walker.exit();
       cam.position.copy(pose.pos);
@@ -423,10 +528,37 @@ export function createScene(stage, { onFrame } = {}) {
     setBob: walker.setBob,
     groundAt: walker.groundAt,
   };
-  const info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() });
+  const info = () => ({
+    calls: renderer.info.render.calls,
+    tris: renderer.info.render.triangles,
+    pr: renderer.getPixelRatio(),
+  });
   debug.walk = walk;
-  debug.grass = () => veg && [veg.grassCount, veg.clumpCount];
+  debug.tp = (x, z, y, tx, ty, tz) => {
+    setWalk(true);
+    walker.teleport(x, z, y);
+    cam.lookAt(tx, ty, tz);
+  };
+  debug.grass = () => veg && [veg.grassCount, veg.clumpCount, flowers && flowers.count];
   debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
-  debug.camDir = () => cam.getWorldDirection(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2));
-  return { setSun, lookSun, setQuality, setInset, start, debug, gpu, audioState, info, walk, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
+  debug.camDir = () =>
+    cam
+      .getWorldDirection(new THREE.Vector3())
+      .toArray()
+      .map((v) => +v.toFixed(2));
+  return {
+    setSun,
+    lookSun,
+    setQuality,
+    setInset,
+    start,
+    debug,
+    gpu,
+    audioState,
+    info,
+    walk,
+    buildPath: (vecAt) => path.build((m) => V3(vecAt(m))),
+    clearPath: path.clear,
+    renderer,
+  };
 }

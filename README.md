@@ -28,7 +28,7 @@ pixel ratio 1, phản chiếu mặt biển vẽ cách khung hình.
 
 ## Âm thanh & biểu tượng (nguồn, giấy phép)
 
-- Âm thanh (sóng, gió, hải âu, dế, chim, tiếng click) được **tổng hợp hoàn toàn bằng WebAudio** trong `src/audio/sound.js` — không dùng tệp âm thanh nào. Module chỉ được tải khi bật nút "Âm thanh".
+- Âm thanh (sóng, gió, hải âu, dế, chim, suối, thác nhỏ, bánh xe nước kẽo kẹt, tiếng click) được **tổng hợp hoàn toàn bằng WebAudio** trong `src/audio/sound.js` — không dùng tệp âm thanh nào. Module chỉ được tải khi bật nút "Âm thanh".
 - Biểu tượng: [Tabler Icons](https://tabler.io/icons) (`@tabler/icons`, giấy phép MIT), nhúng SVG nội tuyến, chỉ gói các icon được dùng.
 
 ## Chất lượng & GPU
@@ -41,4 +41,5 @@ Menu "Chất lượng": Tự động / Thấp / Vừa / Cao (lưu trong localSto
 Tạo lại: tải bản 1K glTF/JPG từ Poly Haven vào hai thư mục riêng (model / texture), rồi chạy
 `node scripts/optimize-assets.mjs <thư-mục-model> <thư-mục-texture> public/assets` (meshopt simplify + nén meshopt, texture WebP 1024/512).
 Các texture thêm sau (vỏ dừa, đá lát, đất sỏi, mái sậy, gỗ xẻ, vỏ liễu, bê tông hải đăng) đổi thẳng JPG 1K → WebP 1024/512 bằng sharp; CREDITS.md cập nhật tay.
+Đợt hầm / suối / cối xay / cầu: Rock Face 03, Castle Wall Slates (1024+512), Roof Slates 02, River Small Rocks, Rusty Metal 02 (chỉ 512) đổi bằng sharp như trên; hoa (7 loài) gộp vào `models/flowers.glb` bằng `node scripts/flower-assets.mjs`, đèn hầm Wooden Lantern 01 bằng `node scripts/lantern-asset.mjs`. Hải âu tự dựng bằng code (không có model hải âu CC0 phù hợp).
 Cây đều dựng bằng code (kể cả 5 cây lớn) với vỏ cây CC0; model CC0 chỉ dùng cho đá, gốc cây, thân cây chết. Đá / gỗ chết dùng vật liệu mờ (`matte()` trong `src/scene/props.js`), đá lát / bậc đá chiếu texture ba mặt theo tọa độ thế giới.
