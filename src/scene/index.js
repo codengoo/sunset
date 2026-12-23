@@ -12,7 +12,7 @@ import { addHut } from './hut.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
-import { addSurf, addWater } from './water.js';
+import { addSurf, addWater, polarGrid } from './water.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -41,7 +41,7 @@ export function createScene(stage, { onFrame } = {}) {
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 80000);
 
-  const { su, stars, twi, refreshEnv } = addSky(scene, renderer);
+  const { su, stars, twi, refreshEnv, setMoon } = addSky(scene, renderer);
   const water = addWater(scene);
   addTerrain(scene);
   let veg = null;
@@ -63,13 +63,13 @@ export function createScene(stage, { onFrame } = {}) {
   sunL.castShadow = true;
   sunL.shadow.mapSize.set(2048, 2048);
   sunL.shadow.bias = -0.0004;
-  sunL.shadow.normalBias = 0.4;
+  sunL.shadow.normalBias = 0.2; // vừa đủ chống "mụn bóng", ít làm bóng tách khỏi chân vật
   Object.assign(sunL.shadow.camera, { left: -220, right: 220, top: 220, bottom: -220, near: 10, far: 1200 });
   sunL.target.position.set(IC.x, 0, 0);
   scene.add(sunL, sunL.target);
 
   const path = createSunPath(scene);
-  const { composer, bloom, grade } = createComposer(renderer, scene, cam);
+  const { composer, bloom, grade, ao } = createComposer(renderer, scene, cam);
 
   /* Máy quay */
   cam.position.copy(CAM0);
@@ -111,6 +111,7 @@ export function createScene(stage, { onFrame } = {}) {
   let lastEnvKey = -999,
     envDirty = true;
   let sunNow = new THREE.Vector3(-1, 0, 0);
+  const moonDir = new THREE.Vector3();
   function setSun(v, day) {
     v = V3(v);
     sunNow.copy(v);
@@ -119,9 +120,27 @@ export function createScene(stage, { onFrame } = {}) {
     water.material.uniforms.sunDirection.value.copy(v).normalize();
     const day01 = ss(alt, -4, 10);
     sunCol.copy(cWarm).lerp(cWhite, ss(alt, 1, 28));
-    sunL.color.copy(sunCol);
-    sunL.intensity = 3.2 * ss(alt, -1.5, 6);
-    sunL.position.copy(v).multiplyScalar(600).add(sunL.target.position);
+    // mặt trăng: ngược phía mặt trời, cao ~35°; ban đêm đèn mặt trời thành ánh trăng (vẫn đổ bóng)
+    moonDir.set(-v.x, 0, -v.z);
+    if (moonDir.lengthSq() < 1e-6) moonDir.set(1, 0, 0);
+    moonDir.normalize().setY(0.7).normalize();
+    const moonK = 1 - ss(alt, -9, -2);
+    setMoon(moonDir, 0.15 + 0.85 * moonK);
+    if (alt > -2) {
+      sunL.color.copy(sunCol);
+      sunL.intensity = 3.2 * ss(alt, -1.5, 6);
+      sunL.position.copy(v).multiplyScalar(600).add(sunL.target.position);
+    } else {
+      sunL.color.setRGB(0.55, 0.66, 1);
+      sunL.intensity = 0.45 * moonK;
+      sunL.position.copy(moonDir).multiplyScalar(600).add(sunL.target.position);
+    }
+    twi.material.uniforms.mw.value = 1 - ss(alt, -16, -10);
+    // bloom: ban ngày trời rất sáng (HDR) -> nâng ngưỡng để chỉ đĩa mặt trời/vệt nắng tỏa sáng, không làm mờ đục cả cảnh
+    // ban ngày Preetham quá sáng so với cảnh -> trời trắng bệch sau ACES; hạ độ sáng riêng bầu trời để giữ màu xanh
+    su.skyK.value = 1 - 0.45 * ss(alt, 5, 35);
+    bloom.threshold = 2.4 + 9 * ss(alt, 4, 30);
+    bloom.strength = 0.3 + 0.15 * ss(alt, 4, 30);
     water.material.uniforms.sunColor.value.copy(sunCol).multiplyScalar(ss(alt, -2, 3));
     hemi.intensity = 0.04 + 0.4 * day01;
     hemi.color.setRGB(0.55 + 0.2 * day01, 0.65 + 0.15 * day01, 1);
@@ -159,7 +178,8 @@ export function createScene(stage, { onFrame } = {}) {
     lamp.material.emissiveIntensity = night * 6;
     paths.setNight(1 - ss(alt, -6, 1));
     beam.intensity = night * 1800;
-    const key = Math.round(alt * 2) + day * 1000;
+    // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
+    const key = Math.round(alt * 2) * 1000 + Math.round(Math.atan2(v.x, v.z) * 57.3 / 3) + day * 1e6;
     if (key !== lastEnvKey) {
       lastEnvKey = key;
       envDirty = true;
@@ -190,6 +210,13 @@ export function createScene(stage, { onFrame } = {}) {
     }
     sunL.shadow.radius = high ? 2 : 1;
     bloom.enabled = !low;
+    // SSAO: Thấp tắt; Vừa nửa độ phân giải; Cao đủ độ phân giải, nhiều mẫu hơn
+    ao.setup({ ao: !low, scale: high ? 1 : 0.5, samples: high ? 16 : 10 });
+    // sóng Gerstner: Thấp 3 lớp lưới thưa; Vừa 6 lớp; Cao 8 lớp lưới dày
+    const wu = water.material.uniforms;
+    wu.gCount.value = low ? 3 : high ? 8 : 6;
+    water.geometry.dispose();
+    water.geometry = low ? polarGrid(90, 128) : high ? polarGrid(230, 360) : polarGrid(170, 256);
     // máy yếu: phản chiếu mặt biển vẽ lại cách 1 khung hình
     water.onBeforeRender = low
       ? function (...a) {
@@ -251,6 +278,9 @@ export function createScene(stage, { onFrame } = {}) {
         if (cam.position.distanceTo(goal.pos) < 0.05) goal = null;
       }
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
+      // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
+      water.position.set(cam.position.x, 0, cam.position.z);
+      water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
       birds.update(WIND.value);
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {

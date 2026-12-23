@@ -43,29 +43,14 @@ function waterNormals(N = 256) {
   return t;
 }
 
-export function addWater(scene) {
-  const water = new Water(new THREE.PlaneGeometry(60000, 60000), {
-    textureWidth: 1024,
-    textureHeight: 1024,
-    waterNormals: waterNormals(),
-    sunDirection: new THREE.Vector3(),
-    sunColor: 0xffffff,
-    waterColor: 0x03202c,
-    distortionScale: 2.2,
-    fog: false,
-  });
-  water.rotation.x = -Math.PI / 2;
-  water.material.uniforms.size.value = 6;
-  scene.add(water);
-  return water;
-}
-
-/** Sóng vỗ bờ: bọt trắng theo độ sâu, cuộn vào bãi */
-export function addSurf(scene) {
-  const HM = 256,
-    HX = IC.x,
-    HZ = IC.y,
-    HS = 540;
+/* Bản đồ độ sâu quanh đảo (dùng chung cho bọt sóng và để sóng Gerstner lặng dần vào bờ) */
+const HM = 256,
+  HX = IC.x,
+  HZ = IC.y,
+  HS = 540;
+let HM_TEX = null;
+function depthMap() {
+  if (HM_TEX) return HM_TEX;
   const hmData = new Uint8Array(HM * HM * 4);
   for (let j = 0; j < HM; j++)
     for (let i = 0; i < HM; i++) {
@@ -77,9 +62,131 @@ export function addSurf(scene) {
       hmData[o] = hmData[o + 1] = hmData[o + 2] = v;
       hmData[o + 3] = 255;
     }
-  const hmTex = new THREE.DataTexture(hmData, HM, HM, THREE.RGBAFormat);
-  hmTex.magFilter = hmTex.minFilter = THREE.LinearFilter;
-  hmTex.needsUpdate = true;
+  HM_TEX = new THREE.DataTexture(hmData, HM, HM, THREE.RGBAFormat);
+  HM_TEX.magFilter = HM_TEX.minFilter = THREE.LinearFilter;
+  HM_TEX.needsUpdate = true;
+  return HM_TEX;
+}
+
+/** Lưới cực trong mặt phẳng XY: dày ở tâm (đi theo máy quay), thưa dần ra tới 30km */
+export function polarGrid(rings, segs) {
+  const R = 30000,
+    pos = [0, 0, 0],
+    idx = [];
+  const rad = (j) => 0.55 * j + Math.pow(j / rings, 4) * R;
+  for (let j = 1; j <= rings; j++)
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2,
+        r = rad(j);
+      pos.push(Math.cos(a) * r, Math.sin(a) * r, 0);
+    }
+  for (let i = 0; i < segs; i++) idx.push(0, 1 + i, 1 + ((i + 1) % segs));
+  for (let j = 1; j < rings; j++)
+    for (let i = 0; i < segs; i++) {
+      const a = 1 + (j - 1) * segs + i,
+        b = 1 + (j - 1) * segs + ((i + 1) % segs),
+        c = a + segs,
+        d = b + segs;
+      idx.push(a, c, b, b, c, d);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((v, i) => (i % 3 == 2 ? 1 : 0)), 3));
+  g.setIndex(idx);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 1.01);
+  return g;
+}
+
+/* Sóng Gerstner: hướng (độ), bước sóng (m), biên độ (m), độ nhọn Q. Lớp sau nhỏ dần; Thấp dùng 3 lớp đầu */
+const WAVES = [
+  [200, 58, 0.3, 0.55],
+  [228, 33, 0.17, 0.6],
+  [172, 21, 0.1, 0.6],
+  [245, 12.5, 0.055, 0.55],
+  [190, 7.3, 0.032, 0.5],
+  [215, 4.4, 0.018, 0.45],
+  [160, 2.7, 0.01, 0.4],
+  [235, 1.7, 0.006, 0.35],
+];
+const GW = WAVES.map(([deg, L, A, Q]) => {
+  const a = (deg * Math.PI) / 180,
+    k = (2 * Math.PI) / L;
+  return new THREE.Vector4(Math.cos(a), Math.sin(a), k, A).toArray().concat([Q, Math.sqrt(9.81 / k)]);
+});
+const GERST = `#define NW ${WAVES.length}
+uniform vec4 gW[NW];uniform vec2 gQ[NW];uniform float gT,gCount,gAmp;uniform sampler2D gHM;uniform vec3 gOrg;uniform float gSpan;uniform vec3 gCam;
+float gFade(vec2 p){vec2 uv=(p-gOrg.xz)/gSpan+.5;float dep=8.;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))dep=-(texture2D(gHM,uv).r*12.-8.);
+ return gAmp*smoothstep(.3,6.,dep)*(1.-smoothstep(500.,3500.,distance(p,gCam.xz)));}
+vec3 gerst(vec2 p,float f,out vec3 n){vec3 d=vec3(0.);n=vec3(0.,1.,0.);
+ for(int i=0;i<NW;i++){if(float(i)>=gCount)break;vec4 w=gW[i];float A=w.w*f,Q=gQ[i].x,ph=w.z*(dot(w.xy,p)-gQ[i].y*gT);
+  float c=cos(ph),s=sin(ph);d.x+=Q*A*w.x*c;d.z+=Q*A*w.y*c;d.y+=A*s;n.x-=w.x*w.z*A*c;n.z-=w.y*w.z*A*c;n.y-=Q*w.z*A*s;}
+ return d;}`;
+
+/** Gắn sóng Gerstner thật (dời đỉnh) + chỉnh Fresnel / vệt nắng cho Water của three */
+function patchWater(water) {
+  const m = water.material,
+    u = m.uniforms;
+  Object.assign(u, {
+    gW: { value: GW.map((a) => new THREE.Vector4(a[0], a[1], a[2], a[3])) },
+    gQ: { value: GW.map((a) => new THREE.Vector2(a[4], a[5])) },
+    gT: WIND,
+    gCount: { value: 6 },
+    gAmp: { value: 1 },
+    gHM: { value: depthMap() },
+    gOrg: { value: new THREE.Vector3(HX, 0, HZ) },
+    gSpan: { value: HS },
+    gCam: { value: new THREE.Vector3() },
+  });
+  m.vertexShader = m.vertexShader
+    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;\n' + GERST)
+    .replace(
+      /mirrorCoord = modelMatrix \* vec4\( position, 1\.0 \);[\s\S]*?vec4 mvPosition = +modelViewMatrix \* vec4\( position, 1\.0 \);/,
+      `vec4 wp0 = modelMatrix * vec4( position, 1.0 );
+					float gf = gFade(wp0.xz);vec3 gn;
+					wp0.xyz += gerst(wp0.xz, gf, gn);gN = gn;
+					mirrorCoord = wp0;
+					worldPosition = wp0;
+					mirrorCoord = textureMatrix * mirrorCoord;
+					vec4 mvPosition = viewMatrix * wp0;`
+    );
+  m.fragmentShader = m.fragmentShader
+    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;')
+    .replace(
+      'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
+      // độ dốc sóng lớn cộng với gợn nhỏ của normal map
+      'vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );'
+    )
+    .replace(
+      'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );',
+      // vệt nắng: thùy hẹp sáng + thùy rộng lấp lánh theo gợn
+      'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );{vec3 rr=normalize(reflect(-sunDirection,surfaceNormal));float dd=max(0.,dot(eyeDirection,rr));specularLight+=sunColor*(pow(dd,14.)*.35+step(.985,dd)*pow(noise.w*.5+.5,6.)*3.);}'
+    )
+    .replace('float rf0 = 0.3;', 'float rf0 = 0.12;');
+  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = 0.12')) console.warn('[nước] không vá được shader Water');
+  m.needsUpdate = true;
+}
+
+export function addWater(scene) {
+  const water = new Water(polarGrid(170, 256), {
+    textureWidth: 1024,
+    textureHeight: 1024,
+    waterNormals: waterNormals(),
+    sunDirection: new THREE.Vector3(),
+    sunColor: 0xffffff,
+    waterColor: 0x03202c,
+    distortionScale: 2.2,
+    fog: false,
+  });
+  water.rotation.x = -Math.PI / 2;
+  water.material.uniforms.size.value = 6;
+  patchWater(water);
+  scene.add(water);
+  return water;
+}
+
+/** Sóng vỗ bờ: bọt trắng theo độ sâu, cuộn vào bãi */
+export function addSurf(scene) {
+  const hmTex = depthMap();
   const surfU = { uTime: WIND, hMap: { value: hmTex }, col: { value: new THREE.Color(1, 1, 1) }, org: { value: new THREE.Vector3(HX, 0, HZ) }, span: { value: HS } };
   const surf = new THREE.Mesh(
     new THREE.PlaneGeometry(HS, HS, 300, 300),
