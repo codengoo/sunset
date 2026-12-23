@@ -30,6 +30,13 @@ export function createScene(stage, { onFrame } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.prepend(renderer.domElement);
+  renderer.info.autoReset = false; // đếm draw call/tam giác cho cả khung hình (nhiều pass)
+  // tên GPU thật (để chọn chất lượng tự động)
+  const gpu = (() => {
+    const gl = renderer.getContext(),
+      ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+  })();
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 80000);
 
@@ -221,9 +228,13 @@ export function createScene(stage, { onFrame } = {}) {
       last = t;
       frame++;
       if (onFrame) onFrame(dt);
+      // nội suy/giảm chấn theo thời gian thực (không phụ thuộc FPS)
+      const k60 = dt / 16.667;
+      ctl.dampingFactor = 1 - Math.pow(1 - 0.06, k60);
       if (goal) {
-        cam.position.lerp(goal.pos, 0.08);
-        ctl.target.lerp(goal.tgt, 0.08);
+        const a = 1 - Math.pow(1 - 0.08, k60);
+        cam.position.lerp(goal.pos, a);
+        ctl.target.lerp(goal.tgt, a);
         if (cam.position.distanceTo(goal.pos) < 0.05) goal = null;
       }
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
@@ -237,6 +248,7 @@ export function createScene(stage, { onFrame } = {}) {
       const gh = hAt(cam.position.x, cam.position.z) + 1.2;
       if (cam.position.y < gh) cam.position.y = Math.max(gh, 1.2);
       if (cam.position.y < 1.2) cam.position.y = 1.2;
+      renderer.info.reset();
       composer.render();
     });
   }
@@ -249,10 +261,42 @@ export function createScene(stage, { onFrame } = {}) {
       ctl.target.set(tx, ty, tz);
       ctl.update();
     },
-    stats: () => ({ ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    stats: () => ({ ...stats, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, gpu }),
     hAt,
+    /** vật thể đầu tiên dưới điểm màn hình (NDC -1..1) */
+    pick(nx, ny) {
+      const rc = new THREE.Raycaster();
+      rc.setFromCamera({ x: nx, y: ny }, cam);
+      return rc
+        .intersectObjects(scene.children, true)
+        .slice(0, 3)
+        .map((h) => ({ name: h.object.name, type: h.object.type, parent: h.object.parent && h.object.parent.name, id: h.instanceId, dist: +h.distance.toFixed(1), p: h.point.toArray().map((v) => +v.toFixed(1)) }));
+    },
     find: (key, i = 0) => layoutOf(key)[i],
     scene,
   };
-  return { setSun, lookSun, setQuality, setInset, start, debug, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
+  /* Trạng thái cho âm thanh: máy quay, hướng nhìn, độ gần bờ, vị trí đàn hải âu */
+  const SHORE = [];
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * 6.283;
+    let r = 60;
+    while (r < 260 && hAt(IC.x + Math.cos(a) * r, IC.y + Math.sin(a) * r) > 0) r += 2;
+    SHORE.push(r);
+  }
+  const fwd = new THREE.Vector3(),
+    fl0 = new THREE.Vector3(),
+    fl1 = new THREE.Vector3();
+  function audioState() {
+    const p = cam.position,
+      a = Math.atan2(p.z - IC.y, p.x - IC.x),
+      i = Math.round(((a + 6.283) % 6.283) / 6.283 * 72) % 72,
+      d = Math.abs(Math.hypot(p.x - IC.x, p.z - IC.y) - SHORE[i]);
+    const shore = Math.max(0, 1 - d / 110) * Math.max(0.15, 1 - Math.max(0, p.y - 3) / 90);
+    cam.getWorldDirection(fwd);
+    birds.leader(0, WIND.value, fl0);
+    birds.leader(1, WIND.value, fl1);
+    return { t: WIND.value, cam: p, fwd, shore, flock: fl0.distanceTo(p) < fl1.distanceTo(p) ? fl0 : fl1 };
+  }
+  const info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() });
+  return { setSun, lookSun, setQuality, setInset, start, debug, gpu, audioState, info, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };
 }

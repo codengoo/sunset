@@ -1,5 +1,6 @@
 /* Giao diện kính: chip thành phố, ô tiêu đề, đếm ngược, bảng điều khiển 3D, công cụ biểu đồ */
 import { CITIES, DEV_TZ, dateOf, dur, durShort, fmt, gmt, sun } from '../astro.js';
+import { icon, setIconLabel } from './icons.js';
 import { S, emit, pickCity, recompute, setDay, setLat, setTime, urlNow } from '../state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +17,7 @@ export function renderControls() {
   const { LOC, LAT, CMP, RISE, MK } = S;
   $('chips').innerHTML =
     CITIES.map((c, i) => `<button class="chip ${LOC === c && LAT == c.lat ? 'on' : ''}" data-i="${i}" aria-pressed="${LOC === c && LAT == c.lat}">${c.n}</button>`).join('') +
-    `<button class="chip ${LOC.my ? 'on' : ''}" id="me" aria-pressed="${!!LOC.my}">📍 Vị trí của tôi</button>`;
+    `<button class="chip ${LOC.my ? 'on' : ''}" id="me" aria-pressed="${!!LOC.my}">${icon('map-pin')}<span>Vị trí của tôi</span></button>`;
   $('tRise').setAttribute('aria-pressed', RISE);
   $('tMk').setAttribute('aria-pressed', MK);
   $('cmp').innerHTML =
@@ -76,7 +77,7 @@ export function renderDay() {
   $('dayv').textContent = dateOf(d);
 }
 
-/** Đếm ngược (chip 🕒) */
+/** Đếm ngược (chip đồng hồ) */
 export function cd() {
   const { D, TODAY, NOWM, LOC } = S,
     i = TODAY - 1,
@@ -89,7 +90,8 @@ export function cd() {
   else if (NOWM < r) t = `Mặt trời mọc sau ${dur(r - NOWM)} (lúc ${fmt(r)})`;
   else if (NOWM < s) t = `Còn ${dur(s - NOWM)} nữa mặt trời lặn`;
   else t = `Mặt trời đã lặn ${dur(NOWM - s)} trước`;
-  $('cd').textContent = `🕒 ${fmt(NOWM)} tại ${LOC.n} · ${t}`;
+  $('cd').innerHTML = icon('clock') + '<span></span>';
+  $('cd').lastChild.textContent = `${fmt(NOWM)} tại ${LOC.n} · ${t}`;
 }
 
 export function renderTime(t, alt, phase) {
@@ -104,7 +106,7 @@ function myLoc() {
     msg('Trình duyệt không hỗ trợ định vị');
     return;
   }
-  $('me').textContent = '📍 Đang lấy vị trí…';
+  setIconLabel($('me'), 'loader-2', 'Đang lấy vị trí…');
   navigator.geolocation.getCurrentPosition(
     (p) => {
       S.LOC = { k: null, my: true, n: 'Vị trí của tôi', lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), tz: DEV_TZ };
@@ -121,7 +123,7 @@ function myLoc() {
 }
 
 /** Gắn sự kiện. `scene` cung cấp lookSun/jump; `panel` mở/đóng bảng biểu đồ. */
-export function initControls({ jump, lookSun, togglePlay, togglePath, setQuality, quality, openPanel }) {
+export function initControls({ jump, lookSun, togglePlay, togglePath, openPanel }) {
   $('chips').onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -137,27 +139,15 @@ export function initControls({ jump, lookSun, togglePlay, togglePath, setQuality
   $('bPlay').onclick = (e) => {
     const on = togglePlay();
     e.currentTarget.setAttribute('aria-pressed', on);
-    e.currentTarget.textContent = on ? '⏸ Dừng' : '▶ Tua nhanh';
+    setIconLabel(e.currentTarget, on ? 'player-pause' : 'player-play', on ? 'Dừng' : 'Tua nhanh');
   };
   $('bPath').onclick = (e) => e.currentTarget.setAttribute('aria-pressed', togglePath());
   $('bLook').onclick = () => lookSun();
   $('bMini').onclick = (e) => {
     const m = $('bot').classList.toggle('mini');
-    e.currentTarget.textContent = m ? '▴' : '▾';
+    e.currentTarget.innerHTML = icon(m ? 'chevron-up' : 'chevron-down');
     e.currentTarget.setAttribute('aria-expanded', !m);
     e.currentTarget.title = m ? 'Mở rộng' : 'Thu gọn';
-  };
-  const qSel = $('qSel');
-  qSel.value = quality;
-  // dựng lại cây cối mất một lúc: đổi chữ trước, dựng ở khung hình sau
-  qSel.onchange = () => {
-    qSel.disabled = true;
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        setQuality(qSel.value);
-        qSel.disabled = false;
-      }, 20)
-    );
   };
 
   // công cụ biểu đồ (như bản gốc)

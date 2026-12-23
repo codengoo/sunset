@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@tabler/icons": "^3.61.0",
     "three": "0.160.0"
   },
   "type": "module"

@@ -8,6 +8,8 @@ import { pos, sunDir } from './astro.js';
 import { drawArc, initArcChart } from './charts/arcChart.js';
 import { drawYear, initYearChart, selYear, updRange } from './charts/yearChart.js';
 import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
+import { hydrateIcons, setIconLabel } from './ui/icons.js';
+import { initQuality } from './ui/quality.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,19 +42,114 @@ function vecAt(m) {
 let scene = null,
   play = false,
   showPath = false,
-  quality = (() => {
-    // ?q=low|mid|high (để thử) > lựa chọn đã lưu > mặc định "Vừa"; khóa cũ 'sunset.q' chỉ có low/high(=mặc định cũ)
-    const u = new URLSearchParams(location.search).get('q');
-    if (['low', 'mid', 'high'].includes(u)) return u;
-    const s = store.get('sunset.q2', null);
-    if (['low', 'mid', 'high'].includes(s)) return s;
-    return store.get('sunset.q', '') == 'low' ? 'low' : 'mid';
-  })();
+  curAlt = 0;
+const MODES = ['auto', 'low', 'mid', 'high'];
+// ?q=auto|low|mid|high (để thử) > lựa chọn đã lưu > khóa cũ 'sunset.q'=low > "Tự động" (GPU thường -> Vừa = giao diện mặc định)
+const initialMode = (() => {
+  const u = new URLSearchParams(location.search).get('q');
+  if (MODES.includes(u)) return u;
+  const s = store.get('sunset.q2', null);
+  if (MODES.includes(s)) return s;
+  return store.get('sunset.q', '') == 'low' ? 'low' : 'auto';
+})();
+const quality = initQuality({
+  store,
+  initialMode,
+  apply(level, why) {
+    if (!scene) return;
+    // dựng lại cây cối mất một lúc: để giao diện cập nhật trước
+    const run = () => {
+      const st = scene.setQuality(level);
+      console.info('[chất lượng]', level, why, st);
+    };
+    why == 'init' ? run() : requestAnimationFrame(() => setTimeout(run, 20));
+  },
+});
+quality.render();
+
+/* ---- Âm thanh: chỉ nạp module khi người dùng bật ---- */
+let sound = null,
+  soundOn = false;
+const vol = $('vol');
+vol.value = store.get('sunset.vol', '0.7');
+function renderSnd() {
+  const b = $('bSnd');
+  b.setAttribute('aria-pressed', soundOn);
+  setIconLabel(b, soundOn ? 'volume' : 'volume-off', 'Âm thanh');
+  vol.hidden = !soundOn;
+}
+async function setSound(v) {
+  soundOn = v;
+  store.set('sunset.sound', v ? '1' : '0');
+  renderSnd();
+  if (v) {
+    if (!sound) {
+      const { createSound } = await import('./audio/sound.js');
+      sound = createSound();
+      sound.setVolume(+vol.value);
+    }
+    if (soundOn) await sound.start();
+  } else if (sound) sound.stop();
+}
+$('bSnd').onclick = () => setSound(!soundOn);
+vol.oninput = () => {
+  store.set('sunset.vol', vol.value);
+  if (sound) sound.setVolume(+vol.value);
+};
+// đã bật lần trước: trình duyệt chỉ cho phát sau thao tác đầu tiên của người dùng
+if (store.get('sunset.sound', '0') == '1') {
+  soundOn = true;
+  renderSnd();
+  const first = (e) => {
+    removeEventListener('pointerdown', first, true);
+    removeEventListener('keydown', first, true);
+    if (soundOn && !e.target.closest?.('#bSnd')) setSound(true);
+  };
+  addEventListener('pointerdown', first, true);
+  addEventListener('keydown', first, true);
+}
+// tiếng click nhỏ cho nút / chip / thanh trượt
+document.addEventListener('click', (e) => {
+  if (sound && e.target.closest('button,.chip')) sound.click('btn');
+});
+let lastTick = 0;
+document.addEventListener('input', (e) => {
+  if (!sound || e.target.type != 'range') return;
+  const n = performance.now();
+  if (n - lastTick > 70) {
+    lastTick = n;
+    sound.click('tick');
+  }
+});
+
+/* ---- ?debug: lớp FPS/GPU ---- */
+const dbg = DEBUG ? $('dbg') : null;
+if (dbg) dbg.hidden = false;
+let dbgT = 0,
+  dbgN = 0;
+function debugFrame(now) {
+  dbgN++;
+  if (!dbgT) dbgT = now;
+  if (now - dbgT < 500 || dbgN < 3) return;
+  const fps = ((dbgN - 1) * 1000) / (now - dbgT),
+    inf = scene.info(),
+    g = quality.gpu;
+  dbg.textContent =
+    `FPS ${fps.toFixed(1)}  (${(1000 / fps).toFixed(1)} ms, đo 2s: ${quality.fps.toFixed(1)})
+` +
+    `GPU ${g.name || '?'}
+loại ${g.cls}  mức ${quality.mode}/${quality.level}
+` +
+    `draw calls ${inf.calls}  tam giác ${(inf.tris / 1e6).toFixed(2)}M  pixelRatio ${inf.pr}`;
+  dbgT = now;
+  dbgN = 0;
+}
 
 function updateScene(dayChanged) {
   const t = arcTime(),
     v = vecAt(t);
   const alt = Math.asin(Math.max(-1, Math.min(1, v.y))) / (Math.PI / 180);
+  curAlt = alt;
   renderTime(t, alt, phase(alt));
   if (!scene) return;
   scene.setSun(v, S.SEL);
@@ -123,6 +220,7 @@ function jump(which) {
   lookSun();
 }
 
+hydrateIcons();
 recompute();
 initYearChart();
 initArcChart();
@@ -135,16 +233,6 @@ initControls({
     updateScene(true);
     return showPath;
   },
-  setQuality: (q) => {
-    quality = q;
-    store.set('sunset.q2', quality);
-    if (scene) {
-      const st = scene.setQuality(quality);
-      console.info('[chất lượng]', st);
-    }
-    return quality;
-  },
-  quality,
   openPanel,
 });
 openPanel(store.get('sunset.panel', innerWidth >= 1100 ? '1' : '0') == '1', false);
@@ -172,9 +260,13 @@ requestAnimationFrame(() =>
       scene = createScene(stage, {
         onFrame(dt) {
           if (play) setTime((arcTime() + dt * 0.04) % 1440);
+          const n = performance.now();
+          quality.frame(n);
+          if (dbg) debugFrame(n);
+          if (sound && soundOn) sound.update({ ...scene.audioState(), alt: curAlt, play });
         },
       });
-      scene.setQuality(quality);
+      quality.attach(scene.gpu);
       if (DEBUG) window.__sx = scene.debug;
       syncInset();
       updateScene(true);

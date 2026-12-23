@@ -25,3 +25,12 @@ Tham số URL (giống trang cũ): `c` (hanoi, hcm, tokyo, london, reykjavik, sy
 
 Nút **⚙ Chất lượng** (lưu trong trình duyệt): mức Thấp giảm cỏ còn 1/5, tắt bóng đổ và bloom,
 pixel ratio 1, phản chiếu mặt biển vẽ cách khung hình.
+
+## Âm thanh & biểu tượng (nguồn, giấy phép)
+
+- Âm thanh (sóng, gió, hải âu, dế, chim, tiếng click) được **tổng hợp hoàn toàn bằng WebAudio** trong `src/audio/sound.js` — không dùng tệp âm thanh nào. Module chỉ được tải khi bật nút "Âm thanh".
+- Biểu tượng: [Tabler Icons](https://tabler.io/icons) (`@tabler/icons`, giấy phép MIT), nhúng SVG nội tuyến, chỉ gói các icon được dùng.
+
+## Chất lượng & GPU
+
+Menu "Chất lượng": Tự động / Thấp / Vừa / Cao (lưu trong localStorage, thử nhanh bằng `?q=auto|low|mid|high`). Tự động: GPU phần mềm → Thấp, GPU tích hợp → Vừa, card rời → Vừa rồi thử Cao nếu FPS ≥ 55. Chỉ chế độ Tự động mới tự hạ mức khi FPS < 45 (card rời không bao giờ hạ dưới Vừa). `?debug=1` hiện lớp FPS/GPU/draw calls.

@@ -12,6 +12,7 @@
 
       <div class="top">
         <div class="chips glass" id="chips" role="group" aria-label="Chọn thành phố"></div>
+        <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span></div>
         <div class="hero glass">
           <div class="t" id="lbl"></div>
           <div class="v" id="today">--:--</div>
@@ -20,10 +21,9 @@
         </div>
       </div>
 
-      <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span></div>
 
       <section class="bot glass" id="bot" aria-label="Điều khiển cảnh">
-        <button class="tg mini-b" id="bMini" title="Thu gọn" aria-label="Thu gọn bảng điều khiển" aria-expanded="true">▾</button>
+        <button class="tg mini-b" id="bMini" title="Thu gọn" aria-label="Thu gọn bảng điều khiển" aria-expanded="true"><i data-ic="chevron-down"></i></button>
         <div class="stats" id="stats"></div>
         <div class="rows">
           <label class="row">Giờ <input type="range" id="time" min="0" max="1439" step="1" /><b id="timev"></b></label>
@@ -31,28 +31,29 @@
           <label class="row">Vĩ độ <input type="range" id="lat" min="-66" max="66" step="0.5" /><b id="latv"></b></label>
         </div>
         <div class="btns">
-          <button class="tg" id="bRise">🌅 Bình minh</button>
-          <button class="tg" id="bSet">🌇 Hoàng hôn</button>
-          <button class="tg" id="bPlay" aria-pressed="false">▶ Tua nhanh</button>
-          <button class="tg" id="bPath" aria-pressed="false">Quỹ đạo mặt trời</button>
-          <button class="tg" id="bLook">🧭 Nhìn về mặt trời</button>
+          <button class="tg" id="bRise"><i data-ic="sunrise"></i><span>Bình minh</span></button>
+          <button class="tg" id="bSet"><i data-ic="sunset"></i><span>Hoàng hôn</span></button>
+          <button class="tg" id="bPlay" aria-pressed="false"><i data-ic="player-play"></i><span>Tua nhanh</span></button>
+          <button class="tg" id="bPath" aria-pressed="false"><i data-ic="orbit"></i><span>Quỹ đạo mặt trời</span></button>
+          <button class="tg" id="bLook"><i data-ic="compass"></i><span>Nhìn về mặt trời</span></button>
           <span class="sp"></span>
-          <label class="tg qsel" title="Thấp: ít cỏ, không bóng đổ, không bloom (máy yếu). Cao: cây chi tiết hơn, nhiều cỏ hơn, bóng đổ sắc nét">⚙ Chất lượng
-            <select id="qSel"><option value="low">Thấp</option><option value="mid">Vừa (mặc định)</option><option value="high">Cao</option></select></label>
-          <button class="tg acc" id="bPanel" aria-expanded="false" aria-controls="panel">📈 Bảng biểu đồ</button>
+          <span class="snd"><button class="tg" id="bSnd" aria-pressed="false" title="Bật/tắt âm thanh (sóng, gió, hải âu, côn trùng)"><i data-ic="volume-off"></i><span>Âm thanh</span></button><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Âm lượng" hidden /></span>
+          <span class="qwrap"><button class="tg" id="bQ" aria-haspopup="menu" aria-expanded="false" aria-controls="qPop"><i data-ic="adjustments-horizontal"></i><span>Chất lượng</span></button>
+            <div class="qpop glass" id="qPop" role="menu" aria-label="Chất lượng hình ảnh" hidden></div></span>
+          <button class="tg acc" id="bPanel" aria-expanded="false" aria-controls="panel"><i data-ic="chart-line"></i><span>Bảng biểu đồ</span></button>
         </div>
       </section>
 
       <aside class="panel glass" id="panel" hidden aria-label="Bảng biểu đồ">
         <div class="ph">
           <h2>Bảng biểu đồ</h2>
-          <button class="tg x" id="pClose" aria-label="Đóng bảng biểu đồ">✕</button>
+          <button class="tg x" id="pClose" aria-label="Đóng bảng biểu đồ"><i data-ic="x"></i></button>
         </div>
         <div class="tools">
-          <button class="tg" id="tRise">Giờ mọc</button>
-          <button class="tg" id="tMk">Mốc mùa</button>
-          <label>So sánh với <select class="tg" id="cmp"></select></label>
-          <button class="tg" id="share">🔗 Chép liên kết</button>
+          <button class="tg" id="tRise"><i data-ic="sunrise"></i><span>Giờ mọc</span></button>
+          <button class="tg" id="tMk"><i data-ic="calendar-event"></i><span>Mốc mùa</span></button>
+          <label><i data-ic="git-compare"></i>So sánh với <select class="tg" id="cmp"></select></label>
+          <button class="tg" id="share"><i data-ic="link"></i><span>Chép liên kết</span></button>
           <span id="msg" role="status"></span>
         </div>
         <div class="wrap"><svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg><div class="tip" id="tip"></div></div>
@@ -61,12 +62,13 @@
         <div class="ystats" id="ystats"></div>
         <label class="lat">Vĩ độ <input type="range" id="lat2" min="-66" max="66" step="0.5" /><b id="latv2"></b></label>
         <div class="arcp">
-          <div class="arch"><h3 id="arct"></h3><button class="tg" id="arcr" hidden>Về giờ hiện tại</button></div>
+          <div class="arch"><h3 id="arct"></h3><button class="tg" id="arcr" hidden><i data-ic="history"></i><span>Về giờ hiện tại</span></button></div>
           <div class="arci" id="arci"></div>
           <svg id="arc" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
       </aside>
     </main>
     <script type="module" src="/src/main.js"></script>
-  </body>
+    <div id="dbg" hidden></div>
+</body>
 </html>

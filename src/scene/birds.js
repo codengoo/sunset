@@ -100,5 +100,5 @@ export function addBirds(scene) {
     gulls.instanceMatrix.needsUpdate = true;
   }
   update(0);
-  return { gulls, update };
+  return { gulls, update, leader };
 }
