@@ -36,6 +36,13 @@
           <button class="tg" id="bPlay" aria-pressed="false"><i data-ic="player-play"></i><span>Tua nhanh</span></button>
           <button class="tg" id="bPath" aria-pressed="false"><i data-ic="orbit"></i><span>Quỹ đạo mặt trời</span></button>
           <button class="tg" id="bWalk" aria-pressed="false" title="Góc nhìn thứ nhất (phím F)"><i data-ic="walk"></i><span>Đi bộ</span></button>
+          <span class="qwrap wcfg"><button class="tg" id="bWalkCfg" aria-haspopup="dialog" aria-expanded="false" aria-controls="wPop" title="Cài đặt đi bộ"><i data-ic="settings"></i></button>
+            <div class="qpop glass wpop" id="wPop" role="dialog" aria-label="Cài đặt đi bộ" hidden>
+              <div class="qh"><i data-ic="walk"></i><b>Cài đặt đi bộ</b></div>
+              <label class="wrow">Tốc độ <input type="range" id="wSpeed" min="0.5" max="3" step="0.1" /><b id="wSpeedV"></b></label>
+              <label class="wrow">Nhún đầu <input type="range" id="wBob" min="0" max="2" step="0.1" /><b id="wBobV"></b></label>
+              <small class="wnote">Lăn chuột hoặc phím + / − để đổi tốc độ khi đang đi.</small>
+            </div></span>
           <button class="tg" id="bLook"><i data-ic="compass"></i><span>Nhìn về mặt trời</span></button>
           <span class="sp"></span>
           <span class="snd"><button class="tg" id="bSnd" aria-pressed="false" title="Bật/tắt âm thanh (sóng, gió, hải âu, côn trùng)"><i data-ic="volume-off"></i><span>Âm thanh</span></button><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Âm lượng" hidden /></span>
@@ -70,7 +77,8 @@
       </aside>
     </main>
     <script type="module" src="/src/main.js"></script>
-    <div id="walkHint" class="walkhint glass" hidden aria-live="polite"></div>
+    <div id="walkToast" class="walktoast glass" hidden></div>
+  <div id="walkHint" class="walkhint glass" hidden aria-live="polite"></div>
   <div id="dbg" hidden></div>
 </body>
 </html>

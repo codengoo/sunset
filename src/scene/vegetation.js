@@ -10,9 +10,10 @@ import { fbm, windy } from './util.js';
 
 /** Mức chất lượng: 0 = Thấp, 1 = Vừa (mặc định), 2 = Cao */
 export const QUALITY = {
-  low: { q: 0, count: 0.55, grass: 7000, grassR: 55, bladeSeg: 3 },
-  mid: { q: 1, count: 1, grass: 36000, grassR: 70, bladeSeg: 4 },
-  high: { q: 2, count: 1.35, grass: 90000, grassR: 95, bladeSeg: 5 },
+  // grass: số ngọn tối đa; grassR: bán kính quanh máy quay; gDens: tỉ lệ mật độ (1 = 3.2 ngọn/m² ở vùng gần)
+  low: { q: 0, count: 0.55, grass: 9000, grassR: 60, gDens: 0.4, bladeSeg: 3 },
+  mid: { q: 1, count: 1, grass: 42000, grassR: 95, gDens: 0.75, bladeSeg: 4 },
+  high: { q: 2, count: 1.35, grass: 100000, grassR: 135, gDens: 1, bladeSeg: 5 },
 };
 
 const hsl = (h, s, l) => ({ h, s, l });
@@ -90,6 +91,49 @@ export function trunks(level) {
     }
   }
   return out;
+}
+
+/* ---- Cỏ theo ô: dữ liệu mỗi ô (mật độ tối đa) sinh một lần theo seed của ô rồi giữ lại ---- */
+const CH = 16,
+  CHUNKS = new Map(),
+  GCAM = { value: new THREE.Vector3() };
+function chunkData(ci, cj) {
+  const key = ci + ',' + cj;
+  let C = CHUNKS.get(key);
+  if (C) return C;
+  const K = rngKit(mulberry32((ci * 73856093) ^ (cj * 19349663) ^ 4242)),
+    out = [];
+  for (let i = 0, n = Math.round(CH * CH * 3.2); i < n; i++) {
+    const x = ci * CH + K.rng() * CH,
+      z = cj * CH + K.rng() * CH,
+      h = hAt(x, z),
+      keep = K.rng(),
+      rot = K.r(0, 6.283),
+      sc = K.r(0.6, 1.7),
+      sw = sc * K.r(0.8, 1.3),
+      hu = K.r(0.17, 0.27),
+      sa = K.r(0.4, 0.7),
+      li = K.r(0.5, 0.9);
+    // không mọc trên cát, đá (thưa dần từ 30m), dốc đứng, đường mòn
+    if (h < 2.6 || keep > 1 - ss01((h - 30) / 20) || slope(x, z, h) > 1.8 || isClear(x, z, 0.1)) continue;
+    out.push(x, meshH(x, z) - 0.05, z, rot, sw, sc, hu, sa, li);
+  }
+  C = new Float32Array(out);
+  CHUNKS.set(key, C);
+  return C;
+}
+const ss01 = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** Ngọn cỏ ở rìa bán kính co dần về 0 */
+function grassFade(mat, R) {
+  const ob = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => {
+    ob(sh);
+    sh.uniforms.gCam = GCAM;
+    sh.vertexShader = 'uniform vec3 gCam;\n' + sh.vertexShader.replace('transformed.x+=gw*kk;', 'transformed*=smoothstep(' + R.toFixed(1) + ',' + (R * 0.72).toFixed(1) + ',distance(ip.xz,gCam.xz));transformed.x+=gw*kk;');
+  };
+  const ck = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = () => ck() + 'g' + R;
+  return mat;
 }
 
 const GEO = {}; // cache hình học theo loài + mức
@@ -179,37 +223,71 @@ export function buildVegetation(level = 'mid') {
     per[S.key] = n + '/' + all.length;
   }
 
-  // cỏ quanh chỗ đứng (tránh đường mòn)
+  // cỏ phủ cả đảo: chia ô 16m quanh máy quay, gần dày / xa thưa, ngọn ở rìa co dần (không thấy ranh giới)
   const bl = blade(Q.bladeSeg),
-    gMat = windy(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), 0.35, 2);
+    gMat = grassFade(windy(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), 0.35, 2), Q.grassR);
   mats.push(gMat);
   const grass = new THREE.InstancedMesh(bl, gMat, Q.grass);
-  const K = rngKit(mulberry32(4242));
-  let ng = 0;
-  for (let i = 0; i < Q.grass * 8 && ng < Q.grass; i++) {
-    const a = K.r(0, 6.283),
-      r = Math.sqrt(K.rng()) * Q.grassR,
-      x = CAM0.x + Math.cos(a) * r,
-      z = CAM0.z + Math.sin(a) * r,
-      h = hAt(x, z);
-    if (h < 2.6 || h > 30 || slope(x, z, h) > 1.8 || isClear(x, z, 0.1)) continue;
-    const s = K.r(0.6, 1.7),
-      sw = s * K.r(0.8, 1.3);
-    _qa.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, K.r(0, 6.283));
-    _m.compose(_p.set(x, meshH(x, z) - 0.05, z), _qa, _s.set(sw, s, sw));
-    grass.setMatrixAt(ng, _m);
-    grass.setColorAt(ng, _c.setHSL(K.r(0.17, 0.27), K.r(0.4, 0.7), K.r(0.5, 0.9)));
-    ng++;
-  }
-  grass.count = ng;
+  grass.count = 0;
   grass.receiveShadow = true;
-  grass.computeBoundingSphere();
+  grass.frustumCulled = false;
   group.add(grass);
+  let lastKey = '',
+    lastX = 1e9,
+    lastZ = 1e9,
+    ng = 0;
+  /** Gọi mỗi khung hình: đổ lại cỏ khi máy quay sang ô khác hoặc đi xa > 6m */
+  function updateGrass(cp) {
+    GCAM.value.copy(cp);
+    const ci = Math.floor(cp.x / CH),
+      cj = Math.floor(cp.z / CH),
+      key = ci + ',' + cj;
+    if (key == lastKey && Math.hypot(cp.x - lastX, cp.z - lastZ) < 6) return;
+    lastKey = key;
+    lastX = cp.x;
+    lastZ = cp.z;
+    const R = Q.grassR,
+      n = Math.ceil(R / CH) + 1,
+      near = Math.min(42, R * 0.45);
+    ng = 0;
+    // ô gần trước để khi đầy bộ đệm thì phần thiếu là phần xa
+    const cells = [];
+    for (let j = cj - n; j <= cj + n; j++)
+      for (let i = ci - n; i <= ci + n; i++) {
+        const d = Math.hypot((i + 0.5) * CH - cp.x, (j + 0.5) * CH - cp.z);
+        if (d < R + CH) cells.push([d, i, j]);
+      }
+    cells.sort((u, v) => u[0] - v[0]);
+    for (const [d, i, j] of cells) {
+      const C = chunkData(i, j),
+        frac = Q.gDens * (d < near ? 1 : d < R * 0.7 ? 0.42 : 0.16),
+        m = Math.floor((C.length / 9) * frac);
+      for (let k = 0; k < m && ng < Q.grass; k++) {
+        const o = k * 9,
+          x = C[o],
+          z = C[o + 2];
+        if (Math.hypot(x - cp.x, z - cp.z) > R) continue;
+        _qa.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, C[o + 3]);
+        _m.compose(_p.set(x, C[o + 1], z), _qa, _s.set(C[o + 4], C[o + 5], C[o + 4]));
+        grass.setMatrixAt(ng, _m);
+        grass.setColorAt(ng, _c.setHSL(C[o + 6], C[o + 7], C[o + 8]));
+        ng++;
+      }
+    }
+    grass.count = ng;
+    grass.instanceMatrix.needsUpdate = true;
+    if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  }
+  updateGrass(CAM0);
   tris += (bl.index.count / 3) * ng;
 
   return {
     group,
-    stats: { instances: inst, grass: ng, vegTris: Math.round(tris), per },
+    stats: { instances: inst, grass: ng, grassMax: Q.grass, vegTris: Math.round(tris), per },
+    updateGrass,
+    get grassCount() {
+      return ng;
+    },
     dispose() {
       group.traverse((o) => o.isInstancedMesh && o.dispose());
       bl.dispose();

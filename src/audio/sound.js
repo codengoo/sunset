@@ -170,22 +170,88 @@ export function createSound() {
       o.stop(t + 0.1);
     }
   }
-  /* Bước chân (góc nhìn thứ nhất): nhiễu ngắn lọc thấp, cát thì mềm hơn */
-  function step(run, ground) {
-    const t = ctx.currentTime,
-      src = ctx.createBufferSource(),
+  /* Bước chân (góc nhìn thứ nhất): mỗi mặt đất một kiểu lọc/nhịp nhiễu + thành phần trầm
+   *  cát: mềm, rít nhẹ; cỏ: sột soạt cao; đất: trầm, đục; đá: "cộc" gọn + vang ngắn; gỗ: "cốc" rỗng; nước: lõm bõm */
+  const SURF = {
+    sand: { f: 900, q: 0.6, len: 0.17, lo: 70, loG: 0.25, hi: 0 },
+    grass: { f: 2600, q: 0.5, len: 0.14, lo: 85, loG: 0.2, hi: 0.5 },
+    dirt: { f: 700, q: 0.8, len: 0.11, lo: 90, loG: 0.55, hi: 0 },
+    stone: { f: 1900, q: 1.6, len: 0.07, lo: 140, loG: 0.45, hi: 0.25, ring: 2200 },
+    wood: { f: 1100, q: 2.2, len: 0.09, lo: 180, loG: 0.8, hi: 0, ring: 420 },
+    water: { f: 600, q: 1.2, len: 0.22, lo: 60, loG: 0.15, hi: 0.4 },
+  };
+  function step(run, ground, speedK = 1) {
+    const P = SURF[ground] || SURF.grass,
+      t = ctx.currentTime,
+      v = (run ? 0.3 : 0.18) * (0.85 + Math.random() * 0.3) * Math.min(1.4, 0.8 + 0.2 * speedK),
+      len = P.len * (run ? 0.8 : 1);
+    // nhiễu đã lọc (sột soạt / lạo xạo)
+    const src = ctx.createBufferSource(),
       f = ctx.createBiquadFilter(),
       g = ctx.createGain();
     src.buffer = buf;
-    f.type = 'lowpass';
-    f.frequency.value = (ground == 'sand' ? 700 : 1300) * (0.85 + Math.random() * 0.3);
-    f.Q.value = 0.7;
-    const v = (run ? 0.22 : 0.14) * (0.8 + Math.random() * 0.4);
+    f.type = 'bandpass';
+    f.frequency.value = P.f * (0.85 + Math.random() * 0.3);
+    f.Q.value = P.q;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + (ground == 'sand' ? 0.16 : 0.1));
+    g.gain.exponentialRampToValueAtTime(v, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + len);
     src.connect(f).connect(g).connect(master);
-    src.start(t, Math.random() * 5, 0.2);
+    src.start(t, Math.random() * 5, len + 0.05);
+    // gót chân: tiếng trầm ngắn
+    const o = ctx.createOscillator(),
+      og = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(P.lo * 1.6, t);
+    o.frequency.exponentialRampToValueAtTime(P.lo, t + 0.05);
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(v * P.loG, t + 0.005);
+    og.gain.exponentialRampToValueAtTime(0.0003, t + 0.09);
+    o.connect(og).connect(master);
+    o.start(t);
+    o.stop(t + 0.12);
+    // đá/gỗ: vang ngắn
+    if (P.ring) {
+      const r = ctx.createOscillator(),
+        rg = ctx.createGain();
+      r.type = 'triangle';
+      r.frequency.value = P.ring * (0.9 + Math.random() * 0.2);
+      rg.gain.setValueAtTime(v * 0.12, t);
+      rg.gain.exponentialRampToValueAtTime(0.0002, t + 0.06);
+      r.connect(rg).connect(master);
+      r.start(t);
+      r.stop(t + 0.08);
+    }
+    // cỏ / nước: thêm lớp lạo xạo rải rác ngay sau
+    if (P.hi) {
+      const s2 = ctx.createBufferSource(),
+        f2 = ctx.createBiquadFilter(),
+        g2 = ctx.createGain();
+      s2.buffer = buf;
+      f2.type = 'highpass';
+      f2.frequency.value = ground == 'water' ? 1500 : 4000;
+      g2.gain.setValueAtTime(0.0001, t + 0.03);
+      g2.gain.exponentialRampToValueAtTime(v * P.hi, t + 0.05);
+      g2.gain.exponentialRampToValueAtTime(0.0003, t + len + 0.08);
+      s2.connect(f2).connect(g2).connect(master);
+      s2.start(t + 0.03, Math.random() * 5, len + 0.1);
+    }
+  }
+  /** Tiếp đất sau khi nhảy: tiếng "bịch" trầm + bước chân mạnh */
+  function land(k, ground) {
+    const t = ctx.currentTime,
+      o = ctx.createOscillator(),
+      g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(110, t);
+    o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25 + 0.35 * k, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0003, t + 0.22);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.25);
+    step(true, ground, 1.5);
   }
   /* Tiếng click giao diện */
   let lastClick = 0;
@@ -280,7 +346,8 @@ export function createSound() {
       if (on) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
     },
     click: (k) => on && click(k),
-    step: (run, ground) => on && step(run, ground),
+    step: (run, ground, k) => on && step(run, ground, k),
+    land: (k, ground) => on && land(k, ground),
     update,
     get running() {
       return on && ctx.state == 'running';

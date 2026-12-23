@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { HUT } from './hut.js';
-import { LIGHTHOUSE, SUMMIT, routeOf, DIRT } from './route.js';
+import { LIGHTHOUSE, STONE, SUMMIT, routeOf, DIRT, pathType } from './route.js';
 import { PLAT, hAt } from './terrain.js';
 
 const EYE = 1.7,
@@ -16,7 +16,7 @@ const EYE = 1.7,
   SEA = -0.45, // cho lội nước nông tới mức này
   CELL = 4;
 
-export function createWalker({ cam, dom, paths, onStep }) {
+export function createWalker({ cam, dom, paths, onStep, onLand }) {
   const plc = new PointerLockControls(cam, dom);
   plc.pointerSpeed = 0.8;
   const keys = new Set();
@@ -25,7 +25,14 @@ export function createWalker({ cam, dom, paths, onStep }) {
     vy = 0,
     grounded = true,
     bob = 0,
-    stepPh = 0;
+    stepPh = 0,
+    speedK = 1, // hệ số tốc độ 0.5..3
+    bobK = 1, // độ nhún đầu 0 (tắt)..2
+    surf = 'grass',
+    dipP = 0,
+    dipV = 0;
+  const off = new THREE.Vector3(), // độ lệch nhún đầu đã cộng vào máy quay (trừ ra trước mỗi khung)
+    eul = new THREE.Euler(0, 0, 0, 'YXZ');
 
   /* ---- va chạm ---- */
   let circles = [],
@@ -82,7 +89,8 @@ export function createWalker({ cam, dom, paths, onStep }) {
   }
   /** Độ cao chỗ đặt chân tại (x,z) */
   function groundAt(x, z) {
-    let g = hAt(x, z);
+    let g = hAt(x, z),
+      sf = null;
     const ci = Math.floor(x / CELL),
       cj = Math.floor(z / CELL);
     for (let i = ci - 1; i <= ci + 1; i++)
@@ -96,18 +104,29 @@ export function createWalker({ cam, dom, paths, onStep }) {
               cs = Math.cos(s.yaw);
             const along = dx * sn + dz * cs,
               across = dx * cs - dz * sn;
-            if (Math.abs(along) < s.depth / 2 && Math.abs(across) < s.w / 2 && s.y > g) g = s.y;
+            if (Math.abs(along) < s.depth / 2 && Math.abs(across) < s.w / 2 && s.y > g) {
+              g = s.y;
+              sf = 'stone';
+            }
           }
       }
     // sàn chòi + bậc lên ở cửa (-X)
     const hx = x - SUMMIT.x,
       hz = z - SUMMIT.z,
       { S, FL } = HUT;
-    if (Math.abs(hx) < S && Math.abs(hz) < S) g = Math.max(g, PLAT + FL + 0.035);
-    else if (hx < -S && hx > -S - 1.1 && Math.abs(hz) < 0.65) {
+    if (Math.abs(hx) < S && Math.abs(hz) < S) {
+      g = Math.max(g, PLAT + FL + 0.035);
+      sf = 'wood';
+    } else if (hx < -S && hx > -S - 1.1 && Math.abs(hz) < 0.65) {
       const i = Math.min(2, Math.floor((-S - hx) / 0.32));
       g = Math.max(g, PLAT + FL - (i + 1) * (FL / 3.4) + 0.03);
+      sf = 'wood';
     }
+    if (!sf) {
+      const t = pathType(x, z);
+      sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : g < 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';
+    }
+    groundAt.surf = sf;
     return g;
   }
 
@@ -158,6 +177,8 @@ export function createWalker({ cam, dom, paths, onStep }) {
     feet = groundAt(p.x, p.z);
     vy = 0;
     grounded = true;
+    off.set(0, 0, 0);
+    dipP = dipV = bob = 0;
     cam.position.set(p.x, feet + EYE, p.z);
     const d = new THREE.Vector3(sunDir.x, 0, sunDir.z);
     if (d.lengthSq() < 1e-6) d.set(-1, 0, 0);
@@ -168,6 +189,8 @@ export function createWalker({ cam, dom, paths, onStep }) {
   }
   function exit() {
     active = false;
+    cam.position.sub(off);
+    off.set(0, 0, 0);
     keys.clear();
     if (plc.isLocked) plc.unlock();
     cam.near = 0.5;
@@ -200,6 +223,8 @@ export function createWalker({ cam, dom, paths, onStep }) {
   /* ---- mỗi khung hình (dt: giây) ---- */
   function update(dt) {
     if (!active) return;
+    // bỏ phần nhún đầu của khung trước để vị trí/hướng gốc không bị trôi
+    cam.position.sub(off);
     const k = (c) => keys.has(c);
     const f = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0),
       s = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
@@ -210,7 +235,7 @@ export function createWalker({ cam, dom, paths, onStep }) {
     right.crossVectors(fwd, cam.up).normalize();
     mv.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, s);
     const moving = mv.lengthSq() > 0;
-    if (moving) mv.normalize().multiplyScalar((run ? RUN : WALK) * dt);
+    if (moving) mv.normalize().multiplyScalar((run ? RUN : WALK) * speedK * dt);
     const p = { x: cam.position.x + mv.x, z: cam.position.z + mv.z };
     collide(p);
     // không đi ra biển quá mức nước nông; không leo vách quá dốc (> ~1.2m mỗi bước nhỏ)
@@ -221,6 +246,7 @@ export function createWalker({ cam, dom, paths, onStep }) {
       cam.position.z = p.z;
     }
     const gHere = groundAt(cam.position.x, cam.position.z);
+    surf = groundAt.surf;
     // nhảy + trọng lực; bám đất mượt khi lên/xuống dốc, bậc
     if (grounded && k('Space')) {
       vy = JUMP;
@@ -230,6 +256,10 @@ export function createWalker({ cam, dom, paths, onStep }) {
       vy -= G * dt;
       feet += vy * dt;
       if (feet <= gHere) {
+        // tiếp đất: hụt đầu xuống rồi nảy lại (lò xo giảm chấn), tiếng "bịch"
+        const impact = Math.min(1, Math.abs(vy) / 9);
+        dipV -= (0.6 + 1.6 * impact) * Math.max(bobK, 0.25);
+        if (onLand) onLand(impact, surf);
         feet = gHere;
         vy = 0;
         grounded = true;
@@ -240,18 +270,39 @@ export function createWalker({ cam, dom, paths, onStep }) {
       feet += (gHere - feet) * a;
       if (gHere < feet - 0.8) grounded = false; // rơi khỏi mép
     }
-    // nhún đầu nhẹ khi đi
-    const sp = moving && grounded ? (run ? RUN : WALK) : 0;
-    bob += ((sp ? 1 : 0) - bob) * (1 - Math.exp(-dt * 8));
-    if (sp) {
+    // nhún đầu: lên xuống (thấp nhất lúc chân chạm đất) + lắc ngang + nghiêng nhẹ; chạy mạnh hơn; dừng thì êm dần
+    const goingFast = moving && grounded;
+    bob += ((goingFast ? (run ? 1.6 : 1) : 0) - bob) * (1 - Math.exp(-dt * (goingFast ? 6 : 4)));
+    if (goingFast) {
       const prev = stepPh;
-      stepPh += dt * sp * 0.62;
-      if (Math.floor(prev / Math.PI) != Math.floor(stepPh / Math.PI) && onStep) onStep(run, gHere < 0.6 ? 'sand' : 'ground');
+      stepPh += dt * (run ? 8.8 : 6) * Math.sqrt(speedK);
+      if (Math.floor(prev / Math.PI) != Math.floor(stepPh / Math.PI) && onStep) onStep(run, surf, speedK);
+    } else if (bob < 0.02) stepPh = Math.round(stepPh / Math.PI) * Math.PI; // về tư thế đứng
+    // lò xo giảm chấn tích phân bước nhỏ (ổn định cả khi FPS thấp)
+    for (let t = dt; t > 0; t -= 1 / 240) {
+      const h = Math.min(t, 1 / 240);
+      dipV += (-90 * dipP - 19 * dipV) * h;
+      dipP += dipV * h;
     }
-    cam.position.y = Math.max(feet, SEA) + EYE + Math.sin(stepPh * 2) * 0.035 * bob;
+    dipP = Math.max(-0.45, Math.min(0.2, dipP));
+    const A = bobK * bob,
+      sy = -0.04 * A * Math.cos(2 * stepPh),
+      sx = Math.sin(stepPh) * 0.03 * A;
+    cam.position.y = Math.max(feet, SEA) + EYE;
+    off.copy(right).multiplyScalar(sx);
+    off.y = sy + dipP;
+    cam.position.add(off);
+    eul.setFromQuaternion(cam.quaternion);
+    eul.z = Math.sin(stepPh) * 0.009 * A;
+    cam.quaternion.setFromEuler(eul);
   }
 
   return {
+    setSpeed: (k) => (speedK = Math.max(0.5, Math.min(3, k))),
+    get speed() {
+      return speedK;
+    },
+    setBob: (k) => (bobK = Math.max(0, Math.min(2, k))),
     enter,
     exit,
     update,

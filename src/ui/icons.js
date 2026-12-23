@@ -22,6 +22,8 @@ import loader2 from '@tabler/icons/outline/loader-2.svg?raw';
 import cpu from '@tabler/icons/outline/cpu.svg?raw';
 import walk from '@tabler/icons/outline/walk.svg?raw';
 import mouse from '@tabler/icons/outline/mouse.svg?raw';
+import settings from '@tabler/icons/outline/settings.svg?raw';
+import gauge from '@tabler/icons/outline/gauge.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -47,6 +49,8 @@ const RAW = {
   'cpu': cpu,
   'walk': walk,
   'mouse': mouse,
+  'settings': settings,
+  'gauge': gauge,
 };
 const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
 const CACHE = {};

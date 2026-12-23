@@ -46,8 +46,9 @@ export function createScene(stage, { onFrame } = {}) {
   addTerrain(scene);
   let veg = null;
   const paths = addPaths(scene);
-  let stepCb = null;
-  const walker = createWalker({ cam, dom: renderer.domElement, paths: paths.walk, onStep: (run, ground) => stepCb && stepCb(run, ground) });
+  let stepCb = null,
+    landCb = null;
+  const walker = createWalker({ cam, dom: renderer.domElement, paths: paths.walk, onStep: (...a) => stepCb && stepCb(...a), onLand: (...a) => landCb && landCb(...a) });
   addHut(scene);
   const { cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
@@ -280,6 +281,7 @@ export function createScene(stage, { onFrame } = {}) {
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
       // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
       water.position.set(cam.position.x, 0, cam.position.z);
+      if (veg) veg.updateGrass(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
       birds.update(WIND.value);
@@ -369,10 +371,17 @@ export function createScene(stage, { onFrame } = {}) {
     lock: () => walker.lock(),
     on: (ev, fn) => walker.controls.addEventListener(ev, fn),
     onStep: (fn) => (stepCb = fn),
+    onLand: (fn) => (landCb = fn),
+    setSpeed: walker.setSpeed,
+    get speed() {
+      return walker.speed;
+    },
+    setBob: walker.setBob,
     groundAt: walker.groundAt,
   };
   const info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() });
   debug.walk = walk;
+  debug.grass = () => veg && veg.grassCount;
   debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
   debug.camDir = () => cam.getWorldDirection(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2));
   return { setSun, lookSun, setQuality, setInset, start, debug, gpu, audioState, info, walk, buildPath: (vecAt) => path.build((m) => V3(vecAt(m))), clearPath: path.clear, renderer };

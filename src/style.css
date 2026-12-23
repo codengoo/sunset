@@ -39,7 +39,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px #ffb2
 #time{background:linear-gradient(90deg,#1b2350,#3a4a8f 22%,#ff9a5a 28%,#9fd0ff 40%,#9fd0ff 62%,#ff8a4a 74%,#3a4a8f 80%,#1b2350)}
 .mini-b{position:absolute;right:10px;top:10px;padding:2px 9px}
 .bot.mini .stats,.bot.mini .row:not(:first-child){display:none}
-.bot.mini .btns>:not(#bPanel):not(#bWalk){display:none}
+.bot.mini .btns>:not(#bPanel):not(#bWalk):not(.wcfg){display:none}
 .bot.mini .rows{grid-template-columns:1fr;padding-right:40px}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
 .btns .sp{flex:1}
@@ -128,9 +128,17 @@ select.tg option{background:#141a2e;color:#fff}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:1100px){.clock{display:none}}
 /* góc nhìn thứ nhất */
-.walkhint{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:20;padding:7px 14px;border-radius:12px;font-size:12.5px;display:flex;align-items:center;gap:8px;pointer-events:none;white-space:nowrap}
+.walkhint{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:20;padding:7px 14px;border-radius:12px;font-size:12.5px;display:flex;align-items:center;gap:8px;pointer-events:none;white-space:normal;max-width:92vw;text-align:center}
 .walkhint[hidden]{display:none}
 .walking canvas{cursor:crosshair}
 .walking.locked .walkhint{opacity:.7}
 .walking.locked::after{content:"";position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 3px rgba(0,0,0,.6);pointer-events:none;z-index:15}
 @media (pointer:coarse) and (hover:none){#bWalk{display:none}}
+.wcfg{display:none}
+.walking .wcfg{display:inline-flex}
+.wpop{left:0;right:auto;width:280px}
+.wrow{display:grid;grid-template-columns:76px 1fr 44px;align-items:center;gap:8px;padding:4px 4px}
+.wrow b{text-align:right;font-variant-numeric:tabular-nums}
+.wnote{opacity:.7;padding:2px 4px 0;font-size:11.5px}
+.walktoast{position:fixed;left:50%;top:50%;transform:translate(-50%,40px);z-index:21;padding:6px 14px;border-radius:12px;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;pointer-events:none;transition:opacity .3s}
+.walktoast[hidden]{display:none}

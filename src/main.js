@@ -130,7 +130,7 @@ function walkHint() {
   h.hidden = !(w && w.active);
   if (h.hidden) return;
   h.innerHTML = w.locked
-    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
+    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
     : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · F về góc nhìn quỹ đạo</span>';
 }
 function toggleWalk() {
@@ -150,9 +150,72 @@ function toggleWalk() {
   if (on) {
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
     scene.walk.lock();
-  }
+    // vào chế độ đi bộ là một thao tác của người dùng -> bật âm thanh để nghe bước chân (trừ khi đã chủ động tắt)
+    if (!soundOn && store.get('sunset.sound', '') !== '0') setSound(true);
+  } else $('wPop').hidden = true;
   walkHint();
 }
+
+/* Cài đặt đi bộ: tốc độ (0.5×–3×) và độ nhún đầu (0 = tắt), nhớ lựa chọn */
+const wSpeed = $('wSpeed'),
+  wBob = $('wBob');
+wSpeed.value = store.get('sunset.walkSpeed', '1');
+wBob.value = store.get('sunset.walkBob', '1');
+function applyWalkCfg() {
+  $('wSpeedV').textContent = '×' + (+wSpeed.value).toFixed(1);
+  $('wBobV').textContent = +wBob.value == 0 ? 'Tắt' : (+wBob.value).toFixed(1);
+  if (!scene) return;
+  scene.walk.setSpeed(+wSpeed.value);
+  scene.walk.setBob(+wBob.value);
+}
+applyWalkCfg();
+wSpeed.oninput = () => {
+  store.set('sunset.walkSpeed', wSpeed.value);
+  applyWalkCfg();
+};
+wBob.oninput = () => {
+  store.set('sunset.walkBob', wBob.value);
+  applyWalkCfg();
+};
+$('bWalkCfg').onclick = (e) => {
+  e.stopPropagation();
+  const p = $('wPop');
+  p.hidden = !p.hidden;
+  $('bWalkCfg').setAttribute('aria-expanded', !p.hidden);
+  if (!p.hidden) wSpeed.focus();
+};
+$('wPop').onclick = (e) => e.stopPropagation();
+document.addEventListener('click', () => ($('wPop').hidden = true));
+let toastT;
+function toast(html) {
+  const t = $('walkToast');
+  t.innerHTML = html;
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => (t.hidden = true), 1200);
+}
+function nudgeSpeed(d) {
+  const v = Math.round(Math.max(0.5, Math.min(3, +wSpeed.value + d)) * 10) / 10;
+  wSpeed.value = v;
+  store.set('sunset.walkSpeed', v);
+  applyWalkCfg();
+  toast(icon('gauge') + '<span>Tốc độ ×' + v.toFixed(1) + '</span>');
+}
+stage.addEventListener(
+  'wheel',
+  (e) => {
+    if (!scene || !scene.walk.active || e.target.closest('.bot,.panel,.qpop')) return;
+    e.preventDefault();
+    nudgeSpeed(e.deltaY < 0 ? 0.1 : -0.1);
+  },
+  { passive: false }
+);
+addEventListener('keydown', (e) => {
+  if (!scene || !scene.walk.active || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if (e.code == 'Equal' || e.code == 'NumpadAdd') nudgeSpeed(0.1);
+  else if (e.code == 'Minus' || e.code == 'NumpadSubtract') nudgeSpeed(-0.1);
+});
 $('bWalk').onclick = toggleWalk;
 addEventListener('keydown', (e) => {
   if (e.code != 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -314,7 +377,9 @@ requestAnimationFrame(() =>
         stage.classList.remove('locked');
         walkHint();
       });
-      scene.walk.onStep((run, ground) => sound && soundOn && sound.step(run, ground));
+      scene.walk.onStep((run, ground, k) => sound && soundOn && sound.step(run, ground, k));
+      scene.walk.onLand((k, ground) => sound && soundOn && sound.land(k, ground));
+      applyWalkCfg();
       if (DEBUG) window.__sx = scene.debug;
       syncInset();
       updateScene(true);
