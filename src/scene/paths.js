@@ -206,95 +206,120 @@ export function addPaths(scene, texSize = 1024) {
   }
 
   /* --- Đường đá: đá lát chỗ thoải, bậc đá chỗ dốc --- */
-  const S = ROUTES.find((r) => r.type == STONE),
+  // các tuyến đá trên đảo chính (tuyến đầu: đường đá lên đỉnh; sau: lối đá cửa hầm ra suối -> nhà guồng nước)
+  const STONES = ROUTES.filter((r) => r.type == STONE && !r.far),
     flags = [],
     steps = [],
     edges = [];
-  let lastS = -99,
-    lastStepH = null,
-    lastStepS = 0;
-  const hs = S.pts.map((p) => meshH(p.x, p.z));
-  for (let i = 4; i < S.pts.length - 4; i++) {
-    const p = S.pts[i],
-      grade = Math.abs(hs[i + 4] - hs[i - 4]) / 2;
-    const yaw = Math.atan2(p.tx, p.tz);
-    if (grade > 0.28) {
-      // bậc: mỗi khi đường lên thêm ~0.24m thì đặt một bậc, mặt bậc ngang bằng đất ở mép trên
-      if (lastStepH == null) {
-        lastStepH = hs[i];
-        lastStepS = p.s;
-      }
-      const rise = hs[i] - lastStepH;
-      if (Math.abs(rise) >= 0.24 || p.s - lastStepS > 1.4) {
-        const depth = p.s - lastStepS + 0.15,
-          back = S.pts[Math.max(0, i - Math.round((depth / 0.25) * 0.5))];
-        const top = Math.max(hs[i], lastStepH) + 0.06;
-        steps.push({
-          x: back.x,
-          z: back.z,
-          y: top,
-          yaw,
-          depth,
-          w: S.width * K.r(0.95, 1.05),
-          c: K.r(0, 1),
-        });
-        lastStepH = hs[i];
-        lastStepS = p.s;
-      }
-      lastS = p.s;
-    } else {
-      lastStepH = null;
-      if (p.s - lastS > 0.72) {
-        lastS = p.s;
-        const side = K.r(-0.35, 0.35),
-          sz = K.r(0.55, 0.8),
-          x = p.x - p.tz * side,
-          z = p.z + p.tx * side;
-        flags.push({
-          x,
-          z,
-          y: meshH(x, z),
-          yaw: yaw + K.r(-0.4, 0.4),
-          sx: sz * K.r(1, 1.4),
-          sz,
-          c: K.r(0, 1),
-          tilt: K.r(-0.04, 0.04),
-        });
-        // thỉnh thoảng thêm phiến nhỏ hai bên
-        if (K.rng() < 0.6) {
-          const o = (K.rng() < 0.5 ? -1 : 1) * K.r(0.65, 0.85),
-            x2 = p.x - p.tz * o,
-            z2 = p.z + p.tx * o,
-            s2 = K.r(0.3, 0.45);
-          flags.push({
-            x: x2,
-            z: z2,
-            y: meshH(x2, z2),
-            yaw: K.r(0, 6),
-            sx: s2 * 1.2,
-            sz: s2,
+  for (const S of STONES) {
+    let lastS = -99,
+      lastStepH = null,
+      lastStepS = 0;
+    const hs = S.pts.map((p) => meshH(p.x, p.z));
+    for (let i = 4; i < S.pts.length - 4; i++) {
+      const p = S.pts[i],
+        grade = Math.abs(hs[i + 4] - hs[i - 4]) / 2;
+      const yaw = Math.atan2(p.tx, p.tz);
+      if (grade > 0.28) {
+        // bậc: mỗi khi đường lên thêm ~0.24m thì đặt một bậc, mặt bậc ngang bằng đất ở mép trên
+        if (lastStepH == null) {
+          lastStepH = hs[i];
+          lastStepS = p.s;
+        }
+        const rise = hs[i] - lastStepH;
+        if (Math.abs(rise) >= 0.24 || p.s - lastStepS > 1.4) {
+          const depth = p.s - lastStepS + 0.15,
+            back = S.pts[Math.max(0, i - Math.round((depth / 0.25) * 0.5))];
+          const top = Math.max(hs[i], lastStepH) + 0.06;
+          steps.push({
+            x: back.x,
+            z: back.z,
+            y: top,
+            yaw,
+            depth,
+            w: S.width * K.r(0.95, 1.05),
             c: K.r(0, 1),
-            tilt: 0,
+            warm: !!S.paved,
           });
+          lastStepH = hs[i];
+          lastStepS = p.s;
+        }
+        lastS = p.s;
+      } else {
+        lastStepH = null;
+        if (S.paved) {
+          // lát kín: mỗi ~0.5m một hàng 3 phiến phủ hết bề rộng (như sân lát ngoài cửa hầm)
+          if (p.s - lastS > 0.5) {
+            lastS = p.s;
+            for (const u of [-0.34, 0, 0.34]) {
+              const o = u * S.width + K.r(-0.04, 0.04),
+                x = p.x - p.tz * o,
+                z = p.z + p.tx * o;
+              flags.push({
+                x,
+                z,
+                y: meshH(x, z),
+                yaw: yaw + K.r(-0.25, 0.25),
+                sx: S.width * K.r(0.36, 0.42),
+                sz: K.r(0.5, 0.6),
+                c: K.r(0, 1),
+                tilt: K.r(-0.02, 0.02),
+                warm: true,
+              });
+            }
+          }
+        } else if (p.s - lastS > 0.72) {
+          lastS = p.s;
+          const side = K.r(-0.35, 0.35),
+            sz = K.r(0.55, 0.8),
+            x = p.x - p.tz * side,
+            z = p.z + p.tx * side;
+          flags.push({
+            x,
+            z,
+            y: meshH(x, z),
+            yaw: yaw + K.r(-0.4, 0.4),
+            sx: sz * K.r(1, 1.4),
+            sz,
+            c: K.r(0, 1),
+            tilt: K.r(-0.04, 0.04),
+          });
+          // thỉnh thoảng thêm phiến nhỏ hai bên
+          if (K.rng() < 0.6) {
+            const o = (K.rng() < 0.5 ? -1 : 1) * K.r(0.65, 0.85),
+              x2 = p.x - p.tz * o,
+              z2 = p.z + p.tx * o,
+              s2 = K.r(0.3, 0.45);
+            flags.push({
+              x: x2,
+              z: z2,
+              y: meshH(x2, z2),
+              yaw: K.r(0, 6),
+              sx: s2 * 1.2,
+              sz: s2,
+              c: K.r(0, 1),
+              tilt: 0,
+            });
+          }
         }
       }
+      // đá viền hai bên
+      if (i % 5 == 0)
+        for (const sd of [-1, 1]) {
+          if (K.rng() < 0.25) continue;
+          const o = sd * (S.width * 0.5 + K.r(0.15, 0.35)),
+            x = p.x - p.tz * o,
+            z = p.z + p.tx * o;
+          edges.push({
+            x,
+            z,
+            y: meshH(x, z),
+            s: K.r(0.18, 0.34),
+            r: K.r(0, 6),
+            c: K.r(0, 1),
+          });
+        }
     }
-    // đá viền hai bên
-    if (i % 5 == 0)
-      for (const sd of [-1, 1]) {
-        if (K.rng() < 0.25) continue;
-        const o = sd * (S.width * 0.5 + K.r(0.15, 0.35)),
-          x = p.x - p.tz * o,
-          z = p.z + p.tx * o;
-        edges.push({
-          x,
-          z,
-          y: meshH(x, z),
-          s: K.r(0.18, 0.34),
-          r: K.r(0, 6),
-          c: K.r(0, 1),
-        });
-      }
   }
   const stoneMat = stoneLook(
     new THREE.MeshStandardMaterial({
@@ -312,7 +337,10 @@ export function addPaths(scene, texSize = 1024) {
     _q.setFromEuler(_e.set(f.tilt, f.yaw, -f.tilt, 'YXZ'));
     _m.compose(_p.set(f.x, f.y + 0.01, f.z), _q, _s.set(f.sx, 0.16, f.sz));
     flagM.setMatrixAt(i, _m);
-    flagM.setColorAt(i, _c.setHSL(0.09 + f.c * 0.04, 0.05 + f.c * 0.06, 0.72 + f.c * 0.2, THREE.SRGBColorSpace));
+    // tuyến lát kín: xám ấm như sân lát ngoài cửa hầm (streamexit.js)
+    if (f.warm) _c.setHSL(0.08 + f.c * 0.04, 0.06 + f.c * 0.06, 0.62 + f.c * 0.16, THREE.SRGBColorSpace);
+    else _c.setHSL(0.09 + f.c * 0.04, 0.05 + f.c * 0.06, 0.72 + f.c * 0.2, THREE.SRGBColorSpace);
+    flagM.setColorAt(i, _c);
   });
   const stepGeo = new THREE.BoxGeometry(1, 1, 1);
   stepGeo.translate(0, -0.5, 0);
@@ -321,7 +349,10 @@ export function addPaths(scene, texSize = 1024) {
     _q.setFromEuler(_e.set(0, s.yaw, 0));
     _m.compose(_p.set(s.x, s.y, s.z), _q, _s.set(s.w, 0.7, s.depth));
     stepM.setMatrixAt(i, _m);
-    stepM.setColorAt(i, _c.setHSL(0.08 + s.c * 0.04, 0.04 + s.c * 0.05, 0.7 + s.c * 0.2, THREE.SRGBColorSpace));
+    stepM.setColorAt(
+      i,
+      s.warm ? _c.setHSL(0.08 + s.c * 0.04, 0.06 + s.c * 0.06, 0.62 + s.c * 0.16, THREE.SRGBColorSpace) : _c.setHSL(0.08 + s.c * 0.04, 0.04 + s.c * 0.05, 0.7 + s.c * 0.2, THREE.SRGBColorSpace),
+    );
   });
   const rockGeo = new THREE.IcosahedronGeometry(1, 0);
   const edgeM = new THREE.InstancedMesh(rockGeo, stoneMat, edges.length);
@@ -352,17 +383,18 @@ export function addPaths(scene, texSize = 1024) {
   const lanternGeo = mergeGeometries([...lanternParts, ...pillar]);
   const lampGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(0, 1.1, 0);
   const lanterns = [];
-  let lastL = -12,
-    sideL = 1;
-  for (const p of S.pts) {
-    if (p.s - lastL < 17 || p.s < 6 || p.s > S.len - 6) continue;
-    lastL = p.s;
-    sideL = -sideL;
-    const o = sideL * (S.width * 0.5 + 0.75),
-      x = p.x - p.tz * o,
-      z = p.z + p.tx * o;
-    lanterns.push({ x, z, y: meshH(x, z), r: Math.atan2(p.tx, p.tz) });
-  }
+  let sideL = 1;
+  for (const S of STONES)
+    for (let lastL = -12, j = 0; j < S.pts.length; j++) {
+      const p = S.pts[j];
+      if (p.s - lastL < 17 || p.s < 6 || p.s > S.len - 6) continue;
+      lastL = p.s;
+      sideL = -sideL;
+      const o = sideL * (S.width * 0.5 + 0.75),
+        x = p.x - p.tz * o,
+        z = p.z + p.tx * o;
+      lanterns.push({ x, z, y: meshH(x, z), r: Math.atan2(p.tx, p.tz) });
+    }
   const lanM = new THREE.InstancedMesh(lanternGeo, stoneMat, lanterns.length);
   const lampMat = new THREE.MeshStandardMaterial({
     color: 0x3a3022,

@@ -3,8 +3,8 @@
  * ra cửa vòm ở sườn bờ đông suối, rãnh đá dẫn ra sân lát, bậc đá xuống mép nước, phiến đá bước qua suối.
  * terrain.js dùng `exitCut` để khoét rãnh / sân / bậc (lưới mịn ở `EXIT_PATCH`), streamexit.js dựng mesh + va chạm. */
 import * as THREE from 'three';
-import { CLEAR_CIRCLES, STREAM_R, SUMMIT, TUNNEL as T, tunnelFloor } from './route.js';
-import { PLAT } from './height.js';
+import { CLEAR_CIRCLES, ROUTES, STREAM_R, SUMMIT, TUNNEL as T, pathCut, tunnelFloor } from './route.js';
+import { PLAT, hBase } from './height.js';
 
 const HW = T.W / 2;
 export const EXIT_HW = HW;
@@ -140,10 +140,57 @@ export function exitNear(x, z) {
 /** tọa độ khung sân: u dọc ra ngoài từ cuối đường tâm, v ngang */
 export const endUV = (x, z) => ({ u: (x - E.x) * E.tx + (z - E.z) * E.tz, v: (x - E.x) * E.nx + (z - E.z) * E.nz });
 
+/* ---- lối đá lát từ sân xuống nhà guồng nước (route.js, paved): đoạn đầu ngay mép sân đất tụt ~3m trong 2m,
+ * nên đắp / xén thành một dốc đều (bậc đá đều ~0.24m) từ mặt sân tới chỗ gặp đất tự nhiên, taluy đất hai bên ---- */
+const MR = ROUTES.find((r) => r.paved);
+const MR_N = (s) => {
+  const p = MR.pts[Math.min(MR.pts.length - 1, Math.round((s / MR.len) * (MR.pts.length - 1)))];
+  return hBase(p.x, p.z) - pathCut(p.x, p.z);
+};
+/** dốc đều: từ mặt sân (s = 0) xuống gặp đất tự nhiên ở RAMP.s1 (chọn s1 cho dốc thoải nhất không phải đắp quá cao) */
+export const RAMP = (() => {
+  const h0 = F_END - 0.03;
+  let best = null;
+  for (let s1 = 8; s1 < 30; s1 += 0.25) {
+    const g = (h0 - MR_N(s1)) / s1;
+    let fill = 0;
+    for (let s = 0; s < s1; s += 0.5) fill = Math.max(fill, h0 - g * s - MR_N(s));
+    // ưu tiên dốc <= 0.55, rồi đắp thấp nhất
+    const score = Math.max(0, g - 0.55) * 40 + fill;
+    if (!best || score < best.score) best = { s1, g, fill, score, h0 };
+  }
+  return best;
+})();
+const rampY = (s) => RAMP.h0 - RAMP.g * s;
+/** { s, d } trên lối lát gần (x,z) trong đoạn dốc đầu (hoặc null) */
+function rampNear(x, z) {
+  let bd = 1e9,
+    bp = null;
+  for (const p of MR.pts) {
+    if (p.s > RAMP.s1 + 6) break;
+    const d = (x - p.x) ** 2 + (z - p.z) ** 2;
+    if (d < bd) (bd = d), (bp = p);
+  }
+  if (!bp || bd > 64) return null;
+  return { s: bp.s + (x - bp.x) * bp.tx + (z - bp.z) * bp.tz, d: Math.abs((x - bp.x) * -bp.tz + (z - bp.z) * bp.tx) };
+}
+/** độ cao sau khi đắp / xén dốc lối lát (h: độ cao trước đó) */
+function rampCut(x, z, h) {
+  if (x < 166 || x > 183 || z > -62 || z < -96) return h;
+  const q = rampNear(x, z);
+  if (!q || q.s < -1 || q.s > RAMP.s1 + 0.5) return h;
+  const y = rampY(Math.max(0, Math.min(RAMP.s1, q.s))),
+    e = Math.max(0, q.d - MR.width / 2 - 0.35),
+    side = 0.85 * e + 0.2 * e * e, // taluy đất: dốc ~40° sát mép rồi thoải dần
+    c = Math.min(y + side, Math.max(y - side, h)),
+    w = Math.min(1, (RAMP.s1 + 0.5 - q.s) / 2.5);
+  return h + (c - h) * w * w * (3 - 2 * w);
+}
+
 /* ---- khoét địa hình (terrain.hMain) ---- */
 /** Độ cao đất sau khi khoét (h: độ cao trước đó): rãnh từ trong cửa 0.6m tới sân; sân; bậc */
 export function exitCut(x, z, h) {
-  if (x < 163 || x > 182 || z > -45 || z < -72) return h;
+  if (x < 163 || x > 182 || z > -45 || z < -72) return rampCut(x, z, h);
   const q = exitNear(x, z);
   if (q && Math.abs(q.lat) < HW + 0.3 && q.t > EXIT_TP - 0.6 && q.along < 0.6) h = Math.min(h, exitF(q.t) - 0.03);
   const { u, v } = endUV(x, z);
@@ -156,6 +203,7 @@ export function exitCut(x, z, h) {
       d = Math.hypot(du, dv);
     if (u > -1.5) h = Math.max(h, F_END - 0.06 - 0.35 * d - 0.45 * d * d);
   }
+  h = rampCut(x, z, h); // sau bờ đất đắp quanh sân, trước bậc xuống suối
   const k = stairAt(x, z);
   if (k >= 0) h = stairTop(k) - 0.03; // bậc: đúng mặt bậc (cả chỗ bờ thấp hơn bậc)
   return h;
@@ -165,6 +213,8 @@ export const EXIT_PATCH = (() => {
   const R = [];
   for (const p of EP) if (p.t > EXIT_TP - 3) R.push([p.x - 3.2, p.x + 3.2, p.z - 3.2, p.z + 3.2]);
   R.push([SQC.x - 4.2, SQC.x + 4.2, SQC.z - 4.2, SQC.z + 4.2]);
+  // dốc đắp lối lát (lưới mịn cho taluy gọn)
+  for (const p of MR.pts) if (p.s < RAMP.s1 + 1 && Math.round(p.s * 4) % 8 == 0) R.push([p.x - 3.5, p.x + 3.5, p.z - 3.5, p.z + 3.5]);
   return R;
 })();
 /** ô lưới mịn nằm trong bề dày tường cửa (bỏ để vách đất dựng đứng không lộ qua lỗ vòm; tường cửa + ống hầm che kín) */

@@ -321,15 +321,15 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
   const wallM = tunnelLight(
     stoneLook(
       new THREE.MeshStandardMaterial({
-        color: 0x9a968e,
+        color: 0xd6d0c4,
         side: THREE.DoubleSide,
         roughness: 1,
         metalness: 0,
-        envMapIntensity: 0.3,
+        envMapIntensity: 0.6,
       }),
       texSize,
       0.45,
-      0.55,
+      0.3,
       'castle_wall_slates',
     ),
   );
@@ -360,7 +360,8 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
           NP = sec.length;
           for (const [l, y] of sec) pos.push(sx(sv), y, Z0 + sd * l);
           // nắp hai đầu tường (không lộ mặt trong tối khi nhìn từ đầu rãnh)
-          if (k == 0 || k == n) for (let i = 1; i < NP - 1; i++) caps.push(k * NP, k * NP + i, k * NP + i + 1);
+          if (k == 0 || k == n)
+            for (let i = 1; i < NP - 1; i++) (k == 0) == sd > 0 ? caps.push(k * NP, k * NP + i + 1, k * NP + i) : caps.push(k * NP, k * NP + i, k * NP + i + 1);
           if (k) {
             for (let i = 0; i < NP - 1; i++) {
               const p0 = (k - 1) * NP + i,

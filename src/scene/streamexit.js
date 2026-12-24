@@ -60,11 +60,12 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
     stoneLook(new THREE.MeshStandardMaterial({ color: 0xa29d94, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }), texSize, 0.5, 0.45, 'medieval_blocks_02'),
     insExpr,
   );
+  // đá phiến xây ngoài trời: xám ấm sáng như đá thật, nhám, không kim loại, rêu nhẹ ở mặt hướng lên
   const wallM = stoneLook(
-    new THREE.MeshStandardMaterial({ color: 0x9a968e, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }),
+    new THREE.MeshStandardMaterial({ color: 0xd6d0c4, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.6 }),
     texSize,
     0.45,
-    0.55,
+    0.3,
     'castle_wall_slates',
   );
 
@@ -250,13 +251,16 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
         ];
         NP = sec.length;
         for (const [l, y] of sec) pos.push(p.x + p.nx * sd * l, y, p.z + p.nz * sd * l);
-        if (k == 0 || k == rows.length - 1) for (let i = 1; i < NP - 1; i++) caps.push(k * NP, k * NP + i, k * NP + i + 1);
+        // nắp hai đầu quay mặt ra ngoài (stoneLook dùng pháp tuyến hình học, không lật mặt sau)
+        if (k == 0 || k == rows.length - 1)
+          for (let i = 1; i < NP - 1; i++) (k == 0) == sd > 0 ? caps.push(k * NP, k * NP + i + 1, k * NP + i) : caps.push(k * NP, k * NP + i, k * NP + i + 1);
         if (k) {
           for (let i = 0; i < NP - 1; i++) {
             const p0 = (k - 1) * NP + i,
               p1 = p0 + NP;
-            if (sd > 0) idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1);
-            else idx.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1);
+            // pháp tuyến quay về phía lòng rãnh / lên trời (trước bị ngược -> tường đen kịt)
+            if (sd > 0) idx.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1);
+            else idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1);
           }
           if (k % 2 == 0) {
             const a = rows[k - 2];
