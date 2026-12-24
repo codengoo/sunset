@@ -16,6 +16,7 @@ import { CC, stL } from './cablecar.js';
 import { CAB, CAB_LAND_V, CAB_TP, CAB_U_END, CAB_U_TOP, cabAt, cabNear, cabUV, cabXZ } from './cableroute.js';
 import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 import { HUT2, SIGNS } from './bigsummit.js';
+import { DOCK, INFLOW_PTS, LAKE, lakeQ, shoreR } from './lakesite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -60,6 +61,8 @@ export const LANDMARKS = [
   { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: 'Ga cáp treo ' + ISLE_NAMES.mtn },
   { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: 'Chòi đỉnh ' + ISLE_NAMES.mtn },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
+  { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
+  { x: DOCK.x + Math.cos(DOCK.dir) * DOCK.len, z: DOCK.z + Math.sin(DOCK.dir) * DOCK.len, ic: 'anchor', name: 'Bến thuyền hồ Núi Mây' },
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {
@@ -79,6 +82,34 @@ export function tunnelLines() {
     branchPath.pts.filter((p, i) => i % 4 == 0 || i == branchPath.pts.length - 1),
     EXIT.pts.filter((p) => p.t <= EXIT_TP),
   ];
+}
+/** vẽ Hồ Núi Mây (mặt nước, suối chảy vào, bến gỗ) lên canvas đang ở toạ độ mét thế giới; k: hệ số nét */
+export function drawLake(c, k = 1) {
+  c.beginPath();
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * Math.PI * 2,
+      r = shoreR(a);
+    const x = LAKE.x + Math.cos(a) * r,
+      z = LAKE.z + Math.sin(a) * r;
+    i ? c.lineTo(x, z) : c.moveTo(x, z);
+  }
+  c.closePath();
+  c.fillStyle = '#4f8f86';
+  c.fill();
+  c.strokeStyle = 'rgba(20,50,45,.6)';
+  c.lineWidth = 0.9 * k;
+  c.stroke();
+  c.beginPath();
+  INFLOW_PTS.forEach((p, i) => (i % 4 ? null : i ? c.lineTo(p.x, p.z) : c.moveTo(p.x, p.z)));
+  c.strokeStyle = '#6cc0e6';
+  c.lineWidth = 1.3 * k;
+  c.stroke();
+  c.beginPath();
+  c.moveTo(DOCK.x, DOCK.z);
+  c.lineTo(DOCK.x + Math.cos(DOCK.dir) * DOCK.len, DOCK.z + Math.sin(DOCK.dir) * DOCK.len);
+  c.strokeStyle = '#a57a4e';
+  c.lineWidth = DOCK.w * k;
+  c.stroke();
 }
 /** Đường vẽ đè lên bản đồ nhỏ mỗi khung (không phụ thuộc vùng ảnh nền): tuyến cáp treo 2 làn */
 export const LINES = [-1, 1].map((sd) => ({
@@ -243,6 +274,7 @@ export function bakeMtn(budget = 4) {
         c.lineWidth = 2;
         c.stroke();
       }
+      drawLake(c);
       // ga cáp treo (bê tông) + ụ đá đỉnh
       c.save();
       c.translate(CC.B.x, CC.B.z);
@@ -466,6 +498,16 @@ function placeAt(x, z, feet) {
     if (h < 0.2) return 'Dưới nước';
     if (Math.abs(x - HUT2.x) < HUT2.S + 0.1 && Math.abs(z - HUT2.z) < HUT2.S + 0.1) return 'Chòi ngắm cảnh';
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
+    {
+      const q = lakeQ(x, z),
+        dx = x - DOCK.x,
+        dz = z - DOCK.z,
+        a = dx * Math.cos(DOCK.dir) + dz * Math.sin(DOCK.dir),
+        b = -dx * Math.sin(DOCK.dir) + dz * Math.cos(DOCK.dir);
+      if (a > -2 && a < DOCK.len + 1 && Math.abs(b) < DOCK.w / 2 + 1.5) return 'Bến thuyền hồ Núi Mây';
+      if (q.e < 0) return 'Lội nước ' + LAKE.name;
+      if (q.e < 25) return LAKE.name;
+    }
     if (h < 2.4) return 'Bãi biển';
     const t = trailQ(x, z);
     if (t && t.d < 1.6) return 'Đường mòn';

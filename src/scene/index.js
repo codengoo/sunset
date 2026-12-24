@@ -27,6 +27,7 @@ import { TERRAIN_DETAIL } from './terrain.js';
 import { addSurf, addWater, polarGrid } from './water.js';
 import { addMountainPatch, addMountainProps } from './mtnpatch.js';
 import { addCableCar } from './cablecar.js';
+import { addLake } from './lake.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -102,6 +103,10 @@ export function createScene(stage, { onFrame } = {}) {
   // chòi ngắm cảnh trên đỉnh Đảo núi lớn + biển chỉ đường gỗ trên các đường mòn
   const bigSummit = addBigSummit(scene);
   walker.addStatic({ segs: bigSummit.colliders.segs, circles: bigSummit.colliders.circles, zones: bigSummit.zones });
+  // Hồ Núi Mây trên Đảo núi lớn: mặt nước phản chiếu, bờ sỏi, lau sậy, súng, suối, bến gỗ + thuyền — chặn nước sâu, sàn bến
+  const lake = addLake(scene, { sea: water, level: 'mid' });
+  walker.addStatic({ zones: [lake.zone] });
+  lake.onColliders = () => applyColliders();
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -193,6 +198,7 @@ export function createScene(stage, { onFrame } = {}) {
       sunL.intensity = 0.45 * moonK;
       sunL.position.copy(moonDir).multiplyScalar(600).add(sunL.target.position);
     }
+    lake.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, 1 - ss(alt, -6, 1));
     twi.material.uniforms.mw.value = 1 - ss(alt, -16, -10);
     // bloom: ban ngày trời rất sáng (HDR) -> nâng ngưỡng để chỉ đĩa mặt trời/vệt nắng tỏa sáng, không làm mờ đục cả cảnh
     // ban ngày Preetham quá sáng so với cảnh -> trời trắng bệch sau ACES; hạ độ sáng riêng bầu trời để giữ màu xanh
@@ -293,7 +299,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders()],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -399,6 +405,7 @@ export function createScene(stage, { onFrame } = {}) {
     if (peach) peach.dispose();
     peach = addPeach(scene, q);
     rebuildExtras(q);
+    lake.setQuality(q);
     walker.setTrees(trunks(q));
     scene.add(veg.group);
     stats = {
@@ -472,6 +479,7 @@ export function createScene(stage, { onFrame } = {}) {
       // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
       water.position.set(cam.position.x, 0, cam.position.z);
       mtn.update(cam.position);
+      lake.update(WIND.value, cam.position);
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));
@@ -566,6 +574,7 @@ export function createScene(stage, { onFrame } = {}) {
       wheelA: stream.wheelAngle,
       mill: mill.audio,
       cable: cable.audio(cam),
+      lake: lake.audio(cam.position),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -623,6 +632,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.cable = cable;
   debug.mtn = mtn;
   debug.bigSummit = bigSummit;
+  debug.lake = lake;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

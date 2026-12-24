@@ -7,6 +7,7 @@
  *  - tiếng click nhỏ cho nút/chip/thanh trượt */
 
 import { createMillSound } from './millSound.js';
+import { createLakeSound } from './lakeSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -364,6 +365,7 @@ export function createSound() {
   }
   // máy phát trong nhà cối nước
   const millSnd = createMillSound(ctx, master, noise);
+  const lakeSnd = createLakeSound(ctx, master, noise); // Hồ Núi Mây: ếch, côn trùng, suối nhỏ
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -494,6 +496,7 @@ export function createSound() {
       lastCreak = cr;
       millSnd.update(s, s.mill);
     }
+    if (s.lake) lakeSnd.update(s, s.lake);
     if (s.cable) {
       const c = s.cable,
         nearSt = clamp(1 - c.station / 70, 0, 1),

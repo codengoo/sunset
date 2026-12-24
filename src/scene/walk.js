@@ -188,6 +188,12 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       g = Math.max(g, PLAT + FL - (i + 1) * (FL / 3.4) + 0.03);
       sf = 'wood';
     }
+    // vùng tự chọn mặt bước (hồ: nước / sỏi / ván bến)
+    for (const zn of zones)
+      if (zn.surf) {
+        const s = zn.surf(x, z, g);
+        if (s) sf = s;
+      }
     if (!sf) {
       const t = pathType(x, z);
       sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : (t == STREAM && pathDist(x, z) < 0.8) || g < 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';

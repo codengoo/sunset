@@ -7,7 +7,7 @@ import { BRIDGES } from './bridges.js';
 import { BIG } from './bigbridge.js';
 import { MILL } from './stream.js';
 import { PIER } from './props.js';
-import { ISLE_NAMES, MAP, bakeMap, colorH, worldH } from './mapdata.js';
+import { ISLE_NAMES, MAP, bakeMap, colorH, drawLake, worldH } from './mapdata.js';
 import { CC } from './cablecar.js';
 import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
 
@@ -113,6 +113,11 @@ export async function worldMap({ px = 1600 } = {}) {
     c.fill();
     c.stroke();
   }
+  // Hồ Núi Mây (lakesite.js)
+  c.save();
+  c.setTransform(S, 0, 0, S, -x0 * S, -z0 * S);
+  drawLake(c, 2 / S);
+  c.restore();
   c.fillStyle = '#5a4a3a';
   c.beginPath();
   c.arc(X(PEAK.x), Z(PEAK.z), 3, 0, Math.PI * 2);

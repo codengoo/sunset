@@ -99,3 +99,9 @@ Cáp treo vượt biển sang Đảo núi lớn (src/scene/cablecar.js, mtnpatch
 - Surface Imperfections 003 (vết bẩn / độ nhám kính cabin, kính lan can) — ambientCG — https://ambientcg.com/view?id=SurfaceImperfections003 — CC0 1.0
 
 Chòi ngắm cảnh đỉnh Đảo núi lớn + biển chỉ đường (src/scene/bigsummit.js, dùng lại tài nguyên đã có ở trên): mái ngói đá — Roof Slates 02; nền, bậc, chân cột, trụ bàn, đá chèn chân biển — Castle Wall Slates; cột gỗ còn vỏ (chòi + cột biển) — Bark Willow 02; xà, thanh chống, rui, lan can, ghế, ván lót mái, tấm biển mũi tên — Raw Plank Wall; sàn — Weathered Planks; mặt bàn định hướng — Old Wood Floor; ống nhòm — Metal 027 (thân) + Rusty Metal 02 (trụ). Chữ khắc trên biển / bàn định hướng vẽ bằng canvas. Icon bản đồ (chòi, biển chỉ đường): Tabler Icons (MIT).
+
+Hồ Núi Mây trên Đảo núi lớn (src/scene/lakesite.js, lake.js, src/audio/lakeSound.js — texture WebP 1024+512):
+- Clean Pebbles (bãi sỏi quanh hồ, đáy hồ chỗ nông) — Dario Barresi, Charlotte Baglioni — https://polyhaven.com/a/clean_pebbles — CC0 1.0
+- Brown Mud 02 (đáy bùn chỗ sâu) — Rob Tuytel — https://polyhaven.com/a/brown_mud_02 — CC0 1.0
+- Dùng lại: Weathered Planks (bến gỗ, vỏ thuyền sơn, mái chèo), Rope 001 (dây buộc thuyền), Namaqualand Boulder 02 + Rock 07 (đá ven hồ, ven suối)
+- Lau sậy, cỏ nến, lá + hoa súng, thuyền chèo, mặt nước (phản chiếu phẳng + normal map tự sinh): dựng bằng code; âm thanh ếch / côn trùng / suối tổng hợp bằng WebAudio
