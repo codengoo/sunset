@@ -173,6 +173,13 @@ function waterGeo() {
 }
 
 /* ---------------- Đáy hồ + bãi sỏi ---------------- */
+/** mặt địa hình cao nhất quanh đỉnh lưới sỏi (lưới địa hình 1.6 m gấp mép ở rãnh đường mòn / chân bến:
+ * lấy đỉnh cao nhất trong ô lân cận để lớp sỏi 0.7 m không bị mặt đất đâm xuyên thành mảng răng cưa) */
+function terrUnder(x, z, r) {
+  let h = mtnH(x, z);
+  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, -r], [-r, r], [r, r], [-r, -r]]) h = Math.max(h, mtnH(x + dx, z + dz));
+  return h;
+}
 function bedMesh(level) {
   const S = 0.7,
     HX = 74,
@@ -194,7 +201,7 @@ function bedMesh(level) {
     const x = LAKE.x - HX + i * S,
       z = LAKE.z - HZ + j * S,
       e = E[k] + (fbm(x * 0.35, z * 0.35) - 0.5) * 1.4,
-      h = Math.max(surfH(x, z), mtnH(x, z)),
+      h = Math.max(surfH(x, z), terrUnder(x, z, S / 2)),
       d = LAKE.L - h;
     pos.push(x, h + 0.03, z);
     uv.push(x / 2.2, z / 2.2);
