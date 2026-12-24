@@ -13,6 +13,7 @@ import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
 import { TOWER } from './towersite.js';
 import { CAMP } from './campsite.js';
 import { BRG, HELI, drawNeMap } from './nesite.js';
+import { BUNGALOWS, CAFE } from './honngocsite.js';
 
 export { ISLE_NAMES };
 
@@ -218,6 +219,8 @@ export async function worldMap({ px = 1600 } = {}) {
   pin(LH.x, LH.z, 'Hải đăng', '#d8432f');
   pin(SUMMIT.x, SUMMIT.z, 'Chòi đỉnh núi', '#8a5a2b');
   pin(MILL.x, MILL.z, 'Cối xay nước', '#2a6fb0');
+  pin(CAFE.cx, CAFE.cz, CAFE.name, '#c0662a', -8, 'right');
+  pin(BUNGALOWS[2].cx, BUNGALOWS[2].cz, 'Bungalow', '#8a6a3a', 0, 'center');
   pin(PIER.x1, PIER.z, 'Cầu tàu', '#6b4a2e', -8, 'right');
   pin(SUMMIT.x + 74, SUMMIT.z, 'Cửa hầm', '#444', 0, 'center');
   pin((BIG.A.x + BIG.B.x) / 2, (BIG.A.z + BIG.B.z) / 2, 'Cầu đá vòm', '#a08050', 8);

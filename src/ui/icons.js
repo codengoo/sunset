@@ -50,6 +50,8 @@ import tree from '@tabler/icons/outline/tree.svg?raw';
 import ship from '@tabler/icons/outline/ship.svg?raw';
 import beach from '@tabler/icons/outline/beach.svg?raw';
 import scubaMask from '@tabler/icons/outline/scuba-mask.svg?raw';
+import coffee from '@tabler/icons/outline/coffee.svg?raw';
+import bed from '@tabler/icons/outline/bed.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -103,6 +105,8 @@ const RAW = {
   'ship': ship,
   'beach': beach,
   'scuba-mask': scubaMask,
+  'coffee': coffee,
+  'bed': bed,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

@@ -41,6 +41,7 @@ import { addBeachSets } from './beachset.js';
 import { addCar } from './car.js';
 import { addDive } from './dive.js';
 import { addNeSplit } from './nesplit.js';
+import { addHonNgoc } from './honngoc.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -139,6 +140,9 @@ export function createScene(stage, { onFrame } = {}) {
   // Đảo Vọng Hải bổ đôi: hẻm vực + eo biển, cầu treo, 2 hầm, đường mòn đá (nesplit.js) — va chạm + sàn cầu / hầm / bậc
   const ne = addNeSplit(scene, { level: 'mid' });
   walker.addStatic({ segs: ne.colliders.segs, circles: ne.colliders.circles, zones: ne.zones });
+  // Hòn Ngọc: quán cà phê ngắm hoàng hôn trên cọc + bungalow + lối đá, võng, ghế bố — va chạm + sàn đi bộ
+  const honNgoc = addHonNgoc(scene);
+  walker.addStatic({ segs: honNgoc.colliders.segs, circles: honNgoc.colliders.circles, zones: honNgoc.zones });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -294,6 +298,7 @@ export function createScene(stage, { onFrame } = {}) {
     watchtower.setNight(nightK);
     camp.setNight(nightK);
     ne.setNight(nightK);
+    honNgoc.setSun(alt);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -541,6 +546,7 @@ export function createScene(stage, { onFrame } = {}) {
       bigSummit.update(cam, mtn.near(cam.position, 1000));
       watchtower.update(dt / 1000, cam);
       camp.update(WIND.value, cam, renderer.domElement.height);
+      honNgoc.update(cam, dt / 1000);
       if (veg) veg.updateGrass(cam.position);
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
@@ -641,6 +647,7 @@ export function createScene(stage, { onFrame } = {}) {
       camp: camp.audio,
       dive: dive.audio(),
       wx: weather.audio(),
+      cafe: honNgoc.audio(p),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -709,6 +716,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.camp = camp;
   debug.dive = dive;
   debug.ne = ne;
+  debug.honNgoc = honNgoc;
   debug.camera = cam;
   debug.weather = weather;
   debug.tp = (x, z, y, tx, ty, tz) => {

@@ -12,6 +12,7 @@ import { createCarSound } from './carSound.js';
 import { createCampfireSound } from './campfireSound.js';
 import { createDiveSound } from './diveSound.js';
 import { createWeatherSound } from './weatherSound.js';
+import { createCafeSound } from './cafeSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -383,6 +384,8 @@ export function createSound() {
   const carSnd = createCarSound(ctx, master, noise);
   // lửa trại khu cắm trại ven hồ Núi Mây
   const fireSnd = createCampfireSound(ctx, master, noise);
+  // nhạc acoustic + tiếng ly tách ở quán cà phê Hòn Ngọc
+  const cafeSnd = createCafeSound(ctx, master, noise);
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -516,6 +519,7 @@ export function createSound() {
     }
     if (s.lake) lakeSnd.update(s, s.lake);
     if (s.camp) fireSnd.update(s, s.camp);
+    if (s.cafe) cafeSnd.update(s, s.cafe);
     if (s.cable) {
       const c = s.cable,
         nearSt = clamp(1 - c.station / 70, 0, 1),

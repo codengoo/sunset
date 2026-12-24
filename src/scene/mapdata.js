@@ -24,6 +24,7 @@ import { BEACH_C, BEACH_SETS } from './beachset.js';
 import { TOWER, towerL, towerW } from './towersite.js';
 import { DIVE_SITES } from './divesite.js';
 import { NE_MARKS, drawNeMap, neArea } from './nesite.js';
+import { BUNGALOWS, CAFE, honNgocArea } from './honngocsite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -77,6 +78,8 @@ export const LANDMARKS = [
   { x: BEACH_C.x, z: BEACH_C.z, ic: 'beach', name: 'Bãi tắm' },
   ...DIVE_SITES.map((s) => ({ x: s.mark.x, z: s.mark.z, ic: 'scuba-mask', name: 'Điểm lặn — ' + s.name })),
   ...NE_MARKS,
+  { x: CAFE.cx, z: CAFE.cz, ic: 'coffee', name: CAFE.name },
+  { x: BUNGALOWS.reduce((a, b) => a + b.cx, 0) / BUNGALOWS.length, z: BUNGALOWS.reduce((a, b) => a + b.cz, 0) / BUNGALOWS.length, ic: 'bed', name: 'Bungalow' },
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {
@@ -615,6 +618,10 @@ function placeAt(x, z, feet) {
     const hb = harborArea(x, z);
     if (hb) return hb;
     if (BEACH_SETS.some((B) => Math.hypot(x - B.x, z - B.z) < 9) && g < 3) return 'Bãi tắm';
+  }
+  {
+    const hn = honNgocArea(x, z, feet);
+    if (hn) return hn;
   }
   if (Math.hypot(x - 150, z) > 185 && isletsAt(x, z) > -0.5) {
     return null;

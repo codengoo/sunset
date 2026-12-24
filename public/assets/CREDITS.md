@@ -184,3 +184,20 @@ Lặn biển + rạn san hô Hòn Ngọc + xác tàu đắm (src/scene/dive.js, 
 - Cửa vòm hầm — Medieval Blocks 02; tường chắn sân cửa hầm — Castle Wall Slates; giá đèn — Rusty Metal 02; đèn lồng — Wooden Lantern 01
 - Bậc đá, phiến lát đường mòn — Grey Stone Path (stoneLook); mỏm đá trên vách + đá chân vách — Rock 07; tảng đá mép vực — Namaqualand Boulder 02; gốc cây — Tree Stump 01
 - Nước eo biển dưới đáy vực (vệt bọt chảy, sóng vỗ chân vách): shader tự viết
+
+Quán Cà phê Hoàng Hôn + bungalow trên Hòn Ngọc (src/scene/honngoc.js, honngocsite.js; tối ưu bằng scripts/cafe-assets.mjs: giảm lưới, texture WebP, nén meshopt):
+- Outdoor Table Chair Set 01 (bàn ghế gấp gỗ trong quán + trên hiên) — https://polyhaven.com/a/outdoor_table_chair_set_01 — CC0 1.0
+- Bar Chair Round 01 (ghế quầy bar) — https://polyhaven.com/a/bar_chair_round_01 — CC0 1.0
+- Standing Chalkboard 01 (bảng phấn đứng ngoài cửa quán) — https://polyhaven.com/a/standing_chalkboard_01 — CC0 1.0
+- Potted Plant 01 (chậu cây lớn trong quán, hiên bungalow) — https://polyhaven.com/a/potted_plant_01 — CC0 1.0
+- Potted Plant 04 (chậu sen đá trên bàn, quầy) — https://polyhaven.com/a/potted_plant_04 — CC0 1.0
+- Planter Pot Clay (chậu đất nung ngoài cửa) — https://polyhaven.com/a/planter_pot_clay — CC0 1.0
+- Throw Pillows 01 (gối tựa trên hiên, trên giường) — https://polyhaven.com/a/throw_pillows_01 — CC0 1.0
+- Wicker Basket 01 (giỏ mây trên quầy, trong bungalow) — https://polyhaven.com/a/wicker_basket_01 — CC0 1.0
+- Vintage Electric Kettle (ấm điện trên quầy sau) — https://polyhaven.com/a/vintage_electric_kettle — CC0 1.0
+- Rough Linen (ga giường, gối, màn, rèm cửa sổ sáng ấm ban đêm, chụp đèn ngủ) — https://polyhaven.com/a/rough_linen — CC0 1.0
+- Tatami Mat (mây đan: ghế mây papasan, xích đu trứng, thảm cói) — https://polyhaven.com/a/tatami_mat — CC0 1.0
+- Gingham Check (đệm ghế mây / xích đu, ghế lười, võng, ghế bố, chăn gấp) — https://polyhaven.com/a/gingham_check — CC0 1.0
+- Bamboo Wall (vách bungalow, mặt trước quầy bar) — https://polyhaven.com/a/bamboo_wall — CC0 1.0
+Dùng lại tài nguyên đã có ở trên: sàn hiên — Weathered Planks; khung, xà, lan can, bậc, cánh cửa — Raw Plank Wall; vách quán — Weathered Plank Siding; mái lá — Reed Roof 03; cọc quán + cột nhà sàn (chân ẩm, rêu tảo, hà ở mép nước qua module groundgrime) — Bark Willow 02; cột quán, cột dây đèn — Bark Brown 02; sàn trong bungalow — Wood Floor Worn; mặt bàn, mặt quầy, tủ đầu giường — Old Wood Floor; ghế lười — Fabric 061; dây võng, dây xích đu — Rope 001; máy pha cà phê — Metal 027 + Copper Metal 035; móc treo, khung màn, giá kệ — Rusty Metal 02; đá lát lối đi — Rock Face 03; cốc sứ — Surface Imperfections 003; đèn lồng bàn — Wooden Lantern 01. Dừa trồng thêm cạnh võng: cùng cây dừa của đảo chính (Palm Tree Bark).
+Tự làm: bảng menu phấn chữ Việt + biển tên quán vẽ canvas; ghế mây, xích đu trứng, ghế lười, võng, ghế bố, máy pha espresso, cốc, ly, dây đèn bóng tròn dựng bằng code. Nhạc guitar acoustic + tiếng ly tách: tổng hợp WebAudio (src/audio/cafeSound.js). Icon bản đồ (cà phê, giường): Tabler Icons (MIT).
