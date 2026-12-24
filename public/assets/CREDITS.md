@@ -135,3 +135,9 @@ Bãi tắm phía nam (src/scene/beachset.js):
 - Terry Cloth (khăn tắm, normal + độ nhám) — colormass, Rico Cilliers — https://polyhaven.com/a/terry_cloth — CC0 1.0
 - Model Side Table 01 (bàn nhỏ) — James Ray Cock — https://polyhaven.com/a/side_table_01 — CC0 1.0
 - Tự làm: hình ghế nằm (nan gỗ, tựa lưng nghiêng), đệm bo tròn, tán ô 8 múi võng giữa gân + diềm, sọc vải / sọc khăn vẽ canvas, vải ô lay theo gió bằng shader. Poly Haven không có ghế nằm / ô bãi biển.
+Ô tô điện VinFast lái được (src/scene/car.js, src/audio/carSound.js) — thân xe SUV phong cách VinFast VF 8 dựng hoàn toàn bằng code (không tìm được model VinFast CC0/CC-BY tải tự động được: Sketchfab yêu cầu tài khoản để tải); logo chữ V, chữ VINFAST, biển số, màn hình vẽ bằng code; âm thanh tổng hợp WebAudio. Texture WebP 1024+512, ARM ghép từ Roughness cho ambientCG:
+- Rubber 004 (lốp xe, ốp nhựa hốc bánh / ốp sườn) — ambientCG — https://ambientcg.com/view?id=Rubber004 — CC0 1.0
+- Leather 037 (taplo, ốp cửa trong, vô lăng, bệ trung tâm) — ambientCG — https://ambientcg.com/view?id=Leather037 — CC0 1.0
+- Fabric 048 (trần nỉ, thảm sàn) — ambientCG — https://ambientcg.com/view?id=Fabric048 — CC0 1.0
+- Brown Leather (ghế da nâu) — Rob Tuytel — https://polyhaven.com/a/brown_leather — CC0 1.0 (đã có)
+- Surface Imperfections 003 (độ nhám kính lái) — ambientCG — CC0 1.0 (đã có)

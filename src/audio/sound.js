@@ -8,6 +8,7 @@
 
 import { createMillSound } from './millSound.js';
 import { createLakeSound } from './lakeSound.js';
+import { createCarSound } from './carSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -366,6 +367,8 @@ export function createSound() {
   // máy phát trong nhà cối nước
   const millSnd = createMillSound(ctx, master, noise);
   const lakeSnd = createLakeSound(ctx, master, noise); // Hồ Núi Mây: ếch, côn trùng, suối nhỏ
+  // ô tô điện khi đang lái
+  const carSnd = createCarSound(ctx, master, noise);
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -509,6 +512,7 @@ export function createSound() {
       set(ccClkG.gain, c.ride * ss(-c.tower, -16, -4) * 0.6 + c.swing * c.ride * 0.5, 0.08);
       ccLfo.frequency.setTargetAtTime(6 + 6 * Math.min(2, sp), now, 0.2);
     }
+    if (s.car) carSnd.update(s.car);
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);
       nextGull = now + 6 + Math.random() * 14;

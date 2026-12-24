@@ -158,7 +158,15 @@ export function createMinimap({ root, store, scene, onOpen }) {
       const im = icons[L.ic];
       if (im.complete) ctx.drawImage(im, sx - ir + 3, sy - ir + 3, 2 * ir - 6, 2 * ir - 6);
     }
-    // người đi: mũi tên (bắc lên trên: xoay theo hướng nhìn; xoay bản đồ: luôn chỉ lên)
+    // ô tô đang đỗ
+    if (p.car) {
+      const wx = (p.car.x - p.x) * k,
+        wz = (p.car.z - p.z) * k,
+        sx = R + wx * cr - wz * sr,
+        sy = R + wx * sr + wz * cr;
+      if (sx > -10 && sy > -10 && sx < S + 10 && sy < S + 10) carIcon(ctx, sx, sy, rot + Math.atan2(Math.cos(p.car.yaw), Math.sin(p.car.yaw)), 0.85);
+    }
+    // người đi: mũi tên (bắc lên trên: xoay theo hướng nhìn; xoay bản đồ: luôn chỉ lên); đang lái: hình ô tô
     ctx.save();
     ctx.translate(R, R);
     ctx.rotate(northUp ? brg : 0);
@@ -172,18 +180,21 @@ export function createMinimap({ root, store, scene, onOpen }) {
     ctx.arc(0, 0, 42, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
     ctx.closePath();
     ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0, -8);
-    ctx.lineTo(6, 6);
-    ctx.lineTo(0, 3);
-    ctx.lineTo(-6, 6);
-    ctx.closePath();
-    ctx.fillStyle = '#ff7a3d';
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.6;
-    ctx.lineJoin = 'round';
-    ctx.fill();
-    ctx.stroke();
+    if (p.driving) carIcon(ctx, 0, 0, 0, 1.1);
+    else {
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(6, 6);
+      ctx.lineTo(0, 3);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fillStyle = '#ff7a3d';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
     // chữ N ở mép theo hướng bắc
     const nr = R - 11,
@@ -222,4 +233,25 @@ export function createMinimap({ root, store, scene, onOpen }) {
     },
     frame,
   };
+}
+
+/** Icon ô tô nhìn từ trên (mũi hướng lên trước khi xoay a) */
+function carIcon(ctx, x, y, a, k) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.scale(k, k);
+  ctx.beginPath();
+  ctx.roundRect(-4.6, -8.5, 9.2, 17, 3.2);
+  ctx.fillStyle = '#c4121e';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(20,26,34,.9)';
+  ctx.beginPath();
+  ctx.roundRect(-3.4, -3.6, 6.8, 3, 1);
+  ctx.roundRect(-3.2, 3.4, 6.4, 2.2, 1);
+  ctx.fill();
+  ctx.restore();
 }

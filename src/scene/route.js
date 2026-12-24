@@ -292,10 +292,10 @@ const DEFS = [
       [8, 60.5],
     ],
   },
-  // cầu đá vòm sang Đảo xa đông bắc: từ vòng thấp xuống đầu cầu ở bờ bắc
+  // cầu đá vòm sang Đảo xa đông bắc: từ vòng thấp xuống đầu cầu ở bờ bắc (rộng 3.4m: đủ cho ô tô chạy)
   {
     type: DIRT,
-    width: 1.6,
+    width: 3.4,
     cut: 0.15,
     pts: [
       [180.8, -95.6],

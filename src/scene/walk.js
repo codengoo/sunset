@@ -34,7 +34,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     dipV = 0,
     sup = 0; // độ cao mặt đỡ thật dưới chân khi đang đứng (feet chỉ là giá trị làm mượt cho máy quay)
   /** độ cao chân dùng để chọn tầng (bậc xoắn, hầm dưới núi, sàn cầu): đứng -> mặt đỡ thật, đang bay -> chân */
-  const qf = () => (grounded ? sup : feet);
+  let ffo = null; // độ cao chân đặt tạm khi truy vấn cho vật khác (xe)
+  const qf = () => (ffo != null ? ffo : grounded ? sup : feet);
   const off = new THREE.Vector3(), // độ lệch nhún đầu đã cộng vào máy quay (trừ ra trước mỗi khung)
     eul = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -127,8 +128,14 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     const k = Math.floor(s.x / CELL) + ',' + Math.floor(s.z / CELL);
     (stepGrid.get(k) || stepGrid.set(k, []).get(k)).push(s);
   }
-  /** Độ cao chỗ đặt chân tại (x,z) */
-  function groundAt(x, z) {
+  /** Độ cao chỗ đặt chân tại (x,z); ff: độ cao chân dùng để chọn tầng (mặc định: người đi) */
+  function groundAt(x, z, ff) {
+    ffo = ff == null ? null : ff;
+    const g = groundAt0(x, z);
+    ffo = null;
+    return g;
+  }
+  function groundAt0(x, z) {
     let g = hAt(x, z),
       sf = null;
     const ci = Math.floor(x / CELL),
@@ -456,7 +463,56 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     cam.quaternion.setFromEuler(eul);
   }
 
+  /** Va chạm hình tròn bán kính r (vd. thân xe) ở độ cao chân ff: đẩy p ra khỏi thân cây / cột / tường; trả về true nếu bị đẩy */
+  let stamp = 0;
+  function collideR(p, r, ff) {
+    let hit = false;
+    stamp++;
+    const ci = Math.floor(p.x / CELL),
+      cj = Math.floor(p.z / CELL);
+    for (let i = ci - 1; i <= ci + 1; i++)
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        const a = grid.get(i + ',' + j);
+        if (a)
+          for (const c of a) {
+            if (c._st == stamp || c.car) continue;
+            c._st = stamp;
+            const dx = p.x - c.x,
+              dz = p.z - c.z,
+              d = Math.hypot(dx, dz),
+              m = c.r + r;
+            if (d < m && d > 1e-4 && ff > c.y - 2.5) {
+              p.x = c.x + (dx / d) * m;
+              p.z = c.z + (dz / d) * m;
+              hit = true;
+            }
+          }
+      }
+    for (const s of segs) {
+      const vx = s.bx - s.ax,
+        vz = s.bz - s.az,
+        t = Math.max(0, Math.min(1, ((p.x - s.ax) * vx + (p.z - s.az) * vz) / (vx * vx + vz * vz))),
+        qx = s.ax + vx * t,
+        qz = s.az + vz * t,
+        dx = p.x - qx,
+        dz = p.z - qz,
+        d = Math.hypot(dx, dz),
+        m = s.r + r;
+      if (d < m && d > 1e-4 && ff < (s.top != null ? s.top : PLAT + HUT.FL + 0.9) && (s.bot == null || ff > s.bot - 1)) {
+        p.x = qx + (dx / d) * m;
+        p.z = qz + (dz / d) * m;
+        hit = true;
+      }
+    }
+    return hit;
+  }
+
   const walker = {
+    collideR,
+    /** vùng đặc biệt (hầm, tháp, kho, ga) — xe không được vào */
+    get zones() {
+      return zones;
+    },
     setSpeed: (k) => (speedK = Math.max(0.5, Math.min(3, k))),
     get speed() {
       return speedK;
