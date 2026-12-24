@@ -49,10 +49,14 @@ export const WIND = { value: 0 };
 
 /** Thêm dao động gió vào vật liệu chuẩn (cây, cỏ). */
 export function windy(mat, amp, stiff = 2) {
+  // biên độ / độ cứng là uniform riêng từng vật liệu -> mọi cây cỏ lay gió dùng chung một chương trình shader
+  const U = { wAmp: { value: amp }, wStiff: { value: stiff } };
+  mat.userData.windy = U;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = WIND;
+    Object.assign(sh.uniforms, U);
     sh.vertexShader =
-      'uniform float uTime;\n' +
+      'uniform float uTime,wAmp,wStiff;\n' +
       sh.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -60,12 +64,12 @@ export function windy(mat, amp, stiff = 2) {
  #ifdef USE_INSTANCING
  ip=instanceMatrix[3].xyz;
  #endif
- float hh=max(position.y,0.);float kk=pow(hh,${stiff.toFixed(2)})*${amp.toFixed(5)}*(.65+.35*sin(uTime*.21+ip.x*.01));
+ float hh=max(position.y,0.);float kk=pow(hh,wStiff)*wAmp*(.65+.35*sin(uTime*.21+ip.x*.01));
  float gw=sin(uTime*1.25+ip.x*.05+ip.z*.04)*.7+sin(uTime*2.6+ip.x*.31+ip.z*.17)*.3+sin(uTime*6.3+ip.x+ip.z+hh*2.3)*.12;
  transformed.x+=gw*kk;transformed.z+=gw*kk*.45;`
       );
   };
-  mat.customProgramCacheKey = () => 'w' + amp + '_' + stiff;
+  mat.customProgramCacheKey = () => 'w2';
   return mat;
 }
 
@@ -76,23 +80,26 @@ export function windy(mat, amp, stiff = 2) {
 export function foliage(mat, { H = 6, cone = false, bend = 0.65, trans = 0.55, lift = 1.35 } = {}) {
   const prev = mat.onBeforeCompile,
     prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  const U = { fH: { value: H * 0.55 }, fBend: { value: bend }, fTrans: { value: trans }, fLift: { value: lift } };
+  mat.userData.foliage = U;
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
-    const cn = cone ? `normalize(vec3(position.x,.45*length(position.xz)+.05,position.z))` : `normalize(position-vec3(0.,${(H * 0.55).toFixed(2)},0.))`;
-    sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,${cn},${bend.toFixed(2)}));`);
-    sh.fragmentShader = sh.fragmentShader
+    Object.assign(sh.uniforms, U);
+    const cn = cone ? `normalize(vec3(position.x,.45*length(position.xz)+.05,position.z))` : `normalize(position-vec3(0.,fH,0.))`;
+    sh.vertexShader = 'uniform float fH,fBend;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,${cn},fBend));`);
+    sh.fragmentShader = 'uniform float fTrans,fLift;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-reflectedLight.indirectDiffuse*=${lift.toFixed(2)};
+reflectedLight.indirectDiffuse*=fLift;
 #if NUM_DIR_LIGHTS>0
 {float bt=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
- reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*bt*${trans.toFixed(2)}*vec3(1.,1.08,.75);}
+ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*bt*fTrans*vec3(1.,1.08,.75);}
 #endif`,
       );
   };
-  mat.customProgramCacheKey = () => prevKey + '_fol' + H + cone + bend + trans + lift;
+  mat.customProgramCacheKey = () => prevKey + '_fol2' + cone;
   return mat;
 }
 

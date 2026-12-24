@@ -31,7 +31,7 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
   // ánh sáng trời trong hầm: tối dần khi đi sâu vào từ cửa vòm (theo trục ra ngoài ở cửa)
   const Pp = exitAt(EXIT_TP),
     f = (v) => v.toFixed(3),
-    insExpr = `smoothstep(-0.5,7.,dot(vTL.xz-vec2(${f(Pp.x)},${f(Pp.z)}),vec2(${f(-Pp.tx)},${f(-Pp.tz)})))`;
+    insExpr = { portal: [Pp.x, Pp.z, -Pp.tx, -Pp.tz] };
   const rockM = tunnelLight(matte(pbrMat('rock_face_03', texSize, 1, { side: THREE.DoubleSide }), { sat: 0.45, k: 0.9, moss: 0.15, rough: 0.85, env: 0.2 }), insExpr);
   const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.5), insExpr);
   // đá lát ngoài trời (rãnh hở, sân, bậc): phiến đá tự nhiên (natstone.js) xám ấm, mỗi phiến đậm nhạt, rêu khe / mép dưới, bùn chân

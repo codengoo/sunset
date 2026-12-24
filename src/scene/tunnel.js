@@ -43,12 +43,16 @@ export const TUN_U = {
   uLc: { value: new THREE.Color(1, 0.62, 0.3) },
 };
 export function tunnelLight(mat, insK = null) {
+  // insK: null (hầm chính) | số | biểu thức GLSL | { portal: [x, z, dx, dz] } (tối dần từ cửa theo hướng vào, tham số uniform)
+  const portal = insK && insK.portal;
+  if (portal) insK = 'smoothstep(-0.5,7.,dot(vTL.xz-tInsP.xy,tInsP.zw))';
   const ob = mat.onBeforeCompile,
     ck = mat.customProgramCacheKey;
   mat.onBeforeCompile = (sh, r) => {
     if (ob) ob.call(mat, sh, r);
     sh.uniforms.uLp = TUN_U.uLp;
     sh.uniforms.uLc = TUN_U.uLc;
+    if (portal) sh.uniforms.tInsP = { value: new THREE.Vector4(...portal) };
     sh.vertexShader =
       'varying vec3 vTL;\n' +
       sh.vertexShader.replace(
@@ -62,7 +66,7 @@ vTL=(modelMatrix*tlw).xyz;}`,
       );
     const f = (v) => v.toFixed(2);
     sh.fragmentShader =
-      `varying vec3 vTL;uniform vec3 uLp[${NL}];uniform vec3 uLc;\n` +
+      `varying vec3 vTL;uniform vec3 uLp[${NL}];uniform vec3 uLc;${portal ? 'uniform vec4 tInsP;' : ''}\n` +
       sh.fragmentShader.replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>

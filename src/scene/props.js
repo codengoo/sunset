@@ -77,43 +77,61 @@ export function pbrMat(id, size, repeat = 1, extra = {}) {
  * rêu đất phủ nhẹ mặt hướng lên (theo pháp tuyến thế giới). o: { sat, k, moss, rough, env, tint:[r,g,b] } */
 export function matte(mat, o = {}) {
   const { sat = 0.6, k = 0.8, moss = 0, rough = 0.85, env = 0.3, tint = [1, 1, 1] } = o;
-  const f = (v) => (+v).toFixed(3);
   mat.metalness = 0;
   mat.metalnessMap = null;
   mat.roughness = 1;
   mat.envMapIntensity = env;
   mat.color.multiplyScalar(k);
+  // hằng số là uniform riêng từng vật liệu: mọi vật liệu matte dùng chung MỘT chương trình shader (khoá cố định)
+  const U = { mtSat: { value: sat }, mtMoss: { value: moss }, mtRough: { value: rough }, mtTint: { value: new THREE.Vector3(...tint) } };
+  mat.userData.matte = U;
   const ob = mat.onBeforeCompile,
-    ck = mat.customProgramCacheKey,
-    key = ['m', sat, moss, rough, ...tint].join('_');
+    ck = mat.customProgramCacheKey;
   mat.onBeforeCompile = (sh, r) => {
     if (ob) ob.call(mat, sh, r);
-    sh.fragmentShader = sh.fragmentShader
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader = 'uniform float mtSat,mtMoss,mtRough;uniform vec3 mtTint;\n' + sh.fragmentShader
       // khử màu riêng ảnh texture rồi mới nhân màu vật liệu (để màu nhuộm như đỏ / vàng nâu không bị mất)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
 #ifdef USE_MAP
-{float l=dot(sampledDiffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=diffuse*mix(vec3(l)*vec3(${tint.map(f)}),sampledDiffuseColor.rgb,${f(sat)});}
+{float l=dot(sampledDiffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=diffuse*mix(vec3(l)*mtTint,sampledDiffuseColor.rgb,mtSat);}
 #else
-{float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=mix(vec3(l)*vec3(${tint.map(f)}),diffuseColor.rgb,${f(sat)});}
+{float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=mix(vec3(l)*mtTint,diffuseColor.rgb,mtSat);}
 #endif`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-roughnessFactor=max(roughnessFactor,${f(rough)});`,
+roughnessFactor=max(roughnessFactor,mtRough);`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-{vec3 wn=inverseTransformDirection(normal,viewMatrix);float m=smoothstep(.35,.85,wn.y)*${f(moss)};
+{vec3 wn=inverseTransformDirection(normal,viewMatrix);float m=smoothstep(.35,.85,wn.y)*mtMoss;
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.06,.025)+diffuseColor.rgb*vec3(.35,.45,.25),m);}`,
       );
   };
-  mat.customProgramCacheKey = () => (ck ? ck.call(mat) : '') + key;
+  mat.customProgramCacheKey = () => (ck ? ck.call(mat) : '') + '|matte2';
   mat.needsUpdate = true;
   return mat;
+}
+/** Nhám tối thiểu + khử màu theo màu vật liệu (kim loại sơn, gỗ, bê tông của cáp treo / tháp canh / Vọng Hải…).
+ * rmin, ds là uniform riêng từng vật liệu -> mọi vật liệu dùng chung một chương trình shader. */
+export function roughDesat(m, rmin, ds) {
+  const U = { rdMin: { value: rmin }, rdDs: { value: ds } };
+  m.userData.roughDesat = U;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader =
+      'uniform float rdMin,rdDs;\n' +
+      sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,rdMin);')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*diffuse,rdDs);}');
+  };
+  m.customProgramCacheKey = () => 'rdMat1';
+  return m;
 }
 // đá: xám ấm, rêu trên mặt trên; gỗ chết / gỗ cầu: xám bạc dãi nắng
 export const MOSSY = { sat: 0.5, k: 0.85, moss: 0.55, rough: 0.88, env: 0.28 };

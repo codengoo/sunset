@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOWER, ZIP, towerL, towerW } from './towersite.js';
 import { TRAILS, mtnH } from './mtnpatch.js';
-import { boxUV, matte, pbr, pbrMat } from './props.js';
+import { boxUV, matte, pbr, pbrMat, roughDesat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { addGrime, skirtRect } from './groundgrime.js';
 
@@ -90,12 +90,7 @@ export function metalMat(id, size, o = {}) {
   });
   const rmin = o.rmin ?? 0.45,
     ds = o.desat ?? 0;
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,${rmin.toFixed(2)});`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*diffuse,${ds.toFixed(2)});}`);
-  };
-  m.customProgramCacheKey = () => 'wtm' + rmin + '_' + ds;
+  roughDesat(m, rmin, ds);
   return m;
 }
 /* đèn hắt sáng thân tháp ban đêm + chân tường ẩm tối, rêu (theo độ cao trên mặt sân), tính trong shader */

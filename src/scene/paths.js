@@ -23,27 +23,29 @@ tw=modelMatrix*tw;vTW=tw.xyz;vTN=normalize(mat3(modelMatrix)*tn);}`;
 /** Đá: màu / pháp tuyến / AO + độ nhám chiếu ba mặt; rêu đất đọng ở khe (chỗ tối của texture, mặt hướng lên) */
 export function stoneLook(mat, size, scale, moss, id = 'grey_stone_path', nrm = 0.9) {
   const t = pbr(id, size);
-  const f = (v) => v.toFixed(3);
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       tMap: { value: t.map },
       tNor: { value: t.normalMap },
       tArm: { value: t.arm },
+      stSc: { value: scale },
+      stMoss: { value: moss },
+      stNrm: { value: nrm },
     });
     sh.vertexShader = WORLD_VS + '\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD_POS);
     sh.fragmentShader =
-      'uniform sampler2D tMap,tNor,tArm;' +
+      'uniform sampler2D tMap,tNor,tArm;uniform float stSc,stMoss,stNrm;' +
       WORLD_VS +
       '\n' +
       sh.fragmentShader
         .replace(
           '#include <map_fragment>',
           `vec3 tbw=pow(abs(normalize(vTN)),vec3(4.));tbw/=tbw.x+tbw.y+tbw.z;
-vec2 tuX=vTW.zy*${f(scale)},tuY=vTW.xz*${f(scale)},tuZ=vTW.xy*${f(scale)};
+vec2 tuX=vTW.zy*stSc,tuY=vTW.xz*stSc,tuZ=vTW.xy*stSc;
 vec3 tc=texture2D(tMap,tuX).rgb*tbw.x+texture2D(tMap,tuY).rgb*tbw.y+texture2D(tMap,tuZ).rgb*tbw.z;
 vec3 tArmV=texture2D(tArm,tuX).rgb*tbw.x+texture2D(tArm,tuY).rgb*tbw.y+texture2D(tArm,tuZ).rgb*tbw.z;
 {vec3 avg=max(textureLod(tMap,vec2(.5),12.).rgb,vec3(.02));float l=dot(tc/avg,vec3(.3,.59,.11))*.5;tc=mix(vec3(l),tc/avg*.5,.75);
-float jm=(1.-smoothstep(.1,.27,l))*smoothstep(.3,.8,normalize(vTN).y)*${f(moss)};
+float jm=(1.-smoothstep(.1,.27,l))*smoothstep(.3,.8,normalize(vTN).y)*stMoss;
 diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`,
         )
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(roughness*tArmV.g,.82);')
@@ -51,12 +53,12 @@ diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`,
           '#include <normal_fragment_maps>',
           `{vec3 wn=normalize(vTN);
 vec3 nX=texture2D(tNor,tuX).xyz*2.-1.,nY=texture2D(tNor,tuY).xyz*2.-1.,nZ=texture2D(tNor,tuZ).xyz*2.-1.;
-nX=vec3(nX.xy*${f(nrm)}+wn.zy,abs(nX.z)*wn.x);nY=vec3(nY.xy*${f(nrm)}+wn.xz,abs(nY.z)*wn.y);nZ=vec3(nZ.xy*${f(nrm)}+wn.xy,abs(nZ.z)*wn.z);
+nX=vec3(nX.xy*stNrm+wn.zy,abs(nX.z)*wn.x);nY=vec3(nY.xy*stNrm+wn.xz,abs(nY.z)*wn.y);nZ=vec3(nZ.xy*stNrm+wn.xy,abs(nZ.z)*wn.z);
 vec3 wN=normalize(nX.zyx*tbw.x+nY.xzy*tbw.y+nZ.xyz*tbw.z);normal=normalize((viewMatrix*vec4(wN,0.)).xyz);}`,
         )
         .replace('#include <aomap_fragment>', '{float ao=mix(1.,tArmV.r,.85);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao;}');
   };
-  mat.customProgramCacheKey = () => 'stone' + id + size + scale + moss + nrm;
+  mat.customProgramCacheKey = () => 'stone2';
   return mat;
 }
 /** Mặt đường: nhân thêm chi tiết Stony Dirt Path (tỉ lệ so với màu trung bình -> giữ màu cũ, chỉ thêm sỏi / vân) */
@@ -70,19 +72,20 @@ function dirtLook(mat, size, k) {
   t.map.anisotropy = 8;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.tDirt = { value: t.map };
+    sh.uniforms.dirtK = { value: k };
     sh.vertexShader = WORLD_VS + '\n' + sh.vertexShader.replace('#include <project_vertex>', WORLD_POS);
     sh.fragmentShader =
-      'uniform sampler2D tDirt;' +
+      'uniform sampler2D tDirt;uniform float dirtK;' +
       WORLD_VS +
       '\n' +
       sh.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
 {vec2 du=vTW.xz*.45;vec3 d=texture2D(tDirt,du).rgb/max(textureLod(tDirt,du,12.).rgb,vec3(.02));
-diffuseColor.rgb*=mix(vec3(1.),clamp(d,0.,2.2),${k.toFixed(2)});}`,
+diffuseColor.rgb*=mix(vec3(1.),clamp(d,0.,2.2),dirtK);}`,
       );
   };
-  mat.customProgramCacheKey = () => 'dirt' + size + k;
+  mat.customProgramCacheKey = () => 'dirt2';
   return mat;
 }
 

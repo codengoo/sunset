@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
 import { hAt } from './terrain.js';
-import { pbr } from './props.js';
+import { pbr, roughDesat } from './props.js';
 import { ISLE_NAMES } from './islenames.js';
 import { addGrime, skirtRect } from './groundgrime.js';
 
@@ -253,12 +253,7 @@ function mat(id, size, o = {}) {
   // nhám tối thiểu (không bóng loáng như nhựa)
   const rmin = o.rmin ?? 0.5,
     ds = o.desat ?? 0;
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,${rmin.toFixed(2)});`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*diffuse,${ds.toFixed(2)});}`);
-  };
-  m.customProgramCacheKey = () => 'ccm' + rmin + '_' + ds;
+  roughDesat(m, rmin, ds);
   return m;
 }
 

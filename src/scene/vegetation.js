@@ -635,15 +635,16 @@ export function grassFade(mat, R) {
   mat.onBeforeCompile = (sh) => {
     ob(sh);
     sh.uniforms.gCam = GCAM;
+    sh.uniforms.gFadeR = { value: R };
     sh.vertexShader =
-      'uniform vec3 gCam;\n' +
+      'uniform vec3 gCam;uniform float gFadeR;\n' +
       sh.vertexShader.replace(
         'transformed.x+=gw*kk;',
-        'transformed*=smoothstep(' + R.toFixed(1) + ',' + (R * 0.72).toFixed(1) + ',distance(ip.xz,gCam.xz));transformed.x+=gw*kk;',
+        'transformed*=smoothstep(gFadeR,gFadeR*.72,distance(ip.xz,gCam.xz));transformed.x+=gw*kk;',
       );
   };
   const ck = mat.customProgramCacheKey;
-  mat.customProgramCacheKey = () => ck() + 'g' + R;
+  mat.customProgramCacheKey = () => ck() + 'g2';
   return mat;
 }
 
@@ -713,7 +714,8 @@ function grassLook(mat, card, hMax) {
     ck = mat.customProgramCacheKey;
   mat.onBeforeCompile = (sh, r) => {
     ob(sh, r);
-    let v = 'varying float vGH;\n' + (card ? GLSL_RECTS + '\n' : '') + sh.vertexShader;
+    sh.uniforms.gHMax = { value: hMax };
+    let v = 'varying float vGH;uniform float gHMax;\n' + (card ? GLSL_RECTS + '\n' : '') + sh.vertexShader;
     if (card)
       v = v.replace(
         '#include <uv_vertex>',
@@ -727,7 +729,7 @@ vMapUv=GR[gv].xy+vMapUv*GR[gv].zw;float gAsp=GA[gv];`,
       );
     sh.vertexShader = v.replace(
       '#include <begin_vertex>',
-      `#include <begin_vertex>\nvGH=position.y/${hMax.toFixed(3)};` + (card ? 'transformed.xz*=gAsp;' : ''),
+      `#include <begin_vertex>\nvGH=position.y/gHMax;` + (card ? 'transformed.xz*=gAsp;' : ''),
     );
     sh.fragmentShader =
       'varying float vGH;\n' +
@@ -735,7 +737,7 @@ vMapUv=GR[gv].xy+vMapUv*GR[gv].zw;float gAsp=GA[gv];`,
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.45+.55*smoothstep(0.,.8,vGH);');
   };
-  mat.customProgramCacheKey = () => ck() + (card ? 'card' : 'clump') + hMax;
+  mat.customProgramCacheKey = () => ck() + (card ? 'card2' : 'clump2');
   return mat;
 }
 

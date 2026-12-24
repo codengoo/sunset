@@ -16,7 +16,7 @@ import { SEA } from './tide.js';
 import { addGrime, skirtCircle } from './groundgrime.js';
 import { detailMat, hAt } from './terrain.js';
 import { addSpeciesArea } from './vegetation.js';
-import { MOSSY, boxUV, instanced, pbr, pbrMat, matte } from './props.js';
+import { MOSSY, boxUV, instanced, pbr, pbrMat, matte, roughDesat } from './props.js';
 import { stoneLook } from './paths.js';
 import { mulberry32, rngKit } from './rng.js';
 import {
@@ -489,12 +489,7 @@ function pmat(id, size, o = {}) {
   });
   const rmin = o.rmin ?? 0.5,
     ds = o.desat ?? 0;
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,${rmin.toFixed(2)});`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*diffuse,${ds.toFixed(2)});}`);
-  };
-  m.customProgramCacheKey = () => 'nem' + rmin + '_' + ds;
+  roughDesat(m, rmin, ds);
   return m;
 }
 /** ống tròn dọc đường cong (cáp), uv theo mét */
