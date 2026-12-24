@@ -12,6 +12,7 @@ import { windy } from './util.js';
 import { seaHeight } from './water.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addGrime } from './groundgrime.js';
+import { discSeal, hullSeal } from './boatseal.js';
 
 const BASE = (import.meta.env ? import.meta.env.BASE_URL : '/') + 'assets/'; // node (script) không có import.meta.env
 const _m = new THREE.Matrix4(),
@@ -577,6 +578,18 @@ export function addProps(scene, M, level) {
       m.castShadow = m.receiveShadow = true;
       const grp = new THREE.Group();
       grp.add(m);
+      // bịt lòng ca nô dưới băng ngồi (mặt biển ở y cục bộ ~ -0.33): không thấy nước trong lòng khi sóng / nghiêng
+      {
+        const ys = -0.15,
+          sec = [];
+        for (let i = 0; i <= 40; i++) {
+          const u = -1 + (2 * i) / 40,
+            d = 0.36 * (1 - 0.3 * u * u),
+            c = Math.pow(Math.max(0, sh(u) - ys) / d, 1 / 0.6);
+          if (c < 1) sec.push([(u * L) / 2, bw(u) * Math.sqrt(1 - c * c) * 0.985]);
+        }
+        grp.add(hullSeal(sec, ys));
+      }
       grp.position.set(P.x1 + 0.2, 0.34, P.z - h - 1.0);
       grp.rotation.order = 'YXZ';
       grp.rotation.y = R.r(-0.08, 0.08);
@@ -622,7 +635,7 @@ export function addProps(scene, M, level) {
       const rim = new THREE.Mesh(paint(new THREE.TorusGeometry(0.97, 0.04, 6, 40).rotateX(Math.PI / 2).translate(0, 0.02, 0), [0.62, 0.55, 0.42]), postMat);
       bowl.castShadow = bowl.receiveShadow = rim.castShadow = true;
       const grp = new THREE.Group();
-      grp.add(bowl, rim);
+      grp.add(bowl, rim, discSeal(0.79, -0.25)); // bịt lòng thúng trên mặt nước (mặt biển ~ -0.37)
       grp.position.set(P.x1 - 0.7, 0.39, P.z + h + 1.3);
       grp.rotation.order = 'YXZ';
       circles.push({ x: grp.position.x, z: grp.position.z, r: 1.0 });

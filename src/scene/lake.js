@@ -17,6 +17,7 @@ import { waterNormals } from './water.js';
 import { WIND, fbm, windy } from './util.js';
 import { mulberry32, rngKit } from './rng.js';
 import { addGrime } from './groundgrime.js';
+import { hullSeal } from './boatseal.js';
 
 CLEAR_FNS.push(lakeClear);
 /** sàn của module khác trên mặt hồ (bến câu khu cắm trại): để trống lau sậy / súng / đá */
@@ -641,7 +642,7 @@ function boatGroup(level) {
   }
   // ván sàn (che mặt nước bên trong thuyền), 2 băng ngồi, đà mũi
   {
-    const fy = 0.17;
+    const fy = 0.2; // trên mặt hồ (y cục bộ 0.16 ± 0.02) để ván không chìm loang lổ
     for (let k = -3; k <= 3; k++) {
       const z = k * 0.1,
         g = plank(L * 0.74, 0.02, 0.085, R);
@@ -678,6 +679,20 @@ function boatGroup(level) {
   const hm = new THREE.Mesh(hull, paint);
   hm.castShadow = hm.receiveShadow = true;
   grp.add(hm);
+  // bịt lòng thuyền ngay trên mặt ván sàn: mặt hồ không lộ trong lòng thuyền
+  {
+    const ys = 0.222,
+      sec = [];
+    for (let i = 0; i <= NT; i++) {
+      const t = -1 + (2 * i) / NT,
+        kb = keel(t),
+        top = sheer(t);
+      if (ys <= kb + 0.002) continue;
+      const au = Math.min(1, Math.pow((ys - kb) / (top - kb), 1 / 1.7));
+      sec.push([(t * L) / 2 + (i == 0 ? 0.035 : 0), half(t) * Math.pow(Math.sin((au * Math.PI) / 2), 0.55) * 0.985]);
+    }
+    grp.add(hullSeal(sec, ys));
+  }
   const byMat = new Map();
   for (const [g, m] of parts) {
     const gg = g.index ? g.toNonIndexed() : g;

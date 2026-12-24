@@ -18,6 +18,7 @@ import { beamBetween, logGeo } from './hut.js';
 import { mulberry32, rngKit } from './rng.js';
 import { addSpeciesArea } from './vegetation.js';
 import { addGrime } from './groundgrime.js';
+import { addSwimPole } from './swimcols.js';
 import { BG, BUNGALOWS, CAFE, DECKCHAIRS, HAMMOCKS, PALMS, PATHS } from './honngocsite.js';
 
 export { CAFE, BUNGALOWS };
@@ -516,8 +517,13 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
         const y0 = pileBot(x, z);
         if (y0 > pileTop - 0.3) continue;
         kit.add('pile', log(0.13, x, z, y0, pileTop, K, 1.4));
+        addSwimPole(...C.toW(x, z), 0.15, y0, F);
       }
-    for (const z of [-10.4, C.LZ + 0.25]) for (const x of [-0.85, 0.85]) kit.add('pile', log(0.11, x, z, pileBot(x, z), pileTop, K, 1.4));
+    for (const z of [-10.4, C.LZ + 0.25])
+      for (const x of [-0.85, 0.85]) {
+        kit.add('pile', log(0.11, x, z, pileBot(x, z), pileTop, K, 1.4));
+        addSwimPole(...C.toW(x, z), 0.13, pileBot(x, z), F);
+      }
     for (const x of [-0.85, 0.85]) kit.add('frame', beam(V(x, F - 0.25, C.Z0), V(x, F - 0.25, C.LZ + 0.1), 0.1, 0.14, K));
     for (const [xa, xb, za, zb] of [
       [-6.85, -3.4, C.Z1 - 0.15, C.Z1 - 0.15],
@@ -765,6 +771,7 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
           y0 = hAt(wx, wz) - 0.3;
         if (y0 > F - 0.6) continue;
         kit.add('pile', log(0.1, x, z, y0, F - 0.36, Kb, 1.3));
+        addSwimPole(wx, wz, 0.12, y0, F);
       }
     // giằng chéo phía biển
     for (const [x0, x1] of [[-RW, 0], [0, RW - 0.1]]) {

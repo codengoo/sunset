@@ -11,6 +11,7 @@ import { DIVE_SITES, MAX_DEPTH, diveSiteAt, floorAt, seaLevel, waveY } from './d
 import { GERST, polarGrid } from './water.js';
 import { loadModels } from './props.js';
 import { WIND } from './util.js';
+import { swimCollide } from './swimcols.js';
 
 const AIR_S = 150, // giây dưỡng khí dưới nước
   BODY = 0.35,
@@ -410,6 +411,7 @@ export function addDive(scene, { cam, walker, composer, water, stage, sunL, hemi
           if (l < m && l > 1e-4) p.addScaledVector(tmp.set(dx, dy, dz), (m - l) / l);
         }
       if (wreck) wreck.collide(p, BODY);
+      swimCollide(p, BODY); // cọc quán cà phê / nhà sàn bungalow
     }
   }
   function swimUpdate(dt) {

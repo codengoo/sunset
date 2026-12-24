@@ -131,11 +131,11 @@ const cS = new THREE.Color(0xd8c39a),
   cWet = new THREE.Color(0x8c7a5c),
   cG = new THREE.Color(0x4f6b32),
   cG2 = new THREE.Color(0x2f4a23),
-  cR = new THREE.Color(0x77716a),
+  cR = new THREE.Color(0x67604f), // đá: nâu xám ấm, sẫm hơn (cũ 0x77716a nhạt)
   cRw = new THREE.Color(0x3e3c37),
   cDirt = new THREE.Color(0x6b4e33),
   cGravel = new THREE.Color(0x7d766a),
-  cDry = new THREE.Color(0x7c7642),
+  cDry = new THREE.Color(0x6c7a3e), // cỏ khô: vàng ô liu nhưng kênh lục trội (cũ 0x7c7642 bị móc thời tiết coi là đất -> vũng nước trắng loá trên mảng rộng khi mưa)
   tmp = new THREE.Color();
 function colorAt(x, z, h, slope) {
   const n = fbm(x * 0.05, z * 0.05);
@@ -206,11 +206,14 @@ function groundMat() {
   vec2 a1=vWp.zy*.14,a2=vWp.xz*.14,a3=vWp.xy*.14,b1=vWp.zy*.031+.37,b2=vWp.xz*.031+.37,b3=vWp.xy*.031+.37;
   vec3 c=(texture2D(tNeRk,a1).rgb*bw.x+texture2D(tNeRk,a2).rgb*bw.y+texture2D(tNeRk,a3).rgb*bw.z)*.62
         +(texture2D(tNeRk,b1).rgb*bw.x+texture2D(tNeRk,b2).rgb*bw.y+texture2D(tNeRk,b3).rgb*bw.z)*.38;
-  float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.6);c=(c-.5*l)*1.35+.5*l;c*=.92;
+  // giữ màu nâu tự nhiên của đá (không khử màu + kéo tương phản như trước: sườn dốc bậc thang rộng nửa đông bị nhạt
+  // trắng hồng khi nhìn từ cao), tông ấm hơi sẫm như vách đá các đảo khác (detailMat)
+  c*=vec3(.9,.84,.76)*.8;
   // vệt ẩm sẫm + tảo sát mặt nước, rêu trên gờ hướng lên
   c*=mix(.55,1.,smoothstep(.3,3.,vWp.y));c=mix(c,c*vec3(.75,.85,.62),(1.-smoothstep(.5,2.5,vWp.y))*.6);
-  c=mix(c,vec3(.06,.075,.035)+c*vec3(.35,.45,.25),smoothstep(.3,.52,wn.y)*.55);
-  diffuseColor.rgb=mix(diffuseColor.rgb,c*mix(vec3(1.),vColor.rgb/max(vec3(.2),vec3(dot(vColor.rgb,vec3(.33)))),.12),rk);
+  // cỏ / rêu bám trên gờ, bậc hướng lên: lấy màu cỏ của đỉnh (vColor) thay vì đá trơ
+  c=mix(c,vColor.rgb*vec3(.85,.95,.8)+c*.12,smoothstep(.3,.56,wn.y)*.65);
+  diffuseColor.rgb=mix(diffuseColor.rgb,c*mix(vec3(1.),vColor.rgb/max(vec3(.2),vec3(dot(vColor.rgb,vec3(.33)))),.25),rk);
   vec3 n1=texture2D(tNeRkN,a1).xyz*2.-1.,n2=texture2D(tNeRkN,a2).xyz*2.-1.,n3=texture2D(tNeRkN,a3).xyz*2.-1.;
   n1=vec3(n1.xy+wn.zy,abs(n1.z)*wn.x);n2=vec3(n2.xy+wn.xz,abs(n2.z)*wn.y);n3=vec3(n3.xy+wn.xy,abs(n3.z)*wn.z);
   vec3 wN=normalize(n1.zyx*bw.x+n2.xzy*bw.y+n3.xyz*bw.z);
