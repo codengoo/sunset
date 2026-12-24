@@ -2,7 +2,8 @@
  *
  *   node scripts/metro-check.mjs              — tĩnh: tuyến làm trơn lệch ≤ 0.5 m so với METRO; độ phủ trên đỉnh ống hầm;
  *        khoảng cách 3D tới hầm đi bộ Hòn Ngọc (hnroute.js) và hầm nhánh hải đăng (route.js BRANCH) ≥ 10 m;
- *        kiốt cửa lên không nằm trên lòng đường ô tô; bậc thang ≤ 0.2 m.
+ *        kiốt cửa lên (vách + mái + biển + thềm + bậc) cách mép công trình đường ô tô ĐÃ DỰNG (nhựa + bó vỉa + rãnh, nút, bãi đỗ) ≥ 1.5 m,
+ *        hành lang ngầm từ giếng thang máy nối tới sảnh, giếng đúng ô; bậc thang ≤ 0.2 m.
  *   node scripts/metro-check.mjs --cdp=9309   — thêm, qua Chrome DevTools trang đang chạy (?debug):
  *        bắn tia từ trong sảnh ray / sân ga / sảnh trên / hành lang / giếng thang máy / kiốt lên mọi hướng nửa trên:
  *        tia không chạm vỏ công trình trong 60 m = lỗ hở trần (kiốt: chỉ tia dốc > 50°, cửa kiốt là chỗ hở có chủ đích);
@@ -21,11 +22,11 @@ const HOOK = `export async function load(u, c, n) {
 }`;
 register('data:text/javascript,' + encodeURIComponent(HOOK));
 await import('../src/scene/mtnpatch.js');
-const { BED_Y, CAR, CONC_H, CONC_Y, HALL_H, KIOSK, LAT_BACK, LAT_WALL, M1, MST, PLAT_Y, SHAFT, STAIR, TUBE_R, TUBE_YC, fW, groundY, kioskW, m1At, m1Lat } = await import('../src/scene/metrosite.js');
-const { METRO, ROADS, STD, nearest } = await import('../src/scene/routes-plan.js');
+const { BED_Y, CAR, CELL, CONC_H, CONC_Y, HALL_H, KIOSK, KIOSK_GAP, LAT_BACK, LAT_WALL, LOBBY, M1, MST, PLAT_Y, ROAD_EDGE, SHAFT, STAIR, TUBE_R, TUBE_YC, cellAt, fL, fW, groundY, kioskBox, kioskW, m1At, m1Lat } = await import('../src/scene/metrosite.js');
+const { METRO, STD, nearest } = await import('../src/scene/routes-plan.js');
 const { HN, hnAt, hnF } = await import('../src/scene/hnroute.js');
 const { BRANCH, LH } = await import('../src/scene/route.js');
-const { roadQ, XS } = await import('../src/scene/roadnet.js');
+const { PADS, PARKS, WAYS, XS, padDist } = await import('../src/scene/roadnet.js');
 
 let bad = 0;
 const fail = (m) => (bad++, console.log('  ✗ ' + m));
@@ -98,33 +99,82 @@ for (const st of MST) {
     if (mn < 10) fail('quá gần ' + name);
   }
 }
-/* kiốt */
-for (const st of MST)
-  for (const k of st.exits) {
-    let dr = 1e9,
-      rn = '';
-    for (const [id, R] of Object.entries(ROADS))
-      for (let a = KIOSK.a0; a <= KIOSK.a1; a += 0.5)
-        for (const b of [-KIOSK.b, 0, KIOSK.b]) {
-          const w = kioskW(k, a, b),
-            d = Math.abs(nearest(R.pts, w.x, w.z).d);
-          if (d < dr) ((dr = d), (rn = id));
+/* kiốt: khoảng hở tới đường ô tô ĐÃ DỰNG (roadnet WAYS + nút / bãi đỗ), độc lập với roadQ (quét mọi đoạn tuyến, không giới hạn tầm lưới).
+ * Vết kiốt = vách + mái chìa + biển trên mái + thềm + bậc + gờ bậc (kioskBox). Mép công trình đường = ROAD_EDGE (nhựa + bó vỉa + rãnh). */
+{
+  const segD = (P, x, z) => {
+    let b = 1e9;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i],
+        c = P[i + 1],
+        dx = c.x - a.x,
+        dz = c.z - a.z,
+        t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      b = Math.min(b, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+    }
+    return b;
+  };
+  let worst = { d: 1e9 };
+  console.log(`kiốt: mép công trình đường = tim ± ${ROAD_EDGE.toFixed(2)} m (mặt nhựa ± ${XS.paved}), khoảng hở tối thiểu ${KIOSK_GAP} m`);
+  for (const st of MST)
+    for (const k of st.exits) {
+      const B = kioskBox(k);
+      let dEdge = 1e9,
+        dPaved = 1e9,
+        who = '';
+      for (let a = B.a0; a <= B.a1 + 1e-6; a += 0.1)
+        for (let b = -B.b; b <= B.b + 1e-6; b += 0.1) {
+          const w = kioskW(k, a, b);
+          for (const W of WAYS) {
+            const d = segD(W.P, w.x, w.z);
+            if (d - ROAD_EDGE < dEdge) ((dEdge = d - ROAD_EDGE), (dPaved = d - XS.paved), (who = W.id));
+          }
+          for (const p of [...PADS, ...PARKS]) {
+            const d = padDist(p, w.x, w.z) - 0.35;
+            if (d < dEdge) ((dEdge = d), (dPaved = d + 0.35), (who = 'nút/bãi ' + (p.id || '')));
+          }
         }
-    // đường đã dựng (roads.js có thể dời cục bộ so với quy hoạch): mép mặt nhựa, tính cả thềm + bậc trước cửa
-    let dq = 1e9;
-    const aEnd = KIOSK.a1 + k.apron + k.steps.length * 0.32;
-    for (let a = KIOSK.a0; a <= aEnd + 1e-6; a += 0.25)
-      for (const b of [-KIOSK.b, 0, KIOSK.b]) {
-        const w = kioskW(k, a, b),
-          q = roadQ(w.x, w.z);
-        if (q) dq = Math.min(dq, q.d - XS.paved);
+      // hành lang ngầm: từ sảnh chờ thang máy tới lỗ cầu thang qua ô sàn (BFS lưới sảnh trên)
+      const G = st.G,
+        idx = (u, v) => [Math.floor((u - G.u0) / CELL), Math.floor((v - G.v0) / CELL)],
+        lob = { u: k.u + k.fu * (LOBBY.a0 + 1.0), v: k.v + k.fv * (LOBBY.a0 + 1.0) },
+        [i0, j0] = idx(lob.u, lob.v),
+        seen = new Uint8Array(G.nu * G.nv),
+        q = [];
+      let ok = false;
+      if (cellAt(G, lob.u, lob.v) == 1) (q.push([i0, j0]), (seen[j0 * G.nu + i0] = 1));
+      while (q.length && !ok) {
+        const [i, j] = q.shift();
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di,
+            b = j + dj;
+          if (a < 0 || b < 0 || a >= G.nu || b >= G.nv || seen[b * G.nu + a]) continue;
+          const c = G.c[b * G.nu + a];
+          if (c == 2) ok = true;
+          if (c != 1) continue;
+          seen[b * G.nu + a] = 1;
+          q.push([a, b]);
+        }
       }
-    const moved = Math.hypot(k.x - k.plan.x, k.z - k.plan.z);
-    console.log(`  kiốt ${k.key} (${k.x.toFixed(1)}, ${k.z.toFixed(1)}) sàn +${k.fy.toFixed(2)}, dời ${moved.toFixed(1)} m so với quy hoạch, cách tim đường QH ${dr.toFixed(1)} m (${rn}), cách mép mặt nhựa đã dựng ${dq < 1e8 ? dq.toFixed(1) + ' m' : '> tầm'}, bậc ${k.steps.length}, giếng ${(k.fy - CONC_Y).toFixed(1)} m`);
-    if (dr < STD.road.formationW / 2) fail(`kiốt ${k.key} lấn lòng đường quy hoạch`);
-    if (dq < 0.3) fail(`kiốt ${k.key} lấn mặt nhựa đường đã dựng`);
-    for (let i = 1; i < k.steps.length; i++) if (k.steps[i - 1].y - k.steps[i].y > 0.2) fail(`bậc kiốt ${k.key} > 0.2 m`);
-  }
+      // giếng thẳng đứng dưới kiốt: tâm cabin (khung kiốt) trùng ô giếng (3) ở sảnh trên
+      const cab = kioskW(k, (SHAFT.a0 + SHAFT.a1) / 2, 0),
+        cl = fL(st.F, cab.x, cab.z),
+        shaftOk = cellAt(G, cl.u, cl.v) == 3;
+      const moved = Math.hypot(k.x - k.plan.x, k.z - k.plan.z);
+      console.log(
+        `  kiốt ${k.key} (${k.x.toFixed(1)}, ${k.z.toFixed(1)}) sàn +${k.fy.toFixed(2)}, dời ${moved.toFixed(1)} m, bậc ${k.steps.length}, giếng ${(k.fy - CONC_Y).toFixed(1)} m · ` +
+          (dEdge < 1e8 ? `hở tới mép đường ${dEdge.toFixed(2)} m (mép nhựa ${dPaved.toFixed(2)} m, ${who})` : 'không có đường trong tầm') +
+          ` · hành lang ngầm ${ok ? 'nối' : 'ĐỨT'} · giếng ${shaftOk ? 'đúng ô' : 'LỆCH'}`,
+      );
+      if (dEdge < worst.d) worst = { d: dEdge, key: k.key, who };
+      if (dEdge < KIOSK_GAP) fail(`kiốt ${k.key} cách mép đường ${who} ${dEdge.toFixed(2)} m < ${KIOSK_GAP} m`);
+      if (!ok) fail(`kiốt ${k.key}: hành lang ngầm không nối tới sảnh`);
+      if (!shaftOk) fail(`kiốt ${k.key}: giếng thang máy lệch ô giếng sảnh trên`);
+      for (let i = 1; i < k.steps.length; i++) if (k.steps[i - 1].y - k.steps[i].y > 0.2) fail(`bậc kiốt ${k.key} > 0.2 m`);
+      if (k.steps.length && k.fy - k.steps[0].y > 0.2) fail(`bậc đầu kiốt ${k.key} > 0.2 m`);
+    }
+  console.log(`=> khoảng hở NHỎ NHẤT kiốt–đường: ${worst.d.toFixed(2)} m (${worst.key}, ${worst.who}); yêu cầu ≥ ${KIOSK_GAP} m`);
+}
 console.log(`thang bộ: ${STAIR.n1 + STAIR.n2} bậc cao ${STAIR.rise.toFixed(3)} m`);
 if (STAIR.rise > 0.2) fail('bậc thang > 0.2 m');
 void CAR;
@@ -306,6 +356,43 @@ if (cdp) {
   }
   console.log(`hành trình: ${trip.frames} khung, cứu hộ ${trip.rescues}`);
   if (!okAll) bad++;
+  /* ---- va chạm công trình ngầm không chặn mặt đường phía trên: quét mặt nhựa mọi tuyến trong 90 m quanh ga, thân xe r 0.95, cách mép nhựa ≥ 0.05 m ---- */
+  const surf = await run(`(async () => {
+    const S = await import('/src/scene/metrosite.js');
+    const RN = await import('/src/scene/roadnet.js');
+    const W = __sx.walker, M = __sx.metro, out = { n: 0, hits: [], other: [], circ: 0, circBad: [] };
+    // va chạm riêng của metro (cùng luật walk.js collideR: circle chặn khi y − 2.5 < chân < top; seg khi bot − 1 < chân < top)
+    const mHit = (x, z, r, ff) => {
+      for (const c of M.colliders.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + r && ff > c.y - 2.5 && (c.top == null || ff < c.top)) return true;
+      for (const g of M.colliders.segs) {
+        const vx = g.bx - g.ax, vz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * vx + (z - g.az) * vz) / (vx * vx + vz * vz || 1e-9)));
+        if (Math.hypot(x - g.ax - vx * t, z - g.az - vz * t) < g.r + r && ff < g.top && (g.bot == null || ff > g.bot - 1)) return true;
+      }
+      return false;
+    };
+    for (const c of M.colliders.circles) {
+      out.circ++;
+      if (c.top == null || c.top > S.groundY(c.x, c.z) - 2) out.circBad.push([+c.x.toFixed(1), +c.z.toFixed(1), c.y, c.top]);
+    }
+    for (const st of S.MST)
+      for (const w of RN.WAYS)
+        for (let s = 0; s <= w.L; s += 1) {
+          const p = RN.wayAt(w, s);
+          if (Math.hypot(p.x - st.F.ox, p.z - st.F.oz) > 90) continue;
+          const X = RN.xsOf(w, p.k), e = Math.min(X.pl, X.pr) - 1.0;
+          for (const l of [-e, -1.6, 0, 1.6, e]) {
+            const x = p.x + p.tz * l, z = p.z - p.tx * l, q = { x, z };
+            out.n++;
+            if (mHit(x, z, 0.95, p.y + 0.3)) out.hits.push([w.id, +s.toFixed(0), l, +x.toFixed(1), +z.toFixed(1)]);
+            else if (W.collideR(q, 0.95, p.y + 0.3) && Math.hypot(q.x - x, q.z - z) > 1e-3) out.other.push([w.id, +s.toFixed(0), l, +x.toFixed(1), +z.toFixed(1)]);
+          }
+        }
+    return out;
+  })()`);
+  console.log(`cột / ghế / tủ ngầm: ${surf.circ} hình tròn va chạm, ${surf.circBad.length} chặn tới mặt đất; mặt đường trên các ga: ${surf.n} điểm, ${surf.hits.length} điểm bị va chạm metro chặn`);
+  if (surf.other.length) console.log(`  (thông tin: ${surf.other.length} điểm bị vật của module khác chặn, không thuộc metro: ${JSON.stringify(surf.other.slice(0, 6))})`);
+  if (surf.circBad.length) (bad++, console.log('  ✗ ' + JSON.stringify(surf.circBad.slice(0, 5))));
+  if (surf.hits.length) (bad++, console.log('  ✗ ' + JSON.stringify(surf.hits.slice(0, 8))));
   ws.close();
 }
 console.log(bad ? `✗ ${bad} lỗi` : '✓ đạt');

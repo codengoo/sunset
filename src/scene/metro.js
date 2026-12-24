@@ -1783,6 +1783,9 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
       return null;
     },
   };
+  // cột / ghế / tủ soát vé dưới ga: chỉ chặn ở tầng của nó (walk.js: circle không có `top` chặn mọi độ cao trên y − 2.5,
+  // tức cả xe / người trên mặt đường ngay phía trên ga, vd. đường vòng Núi Mây trên ga Bản Mây)
+  for (const c of circles) if (c.top == null) c.top = c.y + 4;
   if (walker) walker.addStatic({ segs, circles, zones: [zone] });
   /* Vách / lan can vật dựng trên mặt đất (cầu tàu, bãi tắm...) thường không có `bot` -> walk.js chặn ở MỌI độ cao dưới `top`,
    * kể cả sân ga / sảnh / trong toa tàu ngầm sâu 20–30 m bên dưới. Không sửa các module đó: bọc walker.setProps, gán `bot`

@@ -9,7 +9,7 @@
  *   sảnh trên (concourse) C = P + 7 · trần C + 3.4 · thang bộ 2 đợt 40 bậc 0.175 m từ sân ga lên sảnh
  *   cửa lên: giếng thang máy từ C lên kiốt kính trên mặt đất.  */
 import { METRO, STATIONS, STD } from './routes-plan.js';
-import { roadQ } from './roadnet.js';
+import { XS, padDist, padsNear, roadQ, wayAt } from './roadnet.js';
 import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
 import { ISLETS, hAt, isletH } from './terrain.js';
 
@@ -156,13 +156,20 @@ export function m1Near(x, z, s0 = 0, s1 = M1.L, o = {}) {
 export const m1Lat = m1Near;
 
 /* ---------------- ga ---------------- */
-/** Dời cửa lên ra khỏi lòng đường ô tô (tim đường + nửa nền 5.5 m + lề 0.6 m + nửa kiốt): toạ độ quy hoạch nằm trên đường vòng */
-const ROAD_CLEAR = STD.road.formationW / 2 + 0.6 + KIOSK.b + 0.4;
-/** Dời có chủ đích (ghi trong commit): side = phía đặt kiốt so với tim đường (+1 trái hướng tuyến đường, −1 phải) */
+/** Mép ngoài cùng của công trình đường ĐÃ DỰNG (roads.js, tính từ tim tuyến): mặt nhựa 4.25 + bó vỉa 0.2 + rãnh bê tông 1.0 + gờ 0.15.
+ *  Bên đắp / phẳng: hộ lan (4.8–4.9), cọc tiêu (5.0), cột đèn (5.2) đều nằm trong mép này. */
+export const ROAD_EDGE = XS.paved + 0.2 + XS.ditch + 0.15; // 5.6
+/** nút giao / bãi đỗ: mép mặt nhựa + bó vỉa / lan can */
+const PAD_EDGE = 0.35;
+/** khoảng hở tối thiểu từ mọi bộ phận kiốt (vách, mái, biển, thềm, bậc, gờ bậc) tới mép công trình đường */
+export const KIOSK_GAP = 1.5;
+/** thềm trước cửa kiốt quay ra đường (cùng cao độ sàn) */
+const LANDING = 1.2;
+/** Dời có chủ đích (ghi trong commit): side = phía đặt kiốt so với tim đường */
 export const EXIT_FIX = {
-  'mb.0': { side: 'sea', why: 'toạ độ quy hoạch (−1470, 478) nằm giữa lòng đường vòng Núi Mây (cách tim 2.3 m): đặt kiốt ra phía biển, sát lề đường' },
-  'mm.0': { side: 'keep', why: '(−1092, 835) cách tim đường vòng 7.2 m — nền đường 11 m chồng lên kiốt: lùi thêm ra ngoài' },
-  'mm.1': { side: 'keep', why: '(−1100, 790) nằm trên lòng đường vòng (cách tim 4.2 m): lùi ra phía biển' },
+  'mb.0': { side: 'sea', why: 'toạ độ quy hoạch (−1470, 478) nằm giữa lòng đường vòng Núi Mây (cách tim 2.3 m): đặt kiốt ra phía biển, ngoài mép đường + 1.5 m' },
+  'mm.0': { side: 'keep', why: '(−1092, 835) cách tim đường vòng 7.2 m — nền đường 11 m chồng lên kiốt: lùi ra ngoài mép đường + 1.5 m' },
+  'mm.1': { side: 'keep', why: '(−1100, 790) nằm trên lòng đường vòng (cách tim 4.2 m): lùi ra phía biển, ngoài mép đường + 1.5 m' },
 };
 const STN_DEF = {
   mt: { short: 'Hòn Tây', en: 'Hon Tay' },
@@ -212,19 +219,61 @@ export const GATES = { u: PAID.u1, v0: PAID.v0, v1: PAID.v1, n: 4 }; // 4 tủ s
 function snap(v) {
   return Math.round(v / CELL) * CELL;
 }
-/** Chọn hướng cửa kiốt (±U, ±V của khung ga) + cao độ sàn + bậc / thềm ra đường */
+/** Vết bằng của kiốt (khung cục bộ a, b): vách + mái chìa (−0.22..+0.82, ±0.42) + biển trên mái + thềm + bậc + gờ bậc */
+export function kioskBox(k) {
+  const out = k.apron + k.steps.length * 0.32;
+  return { a0: KIOSK.a0 - 0.25, a1: Math.max(KIOSK.a1 + 0.85, KIOSK.a1 + out + 0.1), b: KIOSK.b + 0.45 };
+}
+/** điểm mẫu (thế giới) phủ vết bằng của kiốt, bước ≤ 0.25 m */
+export function kioskFoot(k) {
+  const B = kioskBox(k),
+    pts = [],
+    na = Math.ceil((B.a1 - B.a0) / 0.25),
+    nb = Math.ceil((2 * B.b) / 0.25);
+  for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) pts.push(kioskW(k, B.a0 + ((B.a1 - B.a0) * i) / na, -B.b + (2 * B.b * j) / nb));
+  return pts;
+}
+/** Khoảng hở nhỏ nhất từ vết kiốt tới mép công trình đường đã dựng (tuyến roadnet + nút / bãi đỗ):
+ *  { d, x, z (điểm vết gần nhất), nx, nz (hướng từ đường ra điểm đó), what } */
+export function kioskClear(k) {
+  const r = { d: 1e9, x: 0, z: 0, nx: 0, nz: 0, what: '' };
+  for (const p of kioskFoot(k)) {
+    const q = roadQ(p.x, p.z);
+    if (q) {
+      const d = q.d - ROAD_EDGE;
+      if (d < r.d) {
+        const c = wayAt(q.w, q.s),
+          dx = p.x - c.x,
+          dz = p.z - c.z,
+          l = Math.hypot(dx, dz) || 1;
+        Object.assign(r, { d, x: p.x, z: p.z, nx: dx / l, nz: dz / l, what: q.w.id + ' s=' + q.s.toFixed(0) });
+      }
+    }
+    for (const pd of padsNear(p.x, p.z) || []) {
+      const d = padDist(pd, p.x, p.z) - PAD_EDGE;
+      if (d < r.d) {
+        const dx = p.x - pd.x,
+          dz = p.z - pd.z,
+          l = Math.hypot(dx, dz) || 1;
+        Object.assign(r, { d, x: p.x, z: p.z, nx: dx / l, nz: dz / l, what: 'nút/bãi ' + (pd.id || '') });
+      }
+    }
+  }
+  return r;
+}
+/** Chọn chỗ đặt kiốt: dời khỏi đường (theo tim đường ĐÃ DỰNG — roadnet.js, có đoạn dời cục bộ so với quy hoạch, không theo polyline
+ *  quy hoạch), rồi đẩy dần ra xa tới khi mọi bộ phận cách mép công trình đường ≥ KIOSK_GAP. */
 function placeKiosk(st, e, j) {
-  const F = st.F,
-    key = st.id + '.' + j;
+  const key = st.id + '.' + j,
+    fix = EXIT_FIX[key];
   let x = e.x,
-    z = e.z;
-  // dời khỏi lòng đường: theo tim đường ĐÃ DỰNG (roadnet.js — có đoạn dời cục bộ so với quy hoạch, vd. vòng Núi Mây
-  // dời 5 m ra biển ở mũi ga cáp treo), không theo polyline quy hoạch
+    z = e.z,
+    road = null;
   const r0 = roadQ(x, z);
-  let road = null;
-  if (r0 && r0.d < ROAD_CLEAR + 4) {
+  if (r0 && r0.d < ROAD_EDGE + KIOSK_GAP + 2 * KIOSK.a1) {
     const P0 = r0.w.P[r0.i],
       P1 = r0.w.P[r0.i + 1],
+      ry = r0.y,
       dx = P1.x - P0.x,
       dz = P1.z - P0.z,
       L = Math.hypot(dx, dz) || 1,
@@ -232,14 +281,12 @@ function placeKiosk(st, e, j) {
       tz = dz / L,
       t = Math.max(0, Math.min(1, ((x - P0.x) * dx + (z - P0.z) * dz) / (L * L))),
       qx = P0.x + dx * t,
-      qz = P0.z + dz * t,
-      p = { d: r0.d, y: r0.y };
+      qz = P0.z + dz * t;
     let nx = x - qx,
       nz = z - qz;
     const nl = Math.hypot(nx, nz);
     if (nl > 0.3) ((nx /= nl), (nz /= nl));
     else ((nx = tz), (nz = -tx));
-    const fix = EXIT_FIX[key];
     if (fix && fix.side == 'sea') {
       // phía thấp hơn (biển)
       const hA = groundY(qx + tz * 10, qz - tx * 10),
@@ -247,14 +294,28 @@ function placeKiosk(st, e, j) {
       if (hA < hB) ((nx = tz), (nz = -tx));
       else ((nx = -tz), (nz = tx));
     }
-    if (Math.abs(p.d) < ROAD_CLEAR) {
-      x = qx + nx * ROAD_CLEAR;
-      z = qz + nz * ROAD_CLEAR;
-    }
-    road = { x: qx, z: qz, y: p.y, nx, nz, d: Math.hypot(x - qx, z - qz) };
+    const d0 = fix && fix.side == 'sea' ? 0 : nl,
+      dMin = ROAD_EDGE + KIOSK_GAP + KIOSK.b;
+    if (d0 < dMin) ((x = qx + nx * dMin), (z = qz + nz * dMin));
+    road = { y: ry, nx, nz };
     // đường nằm trong hào thấp hơn hẳn mặt đất chỗ kiốt: không quay cửa ra đường (bậc sẽ chạy xuống tận lòng đường)
-    if (p.y < groundY(x, z) - 1.2) road = null;
+    if (ry < groundY(x, z) - 1.2) road = null;
   }
+  let k = null;
+  for (let it = 0; it < 60; it++) {
+    k = buildKiosk(st, e, j, key, x, z, road);
+    const c = kioskClear(k);
+    k.clear = c;
+    if (c.d >= KIOSK_GAP + 0.01) break;
+    const m = KIOSK_GAP - c.d + 0.12;
+    x = k.x + c.nx * m;
+    z = k.z + c.nz * m;
+  }
+  return k;
+}
+/** Dựng dữ liệu kiốt tại (x, z): bám lưới khung ga, hướng cửa (±U, ±V), cao độ sàn, thềm + bậc */
+function buildKiosk(st, e, j, key, x, z, road) {
+  const F = st.F;
   // khung ga, bám lưới
   const l = fL(F, x, z),
     u = snap(l.u),
@@ -270,14 +331,6 @@ function placeKiosk(st, e, j) {
     [0, -1],
   ];
   const dw = (d) => ({ x: F.ux * d[0] + F.vx * d[1], z: F.uz * d[0] + F.vz * d[1] }); // hướng thế giới
-  let gMax = -1e9,
-    gMin = 1e9;
-  for (let a = KIOSK.a0; a <= KIOSK.a1 + 1e-6; a += (KIOSK.a1 - KIOSK.a0) / 6)
-    for (let b = -KIOSK.b; b <= KIOSK.b + 1e-6; b += KIOSK.b / 3) {
-      const g = groundY(x + F.ux * a + F.vx * b, z + F.uz * a + F.vz * b);
-      gMax = Math.max(gMax, g);
-      gMin = Math.min(gMin, g);
-    }
   let best = null;
   for (const d of dirs) {
     const w = dw(d);
@@ -286,32 +339,37 @@ function placeKiosk(st, e, j) {
     else sc = groundY(x + w.x * (KIOSK.a1 + 1.5), z + w.z * (KIOSK.a1 + 1.5)); // phía đất cao nhất (ít bậc nhất)
     if (!best || sc > best.sc) best = { d, w, sc };
   }
-  const fy = Math.max(gMax + 0.15, road ? road.y + 0.15 : -1e9);
-  const fu = best.d[0],
-    fv = best.d[1];
-  // thềm (cùng cao độ sàn) ra tới lề đường, rồi bậc xuống mặt đường / mặt đất
-  let apron = 0;
-  if (road) {
-    const toEdge = road.d - (STD.road.formationW / 2 - 0.3) - KIOSK.a1;
-    apron = Math.max(0, toEdge);
-  }
+  const fx = best.w.x,
+    fz = best.w.z,
+    bx = -fz,
+    bz = fx;
+  // cao độ sàn: trên điểm đất cao nhất của vết kiốt (+ thềm trước cửa nếu quay ra đường)
+  const apron = road ? LANDING : 0;
+  let gMax = -1e9,
+    gMin = 1e9;
+  for (let a = KIOSK.a0; a <= KIOSK.a1 + apron + 1e-6; a += (KIOSK.a1 + apron - KIOSK.a0) / 8)
+    for (let b = -KIOSK.b; b <= KIOSK.b + 1e-6; b += KIOSK.b / 3) {
+      const g = groundY(x + fx * a + bx * b, z + fz * a + bz * b);
+      gMax = Math.max(gMax, g);
+      gMin = Math.min(gMin, g);
+    }
+  const fy = gMax + 0.15;
+  // bậc xuống mặt đất trước cửa / thềm
   const steps = [];
   {
     const rise = 0.17,
       run = 0.32;
     let y = fy,
       a = KIOSK.a1 + apron;
-    for (let k = 0; k < 40; k++) {
-      const px = x + best.w.x * (a + run / 2),
-        pz = z + best.w.z * (a + run / 2),
-        tgt = road ? Math.max(road.y, groundY(px, pz)) : groundY(px, pz);
+    for (let n = 0; n < 40; n++) {
+      const tgt = groundY(x + fx * (a + run / 2), z + fz * (a + run / 2));
       if (y - tgt < 0.2) break;
       y = Math.max(tgt, y - rise);
       steps.push({ a0: a, a1: a + run, y });
       a += run;
     }
   }
-  return { st: st.id, j, key, x, z, u, v, fu, fv, fx: best.w.x, fz: best.w.z, bx: -best.w.z, bz: best.w.x, fy, gMin, gMax, apron, steps, road, plan: { x: e.x, z: e.z }, note: e.note };
+  return { st: st.id, j, key, x, z, u, v, fu: best.d[0], fv: best.d[1], fx, fz, bx, bz, fy, gMin, gMax, apron, steps, road, plan: { x: e.x, z: e.z }, note: e.note };
 }
 for (const st of MST) {
   st.exits = st.exits.map((e, j) => placeKiosk(st, e, j));

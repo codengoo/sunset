@@ -106,6 +106,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
   }
   /* vùng đặc biệt (đường hầm: sàn + trần riêng khi ở dưới mặt núi), va chạm tĩnh thêm (vách hầm, cầu dài) */
   const zones = [];
+  /* circle: { x, z, r, y (chân), top? (chân ≥ top thì không chặn — vd. cột ga ngầm nằm dưới mặt đường) } */
   function addStatic({ segs: s = [], zones: z = [], circles: c = [] }) {
     segs.splice(nHutSegs, 0, ...s);
     nHutSegs += s.length;
@@ -225,7 +226,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
             dz = p.z - c.z,
             d = Math.hypot(dx, dz),
             m = c.r + BODY;
-          if (d < m && d > 1e-4 && qf() > c.y - 2.5) {
+          if (d < m && d > 1e-4 && qf() > c.y - 2.5 && (c.top == null || qf() < c.top)) {
             p.x = c.x + (dx / d) * m;
             p.z = c.z + (dz / d) * m;
           }
@@ -496,7 +497,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
               dz = p.z - c.z,
               d = Math.hypot(dx, dz),
               m = c.r + r;
-            if (d < m && d > 1e-4 && ff > c.y - 2.5) {
+            if (d < m && d > 1e-4 && ff > c.y - 2.5 && (c.top == null || ff < c.top)) {
               p.x = c.x + (dx / d) * m;
               p.z = c.z + (dz / d) * m;
               hit = true;
