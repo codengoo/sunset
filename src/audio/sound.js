@@ -16,6 +16,7 @@ import { createCafeSound } from './cafeSound.js';
 import { createBoatSound } from './boatSound.js';
 import { createPagodaSound } from './pagodaSound.js';
 import { createVillageSound } from './villageSound.js';
+import { createFaunaSound } from './faunaSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -393,6 +394,8 @@ export function createSound() {
   const boatSnd = createBoatSound(ctx, master, noise);
   const pagodaSnd = createPagodaSound(ctx, master, noise); // chùa Vân Sơn: chuông đồng (E), chuông gió, mõ
   const villageSnd = createVillageSound(ctx, master, noise); // Bản Mây: gà gáy, trâu, chày cối nước, suối
+  // sinh vật: tóe nước, chim hót / vụt bay, ếch + côn trùng ban đêm (định vị 3D)
+  const faunaSnd = createFaunaSound(ctx, master, noise, buf);
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -529,6 +532,7 @@ export function createSound() {
     if (s.cafe) cafeSnd.update(s, s.cafe);
     if (s.pagoda) pagodaSnd.update(s, s.pagoda);
     if (s.village) villageSnd.update(s, s.village);
+    if (s.fauna) faunaSnd.update(s, s.fauna);
     if (s.cable) {
       const c = s.cable,
         nearSt = clamp(1 - c.station / 70, 0, 1),

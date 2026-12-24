@@ -47,6 +47,7 @@ import { addBoats } from './boats.js';
 import { addTerraces } from './terraces.js';
 import { VILLAGE_MODELS, addVillage } from './village.js';
 import { addFalls } from './falls.js';
+import { addFauna } from './fauna/index.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -106,6 +107,8 @@ export function createScene(stage, { onFrame } = {}) {
   const { clouds, cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
   const birds = addBirds(scene);
+  // sinh vật: cá heo, cá nhảy, cua, đom đóm, bướm, chim rừng (fauna/)
+  const fauna = addFauna(scene, { getVeg: () => veg && veg.group });
   // hải đăng leo được (cầu thang xoắn, phòng đèn, ban công) — va chạm + sàn đi bộ
   const lighthouse = addLighthouse(scene, { level: 'mid' });
   walker.addStatic({ segs: lighthouse.colliders.segs, circles: lighthouse.colliders.circles, zones: [lighthouse.zone] });
@@ -331,6 +334,7 @@ export function createScene(stage, { onFrame } = {}) {
     boats.setNight(nightK);
     pagoda.setNight(nightK);
     village.setNight(nightK);
+    fauna.setSun(alt, v.x);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -453,6 +457,7 @@ export function createScene(stage, { onFrame } = {}) {
     if (!QUALITY[q]) q = 'mid';
     if (q == quality) return stats;
     quality = q;
+    fauna.setLevel(q);
     const low = q == 'low',
       high = q == 'high';
     renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 2));
@@ -593,6 +598,7 @@ export function createScene(stage, { onFrame } = {}) {
       lighthouse.update(dt / 1000, lhNight);
       dive.update(dt / 1000, nightK, scene.fog.color);
       birds.update(WIND.value);
+      fauna.update(dt / 1000, WIND.value, cam.position, { px: renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)) });
       stream.update(WIND.value);
       harbor.update(WIND.value);
       mill.update(WIND.value, stream.wheelAngle, cam.position);
@@ -691,6 +697,7 @@ export function createScene(stage, { onFrame } = {}) {
       pagoda: pagoda.audio(cam),
       village: village.audio,
       falls: falls.audio(cam.position),
+      fauna: fauna.audio(p),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -772,6 +779,8 @@ export function createScene(stage, { onFrame } = {}) {
   debug.ne = ne;
   debug.honNgoc = honNgoc;
   debug.pagoda = pagoda;
+  debug.fauna = fauna;
+  debug.ctl = ctl;
   debug.camera = cam;
   debug.weather = weather;
   debug.tp = (x, z, y, tx, ty, tz) => {

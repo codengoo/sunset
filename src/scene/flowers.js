@@ -24,7 +24,7 @@ const RAD = { low: 30, mid: 52, high: 76 },
   CH = 12;
 const WALK = ISLETS.filter((I) => I.walk);
 /** mật độ hoa (cây/m²) tại (x,z,h): đỉnh núi dày, bãi hoa rải rác trên sườn và đảo */
-function density(x, z, h) {
+export function density(x, z, h) {
   const ds = Math.hypot(x - SUMMIT.x, z - SUMMIT.z);
   const patch = fbm(x * 0.045 + 3.3, z * 0.045 - 1.7);
   if (ds < 36) return (ds < 5.4 ? 0 : 6) * (0.55 + Math.max(0, patch - 0.3) * 2.4);
