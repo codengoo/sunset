@@ -176,24 +176,27 @@ function patchWater(water) {
     .replace(
       'vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;',
       // độ sâu từ bản đồ độ cao: nông -> xanh ngọc sáng, sâu -> xanh thẫm
-      `float dep=gDep(worldPosition.xz);
-      vec3 wc=mix(vec3(.07,.42,.40),waterColor,smoothstep(.4,7.5,dep));wc=mix(wc,vec3(.16,.5,.45),(1.-smoothstep(0.,1.6,dep))*.5);
+      `vec3 wc=mix(vec3(.07,.42,.40),waterColor,smoothstep(.4,7.5,dep));wc=mix(wc,vec3(.16,.5,.45),(1.-smoothstep(0.,1.6,dep))*.5);
       vec3 scatter = (max( 0.0, dot( surfaceNormal, eyeDirection ) )*.8+.2) * wc;`,
     )
-    // chỗ nông trong, thấy cát dưới đáy
-    .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, alpha*mix(.35,1.,smoothstep(-.05,2.2,dep)) );')
+    // nước nông gần như trong suốt (thấy cát + caustics dưới đáy), phần phản chiếu Fresnel vẫn giữ; mép nước mờ dần về 0
+    .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, alpha*clamp(max(mix(.08,1.,smoothstep(.1,5.,dep)),reflectance*1.25),0.,1.)*smoothstep(-.05,.35,dep) );')
     .replace(
       'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
       // độ dốc sóng lớn cộng với gợn nhỏ của normal map
-      'vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
+      'float dep=gDep(worldPosition.xz),shK=smoothstep(.4,9.,dep);vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
     )
     .replace(
       'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );',
       // vệt nắng: thùy hẹp sáng + thùy rộng lấp lánh theo gợn
       'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );{vec3 rr=normalize(reflect(-sunDirection,surfaceNormal));float dd=max(0.,dot(eyeDirection,rr));specularLight+=sunColor*(pow(dd,14.)*.35+step(.985,dd)*pow(noise.w*.5+.5,6.)*3.);}',
     )
-    .replace('float rf0 = 0.3;', 'float rf0 = 0.12;');
-  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = 0.12') || !m.fragmentShader.includes('vec3 wc='))
+    .replace(
+      'vec2 distortion = surfaceNormal.xz * ( 0.001 + 1.0 / distance ) * distortionScale;',
+      'vec2 distortion = surfaceNormal.xz * ( 0.001 + 1.0 / max( distance, mix( 24., 4., shK ) ) ) * distortionScale * mix( .2, 1., shK );',
+    )
+    .replace('float rf0 = 0.3;', 'float rf0 = mix( .03, .12, shK );');
+  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = mix(') || !m.fragmentShader.includes('max( distance') || !m.fragmentShader.includes('vec3 wc='))
     console.warn('[nước] không vá được shader Water');
   m.needsUpdate = true;
 }

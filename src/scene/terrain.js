@@ -1,6 +1,6 @@
 /* Đảo chính và các đảo xa (hải đăng: lighthouse.js) */
 import * as THREE from 'three';
-import { fbm } from './util.js';
+import { WIND, fbm } from './util.js';
 import { DIRT, LAND, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
 import * as H0 from './height.js';
 import { hBase } from './height.js';
@@ -308,10 +308,11 @@ export function detailMat(mat) {
     sh.uniforms.tSandN = TERRAIN_DETAIL.sandN;
     sh.uniforms.tWet = TERRAIN_DETAIL.wet;
     sh.uniforms.tWetN = TERRAIN_DETAIL.wetN;
+    sh.uniforms.cT = WIND;
     sh.vertexShader =
       'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader =
-      'varying vec3 vWp;uniform float dK;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN;float sK,wK,dF;\n' +
+      'varying vec3 vWp;uniform float dK,cT;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN;float sK,wK,dF;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -327,7 +328,13 @@ export function detailMat(mat) {
          vec3 sd=mix(s/sa,w/wa,wK),d=mix(g/ga,sd,sK);
          dF=dK*(1.-smoothstep(50.,240.,distance(vWp,cameraPosition)));
          diffuseColor.rgb*=mix(vec3(1.),clamp(d,.35,1.8),dF*.75);
-         diffuseColor.rgb*=mix(1.,.74,wK);}`,
+         diffuseColor.rgb*=mix(1.,.74,wK);
+         // caustics: lưới vệt sáng nhẹ chạy chậm trên cát dưới nước nông (mờ dần ra chỗ sâu và ở xa)
+         float uw=smoothstep(.05,-.3,vWp.y)*(1.-smoothstep(2.,6.,-vWp.y))*dF;
+         if(uw>.01){vec2 q=vWp.xz*1.25,q2=vWp.xz*2.1+vec2(3.1,-1.7);
+          float c1=sin(q.x+sin(q.y*.83+cT*.9)*1.4)*sin(q.y*1.13+sin(q.x*.71-cT*.8)*1.4);
+          float c2=sin(q2.x+sin(q2.y*.9-cT*1.1)*1.3)*sin(q2.y*1.07+sin(q2.x*.77+cT*.7)*1.3);
+          diffuseColor.rgb*=1.+(pow(1.-abs(c1),8.)*.6+pow(1.-abs(c2),8.)*.4)*uw*.6;}}`,
         )
         .replace(
           '#include <normal_fragment_maps>',
@@ -342,7 +349,7 @@ export function detailMat(mat) {
         )
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,wK);');
   };
-  mat.customProgramCacheKey = () => 'terrainDetail2';
+  mat.customProgramCacheKey = () => 'terrainDetail3';
   return mat;
 }
 
