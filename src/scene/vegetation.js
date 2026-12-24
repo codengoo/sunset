@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { isClear, landPt } from './route.js';
 import { CAM0, IC, ISLETS, hAt, meshH, slope } from './terrain.js';
-const WALK_ISLETS = ISLETS.filter((I) => I.walk);
+const SW_ISLET = ISLETS.find((I) => I.id == 'sw');
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm, foliage, windy } from './util.js';
@@ -404,7 +404,7 @@ const SPECIES = [
     sway: 0.2,
   },
 ];
-/* Hai đảo nối cầu: thêm cây (dùng chung hình cây với các loài trên đảo chính; hạt giống riêng, không đổi bố cục đảo chính) */
+/* Đảo nhỏ tây nam (nối cầu gỗ): thêm cây (dùng chung hình cây với các loài trên đảo chính; hạt giống riêng, không đổi bố cục đảo chính) */
 for (const [base, n, band] of [
   ['spruce', 70, [10, 60]],
   ['pine', 40, [14, 60]],
@@ -421,7 +421,7 @@ for (const [base, n, band] of [
     ...S,
     key: base + 'I',
     geo: base,
-    n,
+    n: Math.ceil(n * 0.3), // trước chia 30% đảo nhỏ / 70% đảo lớn tây bắc (đã xoá): giữ mật độ đảo nhỏ
     band,
     area: 'islets',
     minCam: 0.01,
@@ -483,7 +483,7 @@ function layout() {
       let x, z;
       if (S.pos) [x, z] = S.pos(K);
       else if (S.area == 'islets') {
-        const I = WALK_ISLETS[K.rng() < 0.3 ? 0 : 1];
+        const I = SW_ISLET;
         x = I.x + K.r(-I.r, I.r);
         z = I.z + K.r(-I.r, I.r);
       } else if (S.area == 'big') {

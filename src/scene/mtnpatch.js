@@ -12,7 +12,7 @@ import { addSpeciesArea } from './vegetation.js';
 import { MOSSY, instanced } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 
-const I = ISLETS[2]; // Đảo núi lớn
+const I = ISLETS.find((q) => q.id == 'mtn'); // Đảo núi lớn
 const B = CC.B;
 const CSTEP = (2.4 * I.r) / I.seg, // ô lưới thô
   CX0 = I.x - 1.2 * I.r,

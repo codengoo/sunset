@@ -1,9 +1,8 @@
 /* Biển (Water + normal map tự sinh) và bọt sóng vỗ bờ */
 import * as THREE from 'three';
 import { Water } from 'three/examples/jsm/objects/Water.js';
-import { IC, hAt } from './terrain.js';
+import { seabedAt } from './terrain.js';
 import { NOISE_GLSL, WIND } from './util.js';
-import { LAND } from './route.js';
 
 /** Normal map sinh thủ công, lát gạch liền mạch */
 export function waterNormals(N = 256) {
@@ -49,37 +48,102 @@ export function waterNormals(N = 256) {
   return t;
 }
 
-/* Bản đồ độ sâu quanh đảo (dùng chung cho bọt sóng và để sóng Gerstner lặng dần vào bờ) */
-const HM = 256,
-  HX = IC.x,
-  HZ = IC.y,
-  HS = 540;
-/* bản đồ thứ hai quanh bãi đáp cầu đá trên đảo đông bắc */
-const H2 = { x: LAND.x + LAND.ix * 30, z: LAND.z + LAND.iz * 30, s: 640 };
+/* Bản đồ độ sâu quanh đảo (dùng chung cho màu nước, độ trong, bọt sóng và để sóng Gerstner lặng dần vào bờ).
+ * Đáy biển thật ở xa bờ chỉ sâu 2–4m (và ngoài lưới địa hình không có đáy), nên độ sâu "nhìn thấy" của nước
+ * tăng theo khoảng cách tới bờ (~8m khi cách bờ 60m) và lên đủ 8m ở 45m sát mép bản đồ: khớp với biển sâu
+ * bên ngoài (8m), không lộ đường biên ô vuông khi nhìn từ trên cao. */
+const HM = 320,
+  // ô quanh đảo chính, gồm cả đảo nhỏ tây nam và đầu cầu đá ở bờ bắc
+  HX = 75,
+  HZ = 30,
+  HS = 640;
+/* ô thứ hai phủ trọn Đảo đông bắc (bãi đáp cầu đá + bờ quanh đảo) */
+const H2 = { x: 430, z: -720, s: 780 };
 const HM_TEX = {};
+const DEEP = 8,
+  SHORE_K = 0.16, // m sâu thêm mỗi m cách bờ (sau 10m đầu)
+  EDGE = 45; // m: dải sát mép bản đồ kéo dần về biển sâu
 function depthMap(cx = HX, cz = HZ, span = HS) {
   const key = cx + ',' + cz + ',' + span;
   if (HM_TEX[key]) return HM_TEX[key];
-  const hmData = new Uint8Array(HM * HM * 4);
-  for (let j = 0; j < HM; j++)
-    for (let i = 0; i < HM; i++) {
-      const x = cx + (i / (HM - 1) - 0.5) * span,
-        z = cz + (j / (HM - 1) - 0.5) * span,
-        h = hAt(x, z);
-      const v = Math.round(THREE.MathUtils.clamp((h + 8) / 12, 0, 1) * 255),
-        o = (j * HM + i) * 4;
-      hmData[o] = hmData[o + 1] = hmData[o + 2] = v;
+  const N = HM,
+    cell = span / (N - 1),
+    dep = new Float32Array(N * N),
+    dist = new Float32Array(N * N),
+    cov = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const k = j * N + i,
+        h = seabedAt(cx + (i / (N - 1) - 0.5) * span, cz + (j / (N - 1) - 0.5) * span);
+      // chỗ không có lưới đáy biển nào: coi như biển sâu (nước đục, không nhìn xuyên vào khoảng trống)
+      dep[k] = h == null ? DEEP : -h;
+      dist[k] = h != null && h > 0 ? 0 : 1e9;
+      cov[k] = h == null ? 0 : 1e9;
+    }
+  chamfer(dist, N);
+  chamfer(cov, N); // khoảng cách tới mép lưới đáy biển gần nhất
+  const hmData = new Uint8Array(N * N * 4),
+    ss = (a, b, x) => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      // R: độ sâu "nhìn thấy" (màu nước, độ trong); G: độ sâu thật (độ cao sóng, bọt sóng); cả hai về 8m sát mép
+      let d = dep[k],
+        dt = d;
+      if (d > 0) {
+        const e = Math.max(ss(EDGE, 4, Math.min(i, j, N - 1 - i, N - 1 - j) * cell), ss(18, 3, cov[k] * cell));
+        d = Math.max(d, Math.max(0, dist[k] * cell - 10) * SHORE_K);
+        d += (DEEP - d) * e;
+        dt += (DEEP - Math.min(dt, DEEP)) * e;
+      }
+      const enc = (x) => Math.round(THREE.MathUtils.clamp((8 - x) / 12, 0, 1) * 255),
+        o = k * 4;
+      hmData[o] = enc(d);
+      hmData[o + 1] = hmData[o + 2] = enc(dt);
       hmData[o + 3] = 255;
     }
-  const t = (HM_TEX[key] = new THREE.DataTexture(hmData, HM, HM, THREE.RGBAFormat));
+  const t = (HM_TEX[key] = new THREE.DataTexture(hmData, N, N, THREE.RGBAFormat));
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
+/** khoảng cách (đơn vị ô) tới ô 0 gần nhất: chamfer 2 lượt */
+function chamfer(dist, N) {
+  const D1 = 1,
+    D2 = Math.SQRT2;
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      let d = dist[k];
+      if (i > 0) d = Math.min(d, dist[k - 1] + D1);
+      if (j > 0) {
+        d = Math.min(d, dist[k - N] + D1);
+        if (i > 0) d = Math.min(d, dist[k - N - 1] + D2);
+        if (i < N - 1) d = Math.min(d, dist[k - N + 1] + D2);
+      }
+      dist[k] = d;
+    }
+  for (let j = N - 1; j >= 0; j--)
+    for (let i = N - 1; i >= 0; i--) {
+      const k = j * N + i;
+      let d = dist[k];
+      if (i < N - 1) d = Math.min(d, dist[k + 1] + D1);
+      if (j < N - 1) {
+        d = Math.min(d, dist[k + N] + D1);
+        if (i < N - 1) d = Math.min(d, dist[k + N + 1] + D2);
+        if (i > 0) d = Math.min(d, dist[k + N - 1] + D2);
+      }
+      dist[k] = d;
+    }
+}
 /** độ sâu (m) từ hai bản đồ: quanh đảo chính, quanh bãi đáp đảo đông bắc; ngoài cả hai: sâu 8m */
 const DEP_GLSL = `uniform sampler2D gHM,gHM2;uniform vec3 gOrg,gOrg2;uniform float gSpan,gSpan2;
-float gDep(vec2 p){vec2 uv=(p-gOrg.xz)/gSpan+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return -(texture2D(gHM,uv).r*12.-8.);
- uv=(p-gOrg2.xz)/gSpan2+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return -(texture2D(gHM2,uv).r*12.-8.);return 8.;}`;
+vec2 gDep2(vec2 p){vec2 uv=(p-gOrg.xz)/gSpan+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return 8.-texture2D(gHM,uv).rg*12.;
+ uv=(p-gOrg2.xz)/gSpan2+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return 8.-texture2D(gHM2,uv).rg*12.;return vec2(8.);}
+float gDep(vec2 p){return gDep2(p).x;}`;
 
 /** Lưới cực trong mặt phẳng XY: dày ở tâm (đi theo máy quay), thưa dần ra tới 30km */
 export function polarGrid(rings, segs) {
@@ -135,8 +199,9 @@ const GW = WAVES.map(([deg, L, A, Q]) => {
 const GERST = `#define NW ${WAVES.length}
 uniform vec4 gW[NW];uniform vec2 gQ[NW];uniform float gT,gCount,gAmp;uniform vec3 gCam;
 ${DEP_GLSL}
-float gFade(vec2 p){float dep=gDep(p);
- return gAmp*smoothstep(.3,6.,dep)*(1.-smoothstep(500.,3500.,distance(p,gCam.xz)));}
+float gFade(vec2 p){vec2 dd=gDep2(p);
+ // sóng lớn dần ra khơi; trên bãi cạn (độ sâu thật nhỏ) vẫn lặng để đáy không nhô qua bụng sóng
+ return gAmp*smoothstep(.3,6.,dd.x)*smoothstep(.2,2.5,dd.y)*(1.-smoothstep(500.,3500.,distance(p,gCam.xz)));}
 vec3 gerst(vec2 p,float f,out vec3 n){vec3 d=vec3(0.);n=vec3(0.,1.,0.);
  for(int i=0;i<NW;i++){if(float(i)>=gCount)break;vec4 w=gW[i];float A=w.w*f,Q=gQ[i].x,ph=w.z*(dot(w.xy,p)-gQ[i].y*gT);
   float c=cos(ph),s=sin(ph);d.x+=Q*A*w.x*c;d.z+=Q*A*w.y*c;d.y+=A*s;n.x-=w.x*w.z*A*c;n.z-=w.y*w.z*A*c;n.y-=Q*w.z*A*s;}
@@ -240,7 +305,7 @@ export function addSurf(scene) {
        * Dựng đỉnh ở chỗ nông, vỡ thành vạch bọt (0.1–1.5m nước, như sóng cao ~0.6m), bọt ren phía sau, nước tràn lên cát rồi rút cùng nhịp */
       vertexShader: `uniform sampler2D hMap;uniform vec3 org;uniform float span,uTime;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
  float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
- void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).r*12.-8.;vDepth=-h;
+ void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).g*12.-8.;vDepth=-h;
   float f=fract(wph(w.xz,vDepth)/6.2832);
   float crest=pow(f,5.)*smoothstep(.1,.7,vDepth)*(1.-smoothstep(1.1,1.9,vDepth));
   w.y=.05+crest*.38;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,

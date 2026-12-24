@@ -288,9 +288,9 @@ export function addBirds(scene) {
       const a = t * 0.075;
       return out.set(CAM0.x - 62 + Math.cos(a) * 38, CAM0.y + 14 + Math.sin(t * 0.13) * 5, CAM0.z + Math.sin(a) * 58);
     }
-    // đàn thứ hai lượn vòng quanh đảo lớn phía tây bắc
-    const a = -t * 0.07 + 2;
-    return out.set(-220 + Math.cos(a) * 150, 55 + Math.sin(t * 0.2) * 10, -200 + Math.sin(a) * 120);
+    // đàn thứ hai lượn vòng quanh đảo nhỏ phía tây nam (ngoài bờ đảo chính)
+    const a = -t * 0.09 + 2;
+    return out.set(-120 + Math.cos(a) * 85, 30 + Math.sin(t * 0.2) * 6, 170 + Math.sin(a) * 70);
   }
   function update(t) {
     for (let i = 0; i < GB; i++) {

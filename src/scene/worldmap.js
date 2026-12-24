@@ -9,7 +9,7 @@ import { MILL } from './stream.js';
 import { PIER } from './props.js';
 import { MAP, bakeMap, colorH } from './mapdata.js';
 
-export const ISLE_NAMES = ['Đảo nhỏ tây nam', 'Đảo lớn tây bắc', 'Đảo núi lớn (tây nam xa)', 'Đảo xa phía tây', 'Đảo đông bắc'];
+export const ISLE_NAMES = { sw: 'Đảo nhỏ tây nam', mtn: 'Đảo núi lớn (tây nam xa)', west: 'Đảo xa phía tây', ne: 'Đảo đông bắc' };
 
 /** Độ cao toàn thế giới: đảo chính + mọi đảo (kể cả đảo xa chưa đi bộ được) */
 function worldH(x, z) {
@@ -20,7 +20,7 @@ function worldH(x, z) {
 
 export async function worldMap({ px = 1600 } = {}) {
   // khung bao mọi đảo (+ lề)
-  const isles = [{ x: IC.x, z: IC.y, r: 200, name: 'Đảo chính' }, ...ISLETS.map((I, i) => ({ x: I.x, z: I.z, r: I.r * 1.2, name: ISLE_NAMES[i] }))];
+  const isles = [{ x: IC.x, z: IC.y, r: 200, name: 'Đảo chính' }, ...ISLETS.map((I, i) => ({ x: I.x, z: I.z, r: I.r * 1.2, name: ISLE_NAMES[I.id] }))];
   let x0 = Infinity,
     x1 = -Infinity,
     z0 = Infinity,
@@ -180,7 +180,6 @@ export async function worldMap({ px = 1600 } = {}) {
   pin((BIG.A.x + BIG.B.x) / 2, (BIG.A.z + BIG.B.z) / 2, 'Cầu đá vòm', '#a08050', 8);
   for (const [B, n] of [
     [BRIDGES[0], 'Cầu gỗ (đảo nhỏ)'],
-    [BRIDGES[1], 'Cầu gỗ (đảo lớn)'],
   ])
     pin((B.A.x + B.B.x) / 2, (B.A.z + B.B.z) / 2, n, '#b8875a', -8, 'right');
   {

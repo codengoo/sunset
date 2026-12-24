@@ -295,7 +295,7 @@ export function areaAt(x, z, feet) {
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
   if (Math.hypot(x - 150, z) > 185 && isletsAt(x, z) > -0.5) {
     const I = ISLETS.filter((q) => q.walk).sort((a, b) => Math.hypot(x - a.x, z - a.z) / a.r - Math.hypot(x - b.x, z - b.z) / b.r)[0];
-    return I === ISLETS[0] ? 'Đảo nhỏ tây nam' : I === ISLETS[1] ? 'Đảo lớn tây bắc' : 'Đảo đông bắc';
+    return I.id == 'sw' ? 'Đảo nhỏ tây nam' : 'Đảo đông bắc';
   }
   const R = routeAt(x, z);
   if (R && pathDist(x, z) < R.width / 2 + 1.2) return R.type == STREAM ? 'Bên suối' : R.type == DIRT ? 'Đường mòn' : 'Đường đá';

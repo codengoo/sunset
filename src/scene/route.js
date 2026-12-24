@@ -271,7 +271,7 @@ const DEFS = [
       [241.5, 0],
     ],
   },
-  // nhánh ra đầu cầu sang đảo nhỏ (tây nam) và đảo lớn (tây bắc)
+  // nhánh ra đầu cầu sang đảo nhỏ (tây nam)
   {
     type: DIRT,
     width: 1.3,
@@ -281,17 +281,6 @@ const DEFS = [
       [21, 50],
       [14, 56],
       [8, 60.5],
-    ],
-  },
-  {
-    type: DIRT,
-    width: 1.3,
-    cut: 0.2,
-    pts: [
-      [18, -48],
-      [15, -58],
-      [11, -68],
-      [8, -76],
     ],
   },
   // cầu đá vòm sang Đảo xa đông bắc: từ vòng thấp xuống đầu cầu ở bờ bắc

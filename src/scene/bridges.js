@@ -1,4 +1,4 @@
-/* Hai cầu gỗ dài (kiểu cầu giàn trên cọc) nối đảo chính với đảo nhỏ phía tây nam và đảo lớn phía tây bắc.
+/* Cầu gỗ dài (kiểu cầu giàn trên cọc) nối đảo chính với đảo nhỏ phía tây nam.
  * Mặt cầu hơi vồng ở giữa (~4.5m trên mặt biển), hai đầu chạm đất; cọc đôi mỗi 4.5m có giằng chéo, dầm dọc,
  * ván sàn (Weathered Planks), lan can (Raw Plank Wall dãi nắng). Đi bộ được từ đầu này sang đầu kia. */
 import * as THREE from 'three';
@@ -25,7 +25,7 @@ function span(sx, sz, I) {
     B = { x: sx + ux * tB, z: sz + uz * tB };
   return { A, B, ux, uz, L: tB - tA };
 }
-export const BRIDGES = [span(8, 60.5, ISLETS[0]), span(8, -76, ISLETS[1])].map((b, i) => {
+export const BRIDGES = [span(8, 60.5, ISLETS.find((q) => q.id == 'sw'))].map((b, i) => {
   const yA = hAt(b.A.x, b.A.z) + 0.12,
     yB = hAt(b.B.x, b.B.z) + 0.12,
     mid = 4.6;
@@ -171,7 +171,7 @@ export function addBridges(scene, { level = 'mid' } = {}) {
       surf: 'wood',
     });
   }
-  // cầu đá vòm lớn sang đảo lớn tây bắc
+  // cầu đá vòm lớn sang Đảo đông bắc
   const big = addBigBridge(scene, { level });
   scene.remove(big.group);
   group.add(big.group);

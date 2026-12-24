@@ -13,11 +13,10 @@ export const PLAT = H0.PLAT;
  * Đảo xa đông bắc: giữ "bản thiết kế" cũ (tâm 500,-900, r 300) nhưng dời lại gần ~190m theo phương tới đảo chính
  * và nâng cao gấp 1.6 (đỉnh ~160m); nối cầu đá vòm từ đảo chính, đi bộ được (lưới chi tiết, cây, cỏ, đá quanh bãi đáp). */
 export const ISLETS = [
-  { x: -120, z: 170, r: 55, H: 15, seed: 1.3, seg: 110, walk: true },
-  { x: -220, z: -200, r: 120, H: 42, seed: 3.1, seg: 190, walk: true },
-  { x: -1500, z: 900, r: 520, H: 190, seed: 7.7, seg: 96 },
-  { x: -2600, z: -80, r: 380, H: 110, seed: 5.2, seg: 96 },
-  { x: 430, z: -720, r: 300, H: 144, k: 1, hk: 1.6, x0: 500, z0: -900, r0: 300, H0: 90, seed: 9.4, seg: 300, walk: true, big: true },
+  { id: 'sw', x: -120, z: 170, r: 55, H: 15, seed: 1.3, seg: 110, walk: true },
+  { id: 'mtn', x: -1500, z: 900, r: 520, H: 190, seed: 7.7, seg: 96 },
+  { id: 'west', x: -2600, z: -80, r: 380, H: 110, seed: 5.2, seg: 96 },
+  { id: 'ne', x: 430, z: -720, r: 300, H: 144, k: 1, hk: 1.6, x0: 500, z0: -900, r0: 300, H0: 90, seed: 9.4, seg: 300, walk: true, big: true },
 ];
 /** Độ cao đảo I tại (x,z) (âm ngoài bờ; vành ngoài chìm sâu để không lộ mép lưới vuông dưới nước) */
 export function isletH(I, x, z) {
@@ -31,8 +30,9 @@ export function isletH(I, x, z) {
   const n = fbm((x / r) * 2.2 + seed, (z / r) * 2.2 - seed),
     rid = 1 - Math.abs(fbm((x / r) * 4 - seed, (z / r) * 4 + seed) * 2 - 1);
   const dd = Math.min(1, d * (0.85 + 0.4 * fbm(x / r + seed * 2, z / r)));
-  const e = Math.max(Math.abs(x - cx), Math.abs(z - cz)) / (r * 1.2),
-    rim = Math.min(1, Math.max(0, (e - 0.72) / 0.28));
+  // vành chìm theo bán kính (trước theo ô vuông của lưới): bãi cạn quanh đảo tròn, góc ô vuông chìm sâu, không lộ hình vuông
+  const er = Math.hypot(x - cx, z - cz) / (r * 1.2),
+    rim = Math.min(1, Math.max(0, (er - 0.72) / 0.28));
   return Math.pow(Math.max(0, 1 - dd * dd), 1.6) * H * (0.35 + 0.8 * n + 0.35 * rid) - H * 0.05 - rim * rim * (3 - 2 * rim) * H * 0.25;
 }
 /** Bãi đáp đầu cầu trên Đảo xa đông bắc: dải cát thoải ra biển (dốc ~10%), lên dần thành thềm cỏ rồi nhập vào sườn núi */
@@ -140,6 +140,16 @@ function gridH(x, z) {
     hd = GH[j * GN + i + 1];
   // PlaneGeometry chia ô theo đường chéo b–d
   return Math.max(hi, u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v));
+}
+/** Độ cao đáy biển thật sự có lưới vẽ tại (x,z) (lưới đảo chính hoặc lưới vuông của một đảo); null nếu không có lưới nào */
+export function seabedAt(x, z) {
+  let h = x >= GX0 && z >= GZ0 && x <= GX0 + TS && z <= GZ0 + TS ? hAt(x, z) : null;
+  for (const I of ISLETS)
+    if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) {
+      const v = isletH(I, x, z);
+      h = h == null ? v : Math.max(h, v);
+    }
+  return h;
 }
 export const slope = (x, z, h) => Math.abs(hAt(x + 1, z) - h) + Math.abs(hAt(x, z + 1) - h);
 
