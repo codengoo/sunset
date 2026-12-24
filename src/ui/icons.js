@@ -36,6 +36,7 @@ import buildingBridge from '@tabler/icons/outline/building-bridge-2.svg?raw';
 import buildingWarehouse from '@tabler/icons/outline/building-warehouse.svg?raw';
 import bolt from '@tabler/icons/outline/bolt.svg?raw';
 import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
+import aerialLift from '@tabler/icons/outline/aerial-lift.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -75,6 +76,7 @@ const RAW = {
   'building-warehouse': buildingWarehouse,
   'bolt': bolt,
   'door-exit': doorExit,
+  'aerial-lift': aerialLift,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

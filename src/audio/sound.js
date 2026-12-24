@@ -368,6 +368,55 @@ export function createSound() {
     lastCreak = null,
     gurgleT = 0;
 
+  /* Cáp treo: tiếng máy + bánh xe dẫn cáp ở ga (ù trầm), gió + cáp rít khi ngồi cabin, tiếng lạch cạch qua cụm puly ở cột */
+  const ccHum = ctx.createOscillator(),
+    ccHumF = ctx.createBiquadFilter(),
+    ccHumG = ctx.createGain();
+  ccHum.type = 'sawtooth';
+  ccHum.frequency.value = 49;
+  ccHumF.type = 'lowpass';
+  ccHumF.frequency.value = 220;
+  ccHumG.gain.value = 0;
+  ccHum.connect(ccHumF).connect(ccHumG).connect(master);
+  ccHum.start();
+  const ccRum = ctx.createBiquadFilter(),
+    ccRumG = ctx.createGain();
+  ccRum.type = 'lowpass';
+  ccRum.frequency.value = 160;
+  ccRumG.gain.value = 0;
+  noise().connect(ccRum).connect(ccRumG).connect(master);
+  const ccWind = ctx.createBiquadFilter(),
+    ccWindG = ctx.createGain();
+  ccWind.type = 'bandpass';
+  ccWind.frequency.value = 650;
+  ccWind.Q.value = 0.6;
+  ccWindG.gain.value = 0;
+  noise().connect(ccWind).connect(ccWindG).connect(master);
+  const ccHiss = ctx.createBiquadFilter(),
+    ccHissG = ctx.createGain();
+  ccHiss.type = 'bandpass';
+  ccHiss.frequency.value = 2600;
+  ccHiss.Q.value = 2.5;
+  ccHissG.gain.value = 0;
+  noise().connect(ccHiss).connect(ccHissG).connect(master);
+  // lạch cạch: nhiễu dải trung, điều biên bằng xung vuông ~11Hz (bánh puly lần lượt)
+  const ccClk = ctx.createBiquadFilter(),
+    ccClkAm = ctx.createGain(),
+    ccClkG = ctx.createGain(),
+    ccLfo = ctx.createOscillator(),
+    ccLfoG = ctx.createGain();
+  ccClk.type = 'bandpass';
+  ccClk.frequency.value = 420;
+  ccClk.Q.value = 1.2;
+  ccClkAm.gain.value = 0.5;
+  ccLfo.type = 'square';
+  ccLfo.frequency.value = 11;
+  ccLfoG.gain.value = 0.5;
+  ccLfo.connect(ccLfoG).connect(ccClkAm.gain);
+  ccLfo.start();
+  ccClkG.gain.value = 0;
+  noise().connect(ccClk).connect(ccClkAm).connect(ccClkG).connect(master);
+
   let nextGull = ctx.currentTime + 3,
     nextChirp = ctx.currentTime + 2,
     on = false;
@@ -444,6 +493,18 @@ export function createSound() {
       lastPaddle = pad;
       lastCreak = cr;
       millSnd.update(s, s.mill);
+    }
+    if (s.cable) {
+      const c = s.cable,
+        nearSt = clamp(1 - c.station / 70, 0, 1),
+        sp = clamp(c.speed / 7, 0, 3);
+      set(ccHumG.gain, 0.05 * nearSt * nearSt + 0.03 * c.ride * c.inStation, 0.3);
+      set(ccRumG.gain, 0.35 * nearSt * nearSt + 0.08 * c.ride, 0.3);
+      set(ccWindG.gain, c.ride * (1 - c.inStation) * (0.1 + 0.12 * Math.min(1, sp)) * (0.8 + 0.4 * gust), 0.4);
+      set(ccWind.frequency, 500 + 300 * gust + 150 * Math.min(1, sp), 0.4);
+      set(ccHissG.gain, (c.ride * 0.025 + 0.02 * nearSt) * Math.min(1.5, sp + nearSt), 0.3);
+      set(ccClkG.gain, c.ride * ss(-c.tower, -16, -4) * 0.6 + c.swing * c.ride * 0.5, 0.08);
+      ccLfo.frequency.setTargetAtTime(6 + 6 * Math.min(2, sp), now, 0.2);
     }
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);

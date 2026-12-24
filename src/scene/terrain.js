@@ -79,10 +79,14 @@ function hMain(x, z) {
   }
   return h;
 }
-/** Độ cao địa hình (đảo chính + hai đảo nối cầu) */
+/** Mặt đất thêm do module khác dựng (vd. ô lưới chi tiết quanh ga cáp treo trên Đảo núi lớn): f(x,z) -> độ cao, -99 nếu ngoài */
+export const EXTRA_GROUND = [];
+/** Độ cao địa hình (đảo chính + hai đảo nối cầu + mặt đất thêm) */
 export function hAt(x, z) {
   const h = hMain(x, z);
-  return Math.max(h, isletsAt(x, z));
+  let m = Math.max(h, isletsAt(x, z));
+  for (const f of EXTRA_GROUND) m = Math.max(m, f(x, z));
+  return m;
 }
 
 /* Lưới địa hình: dùng chung cho mesh và cho meshH() (độ cao đúng theo tam giác đã dựng) */
@@ -296,7 +300,7 @@ export const TERRAIN_DETAIL = {
 };
 /* Mặt đất: vân texture CC0 nhân lên màu đỉnh; cát khô sáng / cát ướt sẫm và bóng hơn ở dải 0–0.9m (sóng tràn tới),
  * vân gợn cát (normal map + gợn sóng thủ tục vuông góc hướng gió), chuyển sang cỏ mềm theo nhiễu */
-function detailMat(mat) {
+export function detailMat(mat) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.dK = TERRAIN_DETAIL.k;
     sh.uniforms.tGrass = TERRAIN_DETAIL.grass;

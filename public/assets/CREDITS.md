@@ -79,3 +79,16 @@ Tự làm (không phải tài nguyên tải về):
 - Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá, sương ở thác.
 - Đồng hồ đo trong nhà máy phát điện: dựng bằng code (Retro Multimeter của Poly Haven không nén meshopt được).
 - Nội thất nhà máy phát điện (src/scene/mill.js): bánh răng, máy phát, dây đai, cáp, bảng điện dựng bằng code, phủ texture CC0 ở trên (Old Wood Floor: sàn; Raw Plank Wall: xà, kèo, bánh răng gỗ, ván bảng điện; Weathered Planks: ván lót mái; Green Metal Rust: vỏ gang; Metal 035: cuộn dây đồng, đồng hồ; Rusty Metal 02: trục thép; Fabric 061: dây đai vải bố, vỏ cáp). Bàn, ê-tô, mỏ lết, búa, cưa, bóng đèn, thùng gỗ, can: model Poly Haven ở trên. Âm máy chạy: tổng hợp WebAudio (src/audio/millSound.js).
+
+Cáp treo vượt biển sang Đảo núi lớn (src/scene/cablecar.js, mtnpatch.js; texture WebP 1024+512, ARM ghép từ Roughness/Metalness cho ambientCG):
+- Metal Plate (bậc / sàn lưới thép sàn công tác cột) — Rob Tuytel — https://polyhaven.com/a/metal_plate — CC0 1.0
+- Metal Plate 02 (cột thép dàn vượt biển) — Rob Tuytel — https://polyhaven.com/a/metal_plate_02 — CC0 1.0
+- Blue Metal Plate (vỏ động cơ / hộp số trong ga) — Rob Tuytel — https://polyhaven.com/a/blue_metal_plate — CC0 1.0
+- Concrete Wall 008 (bệ ga, móng cột, bệ máy) — Rob Tuytel — https://polyhaven.com/a/concrete_wall_008 — CC0 1.0
+- Concrete Floor Worn 001 (sàn chờ, làn cabin, vạch sơn) — Rob Tuytel — https://polyhaven.com/a/concrete_floor_worn_001 — CC0 1.0
+- Box Profile Metal Sheet (mái tôn ga) — Rob Tuytel — https://polyhaven.com/a/box_profile_metal_sheet — CC0 1.0
+- Metal 032 (khung thép ga, lan can, bánh xe dẫn cáp, tay treo + khung kính cabin) — ambientCG — https://ambientcg.com/view?id=Metal032 — CC0 1.0
+- Painted Metal 004 (vỏ cabin sơn đỏ) — ambientCG — https://ambientcg.com/view?id=PaintedMetal004 — CC0 1.0
+- Metal 027 (ghế + sàn trong cabin) — ambientCG — https://ambientcg.com/view?id=Metal027 — CC0 1.0
+- Rope 001 (cáp thép xoắn, khử màu) — ambientCG — https://ambientcg.com/view?id=Rope001 — CC0 1.0
+- Surface Imperfections 003 (vết bẩn / độ nhám kính cabin, kính lan can) — ambientCG — https://ambientcg.com/view?id=SurfaceImperfections003 — CC0 1.0

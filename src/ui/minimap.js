@@ -109,6 +109,23 @@ export function createMinimap({ root, store, scene }) {
     // mốc: icon đứng thẳng trên nền tròn tối
     const cr = Math.cos(rot),
       sr = Math.sin(rot);
+    // đường vẽ đè (tuyến cáp treo): theo toạ độ thế giới, cùng phép xoay với nền
+    for (const Ln of data.LINES || []) {
+      ctx.beginPath();
+      Ln.pts.forEach((q, i) => {
+        const wx = (q.x - p.x) * k,
+          wz = (q.z - p.z) * k;
+        ctx[i ? 'lineTo' : 'moveTo'](R + wx * cr - wz * sr, R + wx * sr + wz * cr);
+      });
+      ctx.setLineDash(Ln.dash || []);
+      ctx.strokeStyle = 'rgba(20,16,12,.55)';
+      ctx.lineWidth = Ln.w + 1.4;
+      ctx.stroke();
+      ctx.strokeStyle = Ln.col;
+      ctx.lineWidth = Ln.w;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const placed = [];
     for (const L of data.LANDMARKS) {
       const wx = (L.x - p.x) * k,

@@ -352,6 +352,18 @@ const DEFS = [
       [178.6, -65.7],
     ],
   },
+  // nhánh từ đường mòn chính (sườn tây nam) lên lối vào sau ga cáp treo (cablecar.js)
+  {
+    type: DIRT,
+    width: 1.5,
+    cut: 0.12,
+    pts: [
+      [70.3, 62.3],
+      [66.5, 66],
+      [62.6, 69.4],
+      [59.6, 71.6],
+    ],
+  },
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 

@@ -445,6 +445,15 @@ for (const [base, n, band] of [
   SPECIES.push({ ...S, key: base + 'B', geo: base, n, band, area: 'big', minCam: 0.01 });
 }
 
+/** Thêm khu trồng cây ngoài đảo chính (gọi trước lần dựng thực vật đầu tiên):
+ *  [{ base: loài gốc, key, n, band: [hMin, hMax], pos: (K) => [x, z] }] — cùng hình học / vật liệu với loài gốc */
+export function addSpeciesArea(list) {
+  for (const a of list) {
+    const S = SPECIES.find((x) => x.key == a.base);
+    if (S && !SPECIES.some((x) => x.key == a.key)) SPECIES.push({ ...S, key: a.key, geo: S.geo || a.base, n: a.n, band: a.band, pos: a.pos, area: 'extra', minCam: 0.01 });
+  }
+}
+
 /* ---- Bố cục cố định: danh sách vị trí cho mức Cao, mức thấp hơn lấy phần đầu ---- */
 let LAYOUT = null;
 function layout() {
@@ -472,7 +481,8 @@ function layout() {
       max = Math.ceil(S.n * QUALITY.high.count);
     for (let i = 0; i < max * 60 && list.length < max; i++) {
       let x, z;
-      if (S.area == 'islets') {
+      if (S.pos) [x, z] = S.pos(K);
+      else if (S.area == 'islets') {
         const I = WALK_ISLETS[K.rng() < 0.3 ? 0 : 1];
         x = I.x + K.r(-I.r, I.r);
         z = I.z + K.r(-I.r, I.r);

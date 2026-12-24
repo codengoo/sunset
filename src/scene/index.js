@@ -24,6 +24,8 @@ import { BARN_MODELS, addBarn } from './barn.js';
 import { PEACH_TRUNKS, addPeach } from './peach.js';
 import { TERRAIN_DETAIL } from './terrain.js';
 import { addSurf, addWater, polarGrid } from './water.js';
+import { addMountainPatch, addMountainProps } from './mtnpatch.js';
+import { addCableCar } from './cablecar.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -92,6 +94,10 @@ export function createScene(stage, { onFrame } = {}) {
   let peach = null;
   scene.fog = new THREE.FogExp2(0x000000, 0.00032);
   addIslets(scene);
+  // Đảo núi lớn: ô lưới chi tiết quanh ga cáp treo; cáp treo vượt biển (2 ga, cột, cabin) — va chạm + sàn ga
+  addMountainPatch(scene);
+  const cable = addCableCar(scene, { level: 'mid', hud: stage });
+  walker.addStatic({ segs: cable.colliders.segs, circles: cable.colliders.circles, zones: cable.zones });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -234,6 +240,7 @@ export function createScene(stage, { onFrame } = {}) {
     tunnel.setNight(1 - ss(alt, -6, 1));
     nightK = 1 - ss(alt, -6, 1);
     bridges.setNight(nightK);
+    cable.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -247,7 +254,8 @@ export function createScene(stage, { onFrame } = {}) {
   const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01', ...DRESS_MODELS, ...BARN_MODELS];
   let models = null,
     props = null,
-    dressing = null;
+    dressing = null,
+    mtnProps = null;
   function buildProps() {
     if (!models) return;
     if (props) {
@@ -261,6 +269,11 @@ export function createScene(stage, { onFrame } = {}) {
     }
     dressing = addDressing(scene, models, quality);
     mill.setModels(models);
+    if (mtnProps) {
+      scene.remove(mtnProps.group);
+      mtnProps.group.traverse((o) => o.isInstancedMesh && o.dispose());
+    }
+    mtnProps = addMountainProps(scene, models, quality);
     // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
     scene.remove(tunnel.group);
     tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
@@ -274,7 +287,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -425,12 +438,28 @@ export function createScene(stage, { onFrame } = {}) {
       // nội suy/giảm chấn theo thời gian thực (không phụ thuộc FPS)
       const k60 = dt / 16.667;
       ctl.dampingFactor = 1 - Math.pow(1 - 0.06, k60);
-      if (walker.active) walker.update(dt / 1000);
-      else if (goal) {
+      // cáp treo chạy + lên / xuống cabin; đang ngồi cabin thì máy quay theo cabin (chuột vẫn nhìn quanh)
+      const riding = cable.update(dt / 1000, cam, walker);
+      if (walker.active) {
+        if (!riding) walker.update(dt / 1000);
+      } else if (goal) {
         const a = 1 - Math.pow(1 - 0.08, k60);
         cam.position.lerp(goal.pos, a);
         ctl.target.lerp(goal.tgt, a);
         if (cam.position.distanceTo(goal.pos) < 0.05) goal = null;
+      }
+      // bóng đổ theo người khi ở xa đảo chính (ga / đảo núi bên kia, trên cabin)
+      {
+        const far = Math.hypot(cam.position.x - IC.x, cam.position.z - IC.y) > 240,
+          tx = far ? Math.round(cam.position.x / 16) * 16 : IC.x,
+          tz = far ? Math.round(cam.position.z / 16) * 16 : 0,
+          T = sunL.target.position;
+        if (tx != T.x || tz != T.z) {
+          sunL.position.x += tx - T.x;
+          sunL.position.z += tz - T.z;
+          T.set(tx, 0, tz);
+          sunL.target.updateMatrixWorld();
+        }
       }
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
       // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
@@ -525,6 +554,7 @@ export function createScene(stage, { onFrame } = {}) {
       wheel: stream.wheel,
       wheelA: stream.wheelAngle,
       mill: mill.audio,
+      cable: cable.audio(cam),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -538,6 +568,7 @@ export function createScene(stage, { onFrame } = {}) {
         tgt: ctl.target.clone(),
       });
     } else {
+      cable.abort();
       const pose = walker.exit();
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
@@ -578,6 +609,7 @@ export function createScene(stage, { onFrame } = {}) {
   });
   debug.walk = walk;
   debug.walker = walker;
+  debug.cable = cable;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

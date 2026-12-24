@@ -10,6 +10,8 @@ import { PIER } from './props.js';
 import { branchNear, branchPath } from './tunnel.js';
 import { BARN, PEACH } from './barnsite.js';
 import { EXIT, EXIT_TP, END, SQ_L, exitAt, exitNear } from './exitroute.js';
+import { CC, stL } from './cablecar.js';
+import { MTN } from './mtnpatch.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -28,7 +30,16 @@ export const LANDMARKS = [
   { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá vòm' },
   { x: BIG.B.x, z: BIG.B.z, ic: 'anchor', name: 'Bãi đáp đảo đông bắc' },
   { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
+  { x: CC.A.x, z: CC.A.z, ic: 'aerial-lift', name: CC.A.name },
+  { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: CC.B.name },
 ];
+/** Đường vẽ đè lên bản đồ nhỏ mỗi khung (không phụ thuộc vùng ảnh nền): tuyến cáp treo 2 làn */
+export const LINES = [-1, 1].map((sd) => ({
+  col: '#e8463a',
+  w: 1.6,
+  dash: [5, 3],
+  pts: CC.line.map((p) => ({ x: p.x - CC.uz * CC.hs * sd, z: p.z + CC.ux * CC.hs * sd })),
+}));
 
 /** Màu theo độ cao (biển xanh theo độ sâu, cát, cỏ, rừng, đá) */
 export function colorH(h) {
@@ -235,6 +246,17 @@ function paint(hs, W, H) {
 
 /** Tên khu vực tại chỗ đứng (x, z, cao độ chân) */
 export function areaAt(x, z, feet) {
+  // cáp treo: trong ga / đang ngồi cabin (cao hơn mặt đất nhiều, dọc tuyến)
+  for (const S of [CC.A, CC.B]) {
+    const [lx, lz] = stL(S, x, z);
+    if (lx > CC.xBack - 2.5 && lx < CC.xNose && Math.abs(lz) < CC.W + 0.6 && Math.abs(feet - S.P) < 2.5) return 'Ga cáp treo';
+  }
+  {
+    const t = (x - CC.A.x) * CC.ux + (z - CC.A.z) * CC.uz,
+      l = Math.abs(-(x - CC.A.x) * CC.uz + (z - CC.A.z) * CC.ux);
+    if (t > CC.xNose - 2 && t < CC.L - CC.xNose + 2 && l < CC.hs + 2 && feet > hAt(x, z) + 4) return 'Trên cáp treo';
+  }
+  if (x > MTN.x0 && x < MTN.x1 && z > MTN.z0 && z < MTN.z1) return hAt(x, z) < 2.4 ? 'Bãi biển Đảo núi lớn' : MTN.name;
   const dl = Math.hypot(x - LH.x, z - LH.z);
   if (dl < LH.R0 + 0.2) return feet > LH.yt - 0.6 ? 'Đỉnh hải đăng' : feet < LH.yb + 1 ? 'Tầng hầm hải đăng' : 'Trong hải đăng';
   const g = hAt(x, z),
