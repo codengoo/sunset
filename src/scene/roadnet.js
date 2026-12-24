@@ -108,6 +108,8 @@ const DEF = [
   { id: 'hnBr', name: ROADS.bridgeHN.name, src: ROADS.bridgeHN.pts, isle: 'sw', kinds: [K(0, 182.5, 'b')], lamps: 'bridge', walk: -1, hw: 4.25 },
   { id: 'hnPark', name: ROADS.parkHN.name, src: ROADS.parkHN.pts, isle: 'sw', kinds: [K(0, 19, 'k')], lamps: [[0, 19]] },
   { id: 'vhPark', name: ROADS.roadNE.name, src: ROADS.roadNE.pts, isle: 'ne', kinds: [K(0, 32, 'g')], lamps: [[0, 32]] },
+  // mạng nhánh Núi Mây (quy hoạch mục nhánh, routes-plan.js): nền đất, dốc ≤ 11 %, không đèn
+  ...['mtnTower', 'mtnLake', 'mtnFalls', 'mtnSummit'].map((id) => ({ id, name: ROADS[id].name, src: ROADS[id].pts, isle: 'mtn', kinds: [K(0, 1e5, 'g')], branch: true })),
 ];
 
 /** nút giao: mặt nhựa tròn (vòng xuyến có đảo giữa) */
@@ -115,12 +117,34 @@ export const PADS = [
   { id: 'J_NE', ...NODES.J_NE, r: 18.5, island: 7.5, isle: 'mtn', kind: 'k', name: 'Vòng xuyến Đông Bắc' },
   { id: 'J_NW', ...NODES.J_NW, r: 9, isle: 'mtn', kind: 'g', name: 'Ngã ba Tây Bắc' },
   { id: 'J_MAIN', ...NODES.J_MAIN, r: 10, isle: 'main', kind: 'k', name: 'Ngã ba đầu Cầu Mây' },
+  // nhánh Núi Mây: ngã ba (J_M*), đỉnh cua tay áo mở rộng (HP_*), đỉnh cua có ô đỗ (P_*, bays = số ô)
+  { id: 'J_M1', x: -1089.6, z: 963.0, y: 12.00, r: 10, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Ngã ba Bến Mây (đường Tháp ngắm)' },
+  { id: 'J_M2', x: -1416.9, z: 866.1, y: 140.63, r: 11, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Ngã ba Hồ Núi Mây' },
+  { id: 'J_M4', x: -1405.9, z: 1004.3, y: 154.73, r: 10, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Ngã ba Thác Mây' },
+  { id: 'J_M7', x: -1305.4, z: 1089.2, y: 84.37, r: 13, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Ngã ba chân dốc Thác Mây' },
+  { id: 'J_M8', x: -1522.9, z: 771.7, y: 154.28, r: 10, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Ngã ba lên đỉnh' },
+  { id: 'HP_T1', x: -1327.1, z: 1202.3, y: 37.79, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
+  { id: 'HP_T2', x: -1211.0, z: 803.4, y: 59.93, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
+  { id: 'HP_T3', x: -1355.9, z: 940.9, y: 131.39, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
+  { id: 'HP_T4', x: -1367.0, z: 872.6, y: 137.11, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
+  { id: 'P_TOWER', x: -1433.6, z: 825.2, y: 144.15, r: 13, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Bãi đỗ Tháp ngắm', bays: 6 },
+  { id: 'P_LIP', x: -1569.3, z: 1129.9, y: 135.80, r: 13, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Bãi đỗ gờ Thác Mây', bays: 6 },
+  { id: 'HP_F2', x: -1336.6, z: 1072.7, y: 108.92, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
+  { id: 'P_FOOT', x: -1563.1, z: 1190.6, y: 86.00, r: 13, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Bãi đỗ chân Thác Mây', bays: 6 },
+  { id: 'HP_L1', x: -1381.9, z: 978.3, y: 152.96, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
 ];
 /** bãi đỗ: hình chữ nhật quay (tâm, hướng dài u, nửa dài / nửa rộng), cao độ mặt */
 export const PARKS = [
   { id: 'hn', name: 'Bãi đỗ Hòn Ngọc', x: -135.5, z: 120.2, y: 3.65, ang: Math.atan2(-1.4, -9.5), hl: 13, hw: 8, isle: 'sw', kind: 'k', bays: 8 },
   // phía nam đường (phía bắc là TBA Vọng Hải của worker điện), cạnh ngắn phía bắc giáp mép đường
   { id: 'vh', name: 'Bãi đỗ Vọng Hải', x: 372, z: -495, y: 3.75, ang: -Math.PI / 2, hl: 9.5, hw: 11, isle: 'ne', kind: 'k', bays: 8 },
+  // vịnh đỗ cạnh đường vòng (side: cạnh dài ±v mở ra mép đường; parallel: ô đỗ dọc)
+  { id: 'benmay', name: 'Bãi đỗ Bến Mây (cáp treo · bến thuyền · metro)', x: -1101.1, z: 922.2, y: 12, ang: 1.5554, hl: 11, hw: 6.5, isle: 'mtn', kind: 'g', bays: 7, side: -1, reg: 'roadMtn' },
+  { id: 'gabm', name: 'Vịnh đỗ Ga Bản Mây · Metro Bản Mây', x: -1525, z: 468, y: 12, ang: -0.0188, hl: 12, hw: 3, isle: 'mtn', kind: 'g', bays: 3, side: 1, parallel: true, reg: 'roadMtn' },
+  // cuối nhánh Núi Mây (cạnh ngắn +u nối đầu tuyến); gaps: chỗ đường mòn cắt mép bãi (không lan can)
+  { id: 'lake', way: 'mtnLake', name: 'Bãi đỗ Hồ Núi Mây', x: -1530.4, z: 1045.5, y: 157.35, ang: -0.1776, hl: 9.5, hw: 8, isle: 'mtn', kind: 'g', bays: 8, reg: 'roadMtnUp', gaps: [[-1532.4, 1037.7], [-1532.2, 1054]] },
+  { id: 'pagoda', way: 'mtnTower', name: 'Bãi đỗ Chùa Vân Sơn', x: -1685.9, z: 764.4, y: 156.57, ang: 1.0960, hl: 9.5, hw: 8, isle: 'mtn', kind: 'g', bays: 8, reg: 'roadMtnUp', gaps: [[-1681.4, 755.7]] },
+  { id: 'summit', way: 'mtnSummit', name: 'Bãi đỗ đỉnh Núi Mây', x: -1483.7, z: 900.1, y: 178.69, ang: -1.3668, hl: 9.5, hw: 8, isle: 'mtn', kind: 'g', bays: 8, reg: 'roadMtnUp' },
 ];
 
 /** dời ngang cục bộ (+ trái): a..b vuốt vào, b..c dời đủ off, c..d vuốt về */
@@ -225,12 +249,25 @@ for (const w of WAYS) {
     for (let j = i + 1; j < n && w.S[j] - w.S[i] <= 8; j++) (a += y0[j]), c++;
     w.P[i].y = a / c;
   }
-  // vuốt cao độ về cao độ nút giao (mặt nút phẳng): trong nút = cao độ nút, 25 m ngoài mép nút chuyển dần về cao độ tuyến
-  for (const pd of PADS) {
-    w.P.forEach((p) => {
-      const d = Math.hypot(p.x - pd.x, p.z - pd.z);
-      if (d < pd.r) p.y = pd.y;
-      else if (d < pd.r + 25) p.y = pd.y + (p.y - pd.y) * sm(pd.r, pd.r + 25, d);
+  // vuốt cao độ về cao độ nút giao (mặt nút phẳng): trong nút = cao độ nút; ngoài nút hiệu chỉnh δ = (cao độ nút − cao độ tuyến tại mép)
+  // tắt dần trong 25 m dọc tuyến; giữa hai nút gần nhau nội suy liên tục (các đỉnh cua tay áo cách nhau < 50 m)
+  {
+    const y0 = w.P.map((p) => p.y),
+      pin = w.P.map((p) => PADS.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + 1.5) || null), // phẳng thêm 1.5 m ngoài mép nút: làn xe ra khỏi mép không bị bậc
+      iB = [],
+      iF = [];
+    for (let i = 0, l = -1; i < n; i++) (l = pin[i] ? i : l), (iB[i] = l);
+    for (let i = n - 1, l = -1; i >= 0; i--) (l = pin[i] ? i : l), (iF[i] = l);
+    const f = (d) => 1 - sm(0, 25, d);
+    w.P.forEach((p, i) => {
+      if (pin[i]) return void (p.y = pin[i].y);
+      const dB = iB[i] < 0 ? 1e9 : w.S[i] - w.S[iB[i]],
+        dF = iF[i] < 0 ? 1e9 : w.S[iF[i]] - w.S[i],
+        eB = iB[i] < 0 ? 0 : pin[iB[i]].y - y0[iB[i]],
+        eF = iF[i] < 0 ? 0 : pin[iF[i]].y - y0[iF[i]],
+        fB = f(dB),
+        fF = f(dF);
+      p.y = y0[i] + eB * fB * (1 - fF) + eF * fF * (1 - fB) + fB * fF * (eB + ((eF - eB) * dB) / (dB + dF));
     });
   }
   // hướng + pháp tuyến (trái theo hướng đi, nhìn từ trên: n = (tz, -tx))
@@ -244,6 +281,15 @@ for (const w of WAYS) {
   }
   w.isleAt = typeof w.isle == 'function' ? w.isle : () => w.isle;
 }
+
+// bãi đỗ cuối tuyến: mặt bãi = cao độ đầu mút tuyến (sau làm mượt)
+for (const p of PARKS)
+  if (p.way) {
+    const w = WAY[p.way],
+      yE = w.P[w.P.length - 1].y;
+    w.P.forEach((q, i) => w.S[i] > w.L - 3.5 && (q.y = yE)); // 3.5 m cuối phẳng (mép bãi ở L − 1)
+    p.y = yE;
+  }
 
 /* ---------------- chỉ mục không gian (lưới 16 m) ---------------- */
 const CELL = 16,

@@ -90,6 +90,37 @@ Cao độ là cao độ thiết kế của mặt ray hoặc mặt đường. C�
 | Cáp 22 kV Hoàng Hôn → Hòn Ngọc | ~340 m | – | ngầm | hào dọc đường bờ tây + ống dưới mặt Cầu Hòn Ngọc | không treo dưới cầu gỗ nữa |
 | Cáp 22 kV nhà máy → ga Hòn Tây | 878 m | – | ngầm | hào dọc đường Hòn Tây | |
 
+### Mạng nhánh ô tô Núi Mây (bổ sung sau v2)
+
+Đường vòng ven biển vẫn là trục chính. Từ vòng tách một nhánh lên núi tại Bến Mây; trên núi các nhánh nối với nhau thành vòng khép (Tháp ngắm → Hồ → Thác Mây → chân dốc → lại đường Tháp ngắm), không có nhánh cụt trừ đoạn lên đỉnh và hai đầu bãi đỗ Hồ / Chùa. Tuyến tìm bằng A* có hướng trên lưới 2 m (tránh mọi vùng `CLEAR_FNS`: ruộng, nhà, hồ, suối uốn, zipline, cáp treo, ray, tháp ngắm, chùa), giãn các nhánh cua tay áo ra cho đủ khoảng cách theo chênh cao (≥ 12 m + 1 m mỗi mét chênh), rồi thiết kế trắc dọc dốc ≤ 11 % với mặt nút / đỉnh cua phẳng. Polyline trong `routes-plan.js` (`ROADS.mtnTower`, `mtnLake`, `mtnFalls`, `mtnSummit`). Mặt đường 2 làn 8,5 m, nền đất (rãnh bên đào, cọc tiêu / hộ lan bên đắp), không đèn. Biển tốc độ 30.
+
+| Tuyến | Dài | Dốc max | Cao độ | Đào / đắp max | Đi qua |
+|---|---|---|---|---|---|
+| **Đường Tháp ngắm – Chùa Vân Sơn** (`mtnTower`) | 2 226 m | 11 % | +12 … +165,7 … +157,2 | 10,3 / 0,7 m | ngã ba Bến Mây trên đường vòng (s = 385) → 4 cua tay áo sườn đông → ngã ba chân dốc (J_M7) → ngã ba Hồ (J_M2) → **bãi đỗ Tháp ngắm + ga zipline** (đỉnh cua) → ngã ba lên đỉnh (J_M8) → **bãi đỗ Chùa Vân Sơn** (cạnh cổng tam quan) |
+| **Đường Hồ Núi Mây** (`mtnLake`) | 300 m | 11 % | +140,6 … +162,4 … +157,8 | 6,7 / 0,7 m | J_M2 → ngã ba Thác Mây (J_M4) → **bãi đỗ Hồ Núi Mây** (bờ đông hồ, cạnh khu cắm trại) |
+| **Đường Thác Mây** (`mtnFalls`) | 1 060 m | 11 % | +154,7 … +70,1 … +84,4 | 1,6 / 5,0 m | J_M4 → **bãi đỗ gờ Thác Mây** (đỉnh cua, +135,8) → **bãi đỗ chân Thác Mây** (đỉnh cua, +86) → J_M7 (khép vòng) |
+| **Đường lên đỉnh** (`mtnSummit`) | 135 m | 11 % | +154,3 … +168,3 | 10,4 / 0 m | J_M8 → **bãi đỗ đỉnh** (+168, đi bộ 80 m theo đường mòn lên đỉnh). Dừng ở chỗ đào vượt 9–10 m |
+
+Dốc 11 % là dốc thiết kế. Đoạn vuốt vào mặt phẳng nút / đỉnh cua có chỗ tới ~12 % trên 3–5 m. Bán kính tim tuyến tại đỉnh cua 5–10 m, nên đỉnh cua mở rộng thành mặt nhựa tròn r = 12–13 m. Ba đỉnh cua có kẻ ô đỗ (6 ô + biển P).
+
+| Bãi đỗ / nút | Vị trí | Cao độ | Ghi chú |
+|---|---|---|---|
+| Ngã ba Bến Mây `J_M1` | (−1089,6, 963) | +12 | trên đường vòng, biển chỉ hướng hai chiều |
+| **Bãi đỗ Bến Mây** (vịnh đỗ cạnh đường vòng) | (−1101, 922) | +12 | 7 ô vuông góc, phía tây đường vòng, đi bộ ~80 m tới ga cáp treo / bến thuyền / metro Bến Mây. Không đặt sát ga cáp treo: mái đào sẽ ăn vào nền ga |
+| **Vịnh đỗ Ga Bản Mây · Metro Bản Mây** | (−1525, 468) | +12 | 3 ô dọc, phía biển đường vòng (phía nam là ray, đào sẽ cắt vào nền ray). Vạch qua đường tại (−1508, 478) |
+| Ngã ba Hồ `J_M2` / Thác Mây `J_M4` / chân dốc `J_M7` / lên đỉnh `J_M8` | (−1416,9, 866,1) / (−1405,9, 1004,3) / (−1305,4, 1089,2) / (−1522,9, 771,7) | +140,6 / +154,7 / +84,4 / +154,3 | biển chỉ hướng hai chiều trước mỗi ngã ba |
+| Bãi đỗ Tháp ngắm (đỉnh cua) | (−1433,6, 825,2) | +144,2 | cách chân tháp ~30 m |
+| Bãi đỗ gờ / chân Thác Mây (đỉnh cua) | (−1569,3, 1129,9) / (−1563,1, 1190,6) | +135,8 / +86 | cách gờ thác ~38 m, chân thác ~55 m |
+| Bãi đỗ Hồ / Chùa / Đỉnh (cuối nhánh) | (−1530,4, 1045,5) / (−1685,9, 764,4) / (−1483,7, 900,1) | +157,8 / +157,2 / +168,3 | 8 ô. Lan can chừa lối chỗ đường mòn cắt mép bãi. Vạch qua đường trước bãi Chùa (đường mòn lên đỉnh) |
+
+Giao cắt: mạng nhánh không cắt ray, không cắt zipline / cáp treo. Cắt đường mòn một chỗ duy nhất (đường mòn lên đỉnh trước bãi Chùa): giao bằng, có vạch + biển người đi bộ. Đường mòn trong bãi Hồ và bãi Chùa đi qua mặt bãi.
+
+**Không làm được:**
+- Đường công vụ TBA Núi Mây. Phía bắc TBA là đầm sau kè Bản Mây và mái đào của ga; phía nam là sườn dốc ~45 %.
+- Nối thẳng Chùa → Hồ (sườn tây). Không có dải dốc ≤ 12 % giữa chùa, đỉnh và hồ.
+- Nối Tháp ngắm → Bản Mây. Cần đắp 33 m qua khe.
+- Bãi đỗ riêng ở Bản Mây. Mép đường vòng ở Bản Mây là làng, ruộng và đầm. Bản Mây dùng vòng xuyến Đông Bắc và vạch qua đường sẵn có ở (−1167, 649).
+
 ### Ga, nút, cửa lên
 
 | Ga / nút | Toạ độ (x, z) | Cao độ | Loại |

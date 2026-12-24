@@ -39,8 +39,10 @@ const REG = {
   bridgeHN: PLAN_REGIONS.bridgeHN,
   roadMain: PLAN_REGIONS.roadMain,
   roadNE: { center: { x: 362, z: -512 }, radius: 50, top: 12, bottom: 0 },
+  roadMtnUp: { center: { x: -1390, z: 985 }, radius: 405, top: 200, bottom: 0 }, // mạng nhánh Núi Mây
 };
 function regionOf(w, k, x, z) {
+  if (w.branch) return 'roadMtnUp';
   if (w.id == 'ring') return 'roadMtn';
   if (w.id == 'mayBr') return k == 'k' ? 'roadMtn' : 'bridgeM';
   if (w.id == 'west') return x < -2330 && k == 'g' ? 'roadWest' : k == 'g' ? 'roadMtn' : 'roadWestBr';
@@ -665,7 +667,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     return best;
   }
   function padBuild(p) {
-    const reg = p.id == 'J_MAIN' ? 'roadMain' : 'roadMtn';
+    const reg = p.reg || (p.id == 'J_MAIN' ? 'roadMain' : 'roadMtn');
     const bin = B(reg, 'asphalt'),
       N = 48,
       y = p.y + 0.02;
@@ -692,7 +694,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         uz = Math.sin(a),
         g = hAt(x + ux * 3.5, z + uz * 3.5),
         low = p.y - g > 1.6;
-      if (low && p.kind == 'k') {
+      if (low && (p.kind == 'k' || p.reg == 'roadMtnUp')) { // nhánh núi: đỉnh cua trên sườn có tường đá + lan can phía thấp
         const dep = p.y - Math.min(g, p.y - 1.5) + 0.8,
           r0 = p.r + 0.6;
         const t = [p.x + ux * r0, p.y - 0.25, p.z + uz * r0],
@@ -723,6 +725,35 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
       return [kb.v(x, y + 0.02, z, i / 4, 0), kb.v(x + ux * 0.6, y + 0.02, z + uz * 0.6, i / 4, 0.2), kb.v(x + ux * 0.6, y - 0.3, z + uz * 0.6, i / 4, 0.3)];
     });
     void kr;
+    // đỉnh cua có ô đỗ: ô đỗ dọc mép ngoài, phía đối diện hai nhánh đường vào + biển P
+    if (p.bays) {
+      let mx = 0,
+        mz = 0;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2,
+          q = roadQ(p.x + Math.cos(a) * (p.r + 3), p.z + Math.sin(a) * (p.r + 3));
+        if (q && q.d < P) (mx += Math.cos(a)), (mz += Math.sin(a));
+      }
+      const b0 = Math.atan2(-mz, -mx),
+        pb = B(reg, 'paint'),
+        da = 2.6 / (p.r - 0.6);
+      for (let k = 0; k <= p.bays; k++) {
+        const a = b0 + (k - p.bays / 2) * da,
+          ux = Math.cos(a),
+          uz = Math.sin(a),
+          vx = -uz * 0.06,
+          vz = ux * 0.06;
+        const q = [
+          [p.x + ux * (p.r - 0.6) - vx, p.z + uz * (p.r - 0.6) - vz],
+          [p.x + ux * (p.r - 0.6) + vx, p.z + uz * (p.r - 0.6) + vz],
+          [p.x + ux * (p.r - 5) + vx, p.z + uz * (p.r - 5) + vz],
+          [p.x + ux * (p.r - 5) - vx, p.z + uz * (p.r - 5) - vz],
+        ].map(([x, z]) => pb.v(x, y + 0.012, z, 0, 0));
+        pb.quad(q[0], q[1], q[2], q[3]);
+        pb.quad(q[3], q[2], q[1], q[0]);
+      }
+      signs.push({ x: p.x + Math.cos(b0) * (p.r + 1.2), z: p.z + Math.sin(b0) * (p.r + 1.2), y: p.y, yaw: Math.atan2(-Math.cos(b0), -Math.sin(b0)), face: 'P', reg });
+    }
     // vòng xuyến: đảo giữa (gờ cao 0.2 + cỏ) + vạch vòng
     if (p.island) {
       const gb = B(reg, 'grass'),
@@ -768,7 +799,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     }
   }
   function parkBuild(p) {
-    const reg = p.id == 'hn' ? 'bridgeHN' : 'roadNE';
+    const reg = p.reg || (p.id == 'hn' ? 'bridgeHN' : 'roadNE');
     const c = Math.cos(p.ang),
       s = Math.sin(p.ang),
       y = p.y + 0.02;
@@ -787,7 +818,8 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
       // cạnh nối đường vào (cạnh ngắn phía +u, gần đầu tuyến): không chắn
       const mx = (ax + bx) / 2,
         mz = (az + bz) / 2,
-        isEntry = Math.hypot(mx - W(p.hl, 0)[0], mz - W(p.hl, 0)[1]) < 1;
+        E = p.side ? W(0, p.side * p.hw) : W(p.hl, 0),
+        isEntry = Math.hypot(mx - E[0], mz - E[1]) < 1;
       if (isEntry) continue;
       const nx = (bz - az) / Math.hypot(bx - ax, bz - az),
         nz = -(bx - ax) / Math.hypot(bx - ax, bz - az);
@@ -800,30 +832,43 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         const v = [sb.v(ax, y - 0.2, az, 0, 0), sb.v(bx, y - 0.2, bz, L / 2.5, 0), sb.v(bx + nx * dep * 0.25, y - dep, bz + nz * dep * 0.25, L / 2.5, dep / 2.5), sb.v(ax + nx * dep * 0.25, y - dep, az + nz * dep * 0.25, 0, dep / 2.5)];
         sb.quad(v[0], v[1], v[2], v[3]);
       }
-      // lan can thép quanh bãi
-      const n = Math.ceil(L / 2);
-      for (let j = 0; j <= n; j++) {
-        const t = j / n;
-        posts.push({ x: ax + (bx - ax) * t - nx * 0.2, y, z: az + (bz - az) * t - nz * 0.2, yaw: 0, h: 1.12, kind: 'rod', reg });
+      // lan can thép quanh bãi (chừa lối 3.6 m chỗ đường mòn cắt qua mép bãi: p.gaps)
+      let iv = [[0, 1]];
+      for (const [gx, gz] of p.gaps || []) {
+        const tg = ((gx - ax) * (bx - ax) + (gz - az) * (bz - az)) / (L * L),
+          dg = Math.abs((gx - ax) * nx + (gz - az) * nz);
+        if (dg > 1.5 || tg < -0.2 || tg > 1.2) continue;
+        const h = 1.8 / L;
+        iv = iv.flatMap(([t0, t1]) => [[t0, Math.min(t1, tg - h)], [Math.max(t0, tg + h), t1]]).filter(([t0, t1]) => t1 - t0 > 0.4 / L);
       }
-      railBar(reg, [ax - nx * 0.2, az - nz * 0.2], [bx - nx * 0.2, bz - nz * 0.2], y);
-      segs.push({ ax: ax - nx * 0.2, az: az - nz * 0.2, bx: bx - nx * 0.2, bz: bz - nz * 0.2, r: 0.12, top: y + 1.2, bot: y - 0.6 });
+      for (const [t0, t1] of iv) {
+        const A = [ax + (bx - ax) * t0 - nx * 0.2, az + (bz - az) * t0 - nz * 0.2],
+          Bq = [ax + (bx - ax) * t1 - nx * 0.2, az + (bz - az) * t1 - nz * 0.2],
+          n = Math.max(1, Math.ceil(((t1 - t0) * L) / 2));
+        for (let j = 0; j <= n; j++) {
+          const t = j / n;
+          posts.push({ x: A[0] + (Bq[0] - A[0]) * t, y, z: A[1] + (Bq[1] - A[1]) * t, yaw: 0, h: 1.12, kind: 'rod', reg });
+        }
+        railBar(reg, A, Bq, y);
+        segs.push({ ax: A[0], az: A[1], bx: Bq[0], bz: Bq[1], r: 0.12, top: y + 1.2, bot: y - 0.6 });
+      }
     }
-    // ô đỗ: vạch trắng vuông góc cạnh dài, hai dãy
+    // ô đỗ: vạch trắng vuông góc cạnh dài, hai dãy (vịnh đỗ cạnh đường: một dãy phía xa đường; parallel: ô dọc 6.5 m)
     const pb = B(reg, 'paint');
-    const bay = 2.6,
-      n = p.bays;
-    for (const side of [-1, 1])
+    const bay = p.parallel ? 6.5 : 2.6,
+      n = p.side ? p.bays * 2 : p.bays,
+      depth = p.parallel ? 2.4 : 5.2;
+    for (const side of p.side ? [-p.side] : [-1, 1])
       for (let j = 0; j <= n / 2; j++) {
-        const a = -p.hl + 2 + j * bay;
+        const a = -p.hl + (p.parallel ? 2.25 : 2) + j * bay;
         const b0 = side * p.hw,
-          b1 = side * (p.hw - 5.2);
+          b1 = side * (p.hw - depth);
         const q = [W(a - 0.06, b0), W(a + 0.06, b0), W(a + 0.06, b1), W(a - 0.06, b1)].map(([x, z]) => pb.v(x, y + 0.012, z, 0, 0));
         if (side > 0) pb.quad(q[0], q[1], q[2], q[3]);
         else pb.quad(q[3], q[2], q[1], q[0]);
       }
     signs.push({ ...(() => {
-      const [x, z] = W(p.hl - 1, p.hw + 0.8);
+      const [x, z] = p.side ? W(p.hl + 0.8, p.side * (p.hw - 1)) : W(p.hl - 1, p.hw + 0.8);
       return { x, z };
     })(), y: p.y, yaw: p.ang + Math.PI / 2, face: 'P', reg });
   }
@@ -856,6 +901,8 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     [-1400, 475],
     [-1102, 813],
     [31.5, -55],
+    [-1678.5, 777.5], // đường Tháp ngắm – Chùa: đường mòn lên đỉnh cắt qua trước bãi đỗ chùa
+    [-1508, 478.4], // vịnh đỗ Ga Bản Mây: sang ga phía nam đường
   ]) {
     const q = roadQ(x, z);
     if (!q) continue;
@@ -903,6 +950,41 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     sign(r, r.L - 70, -1, 'dir:Nút Đông Bắc|Cầu Mây ↑');
     sign(ws, ws.L - 30, -1, 'dir:Nút Tây Bắc|Đường vòng Núi Mây');
     sign(ws, 40, 1, 'dir:Hòn Tây|Nhà máy điện');
+    // mạng nhánh Núi Mây: biển chỉ hướng trước mỗi ngã ba (cả hai chiều) + tốc độ 30
+    const T = WAY.mtnTower,
+      Lk = WAY.mtnLake,
+      F = WAY.mtnFalls,
+      Sm = WAY.mtnSummit;
+    const sOn = (w, id) => {
+      const p = PADS.find((q) => q.id == id);
+      let b = 1e9,
+        bs = 0;
+      w.P.forEach((q, i) => {
+        const d = Math.hypot(q.x - p.x, q.z - p.z);
+        if (d < b) (b = d), (bs = w.S[i]);
+      });
+      return bs;
+    };
+    sign(r, sOn(r, 'J_M1') - 40, -1, 'dir:Ngã ba Bến Mây|Tháp ngắm · Hồ · Thác · Chùa →');
+    sign(r, sOn(r, 'J_M1') + 40, 1, 'dir:Ngã ba Bến Mây|Tháp ngắm · Hồ · Thác · Chùa ←');
+    sign(T, 22, -1, '30'), sign(T, 34, -1, 'dir:Đường Tháp ngắm|Tháp ngắm 1.9 km · Chùa 2.2 km');
+    sign(T, T.L - 40, 1, '30'), sign(T, T.L - 30, 1, 'dir:Đường Tháp ngắm|Bến Mây · Đường vòng ↑');
+    const s2 = sOn(T, 'J_M2'), s7 = sOn(T, 'J_M7'), s8 = sOn(T, 'J_M8');
+    sign(T, s2 - 30, -1, 'dir:Ngã ba Hồ Núi Mây|Hồ · Thác Mây ← · Tháp ngắm ↑');
+    sign(T, s2 + 30, 1, 'dir:Ngã ba Hồ Núi Mây|Hồ · Thác Mây → · Bến Mây ↑');
+    sign(Lk, 30, -1, 'dir:Đường Hồ Núi Mây|Hồ · Cắm trại ↑ · Thác Mây');
+    sign(Lk, Lk.L - 40, 1, 'dir:Đường Hồ Núi Mây|Tháp ngắm · Chùa ↑');
+    const s4 = sOn(Lk, 'J_M4');
+    sign(Lk, s4 - 30, -1, 'dir:Ngã ba Thác Mây|Thác Mây ← · Hồ ↑');
+    sign(Lk, s4 + 30, 1, 'dir:Ngã ba Thác Mây|Thác Mây → · Tháp ngắm ↑');
+    sign(F, 30, -1, 'dir:Đường Thác Mây|Gờ thác · Chân thác ↑'), sign(F, 42, -1, '30');
+    sign(F, F.L - 40, 1, 'dir:Đường Thác Mây|Chân thác · Gờ thác · Hồ ↑');
+    sign(T, s7 - 34, -1, 'dir:Ngã ba chân dốc|Thác Mây ← · Tháp ngắm ↑');
+    sign(T, s7 + 34, 1, 'dir:Ngã ba chân dốc|Thác Mây → · Bến Mây ↑');
+    sign(F, F.L - 30, -1, 'dir:Ngã ba chân dốc|Bến Mây · Tháp ngắm');
+    sign(T, s8 - 30, -1, 'dir:Ngã ba lên đỉnh|Đỉnh Núi Mây ← · Chùa Vân Sơn ↑');
+    sign(T, s8 + 30, 1, 'dir:Ngã ba lên đỉnh|Đỉnh Núi Mây → · Tháp ngắm ↑');
+    sign(Sm, 24, -1, 'dir:Đường lên đỉnh|Bãi đỗ đỉnh · đi bộ 80 m');
   }
 
   /* ---------------- gộp lưới theo vùng ---------------- */
@@ -1174,7 +1256,7 @@ function makeSignAtlas(list) {
     let w = 0.75,
       h = 0.75,
       ph = 2.1;
-    if (f == '40' || f == '20') {
+    if (/^d+$/.test(f)) {
       g.fillStyle = '#f4f2ec';
       g.fillRect(0, 0, CW, CH);
       // biển tròn: vẽ ở giữa ô vuông 256
@@ -1287,7 +1369,7 @@ for (const w of WAYS) {
     if (!cur || cur.br != br) {
       if (cur) cur.pts.push({ x: p.x, z: p.z });
       cur = { br, pts: [] };
-      EXTRA_LINES.push({ pts: cur.pts, w: 9, col: br ? '#c9c4b8' : '#4b4e54', edge: br ? 'rgba(40,36,30,.85)' : 'rgba(250,246,236,.85)', min: 2.2, name: w.name, br });
+      EXTRA_LINES.push({ pts: cur.pts, w: w.branch ? 6 : 9, col: br ? '#c9c4b8' : '#4b4e54', edge: br ? 'rgba(40,36,30,.85)' : 'rgba(250,246,236,.85)', min: 2.2, name: w.name, br });
     }
     if (i % 3 == 0 || i == w.P.length - 1) cur.pts.push({ x: p.x, z: p.z });
   });
@@ -1295,11 +1377,9 @@ for (const w of WAYS) {
 }
 EXTRA_MARKS.push(
   { x: (WAY.hnBr.P[0].x + WAY.hnBr.P[WAY.hnBr.P.length - 1].x) / 2, z: (WAY.hnBr.P[0].z + WAY.hnBr.P[WAY.hnBr.P.length - 1].z) / 2, ic: 'building-bridge', name: 'Cầu Hòn Ngọc (ô tô)' },
-  { x: PARKS[0].x, z: PARKS[0].z, ic: 'parking', name: PARKS[0].name, small: true },
-  { x: PARKS[1].x, z: PARKS[1].z, ic: 'parking', name: PARKS[1].name, small: true },
-  { x: PADS[0].x, z: PADS[0].z, ic: 'road', name: PADS[0].name, small: true },
-  { x: PADS[1].x, z: PADS[1].z, ic: 'road', name: PADS[1].name, small: true },
-  { x: PADS[2].x, z: PADS[2].z, ic: 'road', name: PADS[2].name, small: true },
+  ...PARKS.map((p) => ({ x: p.x, z: p.z, ic: 'parking', name: p.name, small: true })),
+  ...PADS.filter((p) => p.name).map((p) => ({ x: p.x, z: p.z, ic: p.bays ? 'parking' : 'road', name: p.name, small: true })),
+  { ...(() => wayAt(WAY.mtnTower, 700))(), ic: 'road', name: 'Đường Tháp ngắm – Chùa Vân Sơn' },
   { ...(() => wayAt(WAY.ring, 1300))(), ic: 'road', name: 'Đường vòng Núi Mây' },
   { ...(() => wayAt(WAY.west, 300))(), ic: 'road', name: 'Đường Hòn Tây' },
 );
