@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { PLAN_REGIONS } from './routes-plan.js';
 import { YARD, CW, CM, GAUGE, LOOP, PIERS, PIERS_SPUR, SPUR_SEC, STN, S_MAIN, TRK, Y, cmEdges, cmLocal, cmY, cwEdges, cwLocal, secAt } from './railsite.js';
 import { Bin, boxG, mat, setGlow, sweep, tileOf } from './railgeo.js';
+import { pierParts } from './piercap.js';
 import { hAt } from './terrain.js';
 import { registerRegion } from './regions.js';
 import { loadParts } from './props.js';
@@ -281,10 +282,9 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
   superstructure(loop, 0, loop.L, 'railMtnN', false);
 
   /* ---- cầu cạn ray riêng ---- */
-  const pier = (T, s, reg, wide = 5.0) => {
+  const pier = (T, s, reg) => {
     const p = T.at(s, {}),
-      yaw = Math.atan2(-p.tz, p.tx),
-      top = p.y - 2.9 - 1.1;
+      yaw = Math.atan2(-p.tz, p.tx);
     let g = 1e9;
     for (const [dx, dz] of [
       [0, 0],
@@ -296,10 +296,15 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
       g = Math.min(g, groundAt(p.x + dx, p.z + dz));
     const bot = Math.min(g, -0.5) - 2;
     const r = R(reg);
-    // mũ trụ + thân + bệ
-    r.bin.add('pier', boxG(p.x, top + 0.55, p.z, 2.6, 1.1, wide, yaw, tileOf('pier')));
-    if (top - bot > 0.5) r.bin.add('pier', boxG(p.x, (top + bot) / 2, p.z, 1.9, top - bot, 2.4, yaw, tileOf('pier')));
-    r.bin.add('pier', boxG(p.x, Math.max(bot, g - 1.2) + 0.6, p.z, 4.2, 1.2, 5.2, yaw, tileOf('pier')));
+    // trụ chữ T: xà mũ chìa đỡ hết bề rộng dầm (6.1 + 0.3 m mỗi bên), gối cầu dưới hai sườn dầm, thân bo góc + bệ
+    const pp = pierParts({ x: p.x, z: p.z, yaw, ySoffit: p.y - 2.9, g: bot, deckW: 6.1, along: 2.8, bearings: [-1.0, 1.0], type: 'T', col: [2.0, 3.0], colR: 0.35, depth: 1.8, tile: tileOf('pier') });
+    for (const q of pp.conc) r.bin.add('pier', q);
+    for (const q of pp.pad) r.bin.add('bearing', q);
+    segs.push(...pp.segs);
+    // bệ: vùi dưới điểm đất thấp nhất trong mặt bằng bệ (sườn dốc không lòi khối bệ lơ lửng)
+    let gf = g;
+    for (const a of [-2.2, 0, 2.2]) for (const c of [-2.9, 0, 2.9]) gf = Math.min(gf, groundAt(p.x + p.tx * a + p.tz * c, p.z + p.tz * a - p.tx * c));
+    r.bin.add('pier', boxG(p.x, Math.max(bot, gf - 1.35) + 0.6, p.z, 4.4, 1.2, 5.8, yaw, tileOf('pier')));
   };
   function viaduct(T, s0, s1, reg, piers) {
     const r = R(reg);

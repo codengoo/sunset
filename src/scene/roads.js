@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { matte, pbr, pbrMat } from './props.js';
 import { metalMat } from './watchtower.js';
+import { pierParts } from './piercap.js';
 import { hAt } from './terrain.js';
 import { CLEAR_FNS } from './route.js';
 import { HN } from './hnroute.js';
@@ -441,7 +442,8 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         p = wayAt(w, s),
         g = hAt(p.x, p.z);
       if (g > p.y - deep - 2.5) continue;
-      piers.push({ x: p.x, z: p.z, y: p.y - deep, g: Math.min(g, -1), yaw: Math.atan2(-p.tz, p.tx), w: 6.2, r: 1.05, reg });
+      // trụ chữ T: xà mũ đỡ hết bản mặt (2E + 0.3 m mỗi bên), gối dưới hai sườn dầm hộp (đáy ±3.0)
+      piers.push({ x: p.x, z: p.z, y: p.y - deep, g: Math.min(g, -1), yaw: Math.atan2(-p.tz, p.tx), w: 6.2, r: 1.05, reg, deckW: 2 * E, bearings: [-2.6, 2.6], type: 'T', col: [2.2, 3.4], colR: 1.1, depth: 2.0 });
     }
   }
   function abutWall(reg, w, i, E) {
@@ -491,7 +493,8 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
       for (let it = 0; it < 30 && hnDist(wayAt(w, s)) < 15.5; it++) s += j < 3 ? -1 : 1;
       const p = wayAt(w, s),
         g = hAt(p.x, p.z);
-      piers.push({ x: p.x, z: p.z, y: p.y - 1.75, g: Math.min(g, -0.5), yaw: Math.atan2(-p.tz, p.tx), w: 7.6, r: 0.7, twin: 2.4, reg, l0: (X.pl - X.pr - X.wr) / 2 });
+      // hai cột + xà ngang đỡ hết bản mặt (−R..L + 0.3 m mỗi bên), gối dưới đáy dầm
+      piers.push({ x: p.x, z: p.z, y: p.y - 1.75, g: Math.min(g, -0.5), yaw: Math.atan2(-p.tz, p.tx), w: 7.6, r: 0.7, twin: 2.4, reg, l0: (X.pl - X.pr - X.wr) / 2, deckW: L + R, dl: (L - R) / 2, bearings: [-(L + R) / 2 + 1.6, 0, (L + R) / 2 - 1.6], type: 'twin', col: [1.6, 1.6], colR: 0.8, tw: 3.0, depth: 1.4 });
     }
     // mố hai đầu
     for (const i of [i0, i1]) abutWall(reg, w, i, Math.max(L, R));
@@ -1067,9 +1070,18 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     }
   pierMeshes();
   function pierMeshes() {
-    const byReg = {};
+    const byReg = {},
+      pads = {};
     for (const q of piers) {
       const list = (byReg[q.reg + (q.temp ? 'T' : '')] ||= []);
+      if (q.deckW) {
+        // trụ thật: xà mũ bè rộng + gối cầu (piercap.js); z cục bộ = −l
+        const pp = pierParts({ x: q.x, z: q.z, yaw: q.yaw, ySoffit: q.y, g: q.g - 1, deckW: q.deckW, oz: -(q.dl || 0), along: 2.4, bearings: q.bearings, type: q.type, col: q.col, colR: q.colR, twin: q.tw, depth: q.depth, tile: 3 });
+        list.push(...pp.conc);
+        (pads[q.reg] ||= []).push(...pp.pad);
+        segs.push(...pp.segs);
+        continue;
+      }
       const H = q.y - q.g + 1;
       const cols = q.twin ? [-q.twin, q.twin] : [0];
       const c = Math.cos(q.yaw),
@@ -1099,6 +1111,14 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
       const m = new THREE.Mesh(g, k.endsWith('T') ? M.temp : M.concDark);
       m.castShadow = m.receiveShadow = true;
       m.name = 'road-piers-' + k;
+      G(reg).add(m);
+    }
+    // gối cầu cao su (Rubber 004)
+    const padMat = Object.keys(pads).length ? matte(pbrMat('rubber004', M.ts), { sat: 0.3, k: 0.55, rough: 0.9, env: 0.2 }) : null;
+    for (const [reg, list] of Object.entries(pads)) {
+      const m = new THREE.Mesh(mergeGeometries(list), padMat);
+      m.castShadow = m.receiveShadow = true;
+      m.name = 'road-bearings-' + reg;
       G(reg).add(m);
     }
   }

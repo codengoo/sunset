@@ -9,6 +9,7 @@
  * Metal 027 (neo), Metal 016 (tay vịn). Toạ độ: CW / CM trong railsite.js. */
 import { ARCH, CM, CW, archOff, archY, cmEdges, cmRailOff, cmW, cmY, cwEdges, cwW } from './railsite.js';
 import { boxG, lineTrack, sweep, tileOf, tubeG, tubePath } from './railgeo.js';
+import { pierParts } from './piercap.js';
 import { hAt } from './terrain.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -146,11 +147,12 @@ export function addRailBridges({ R, segs }) {
       const [sw, ne] = cwEdges(s),
         [x, z] = cwW(s, (sw + ne) / 2),
         g = Math.min(hAt(x, z), -0.5);
-      r.bin.add('pier', boxG(x, CW.y - 3.2 - 0.7, z, 3, 1.4, ne - sw + 0.6, yaw, tileOf('pier')));
-      for (const off of [sw + 1.6, ne - 1.6]) {
-        const [px, pz] = cwW(s, off);
-        r.bin.add('pier', boxG(px, (CW.y - 4.6 + g - 2) / 2, pz, 2, CW.y - 4.6 - g + 2, 2, yaw, tileOf('pier')));
-      }
+      // hai cột + xà ngang đỡ hết bề rộng dầm (+0.3 m mỗi bên), gối dưới hai sườn biên
+      const hw = (ne - sw) / 2 - 1.6,
+        pp = pierParts({ x, z, yaw, ySoffit: CW.y - 3.2, g: g - 2, deckW: ne - sw, along: 3, bearings: [-hw, hw], type: 'twin', twin: hw, col: [2.2, 2.2], colR: 0.35, depth: 1.6, tile: tileOf('pier') });
+      for (const q of pp.conc) r.bin.add('pier', q);
+      for (const q of pp.pad) r.bin.add('bearing', q);
+      segs.push(...pp.segs);
       r.bin.add('pier', boxG(x, g - 0.6, z, 6, 2.4, ne - sw + 4, yaw, tileOf('pier')));
     }
   }
@@ -263,8 +265,13 @@ export function addRailBridges({ R, segs }) {
       const [x, z] = cmW(s, 0),
         g = Math.min(hAt(x, z), -0.5);
       r.bin.add('pier', boxG(x, (ARCH.yFoot + 1.5 + g - 3) / 2, z, 12, ARCH.yFoot + 1.5 - g + 3, 2 * ARCH.off0 + 6, yaw, tileOf('pier')));
-      // cột đỡ dầm trên trụ chân vòm
-      r.bin.add('pier', boxG(x, (cmY(s) - 3.4 + ARCH.yFoot + 1.5) / 2, z, 4, cmY(s) - 3.4 - ARCH.yFoot - 1.5, 8, yaw, tileOf('pier')));
+      // cột đỡ dầm trên trụ chân vòm: hai cột + xà ngang đỡ hết bản mặt, gối dưới hai sườn dầm hộp
+      const [so, no] = cmEdges(s),
+        oz = -(so + no) / 2,
+        pp = pierParts({ x, z, yaw, ySoffit: cmY(s) - 3.4, g: ARCH.yFoot + 1.4, deckW: no - so, oz, along: 4, bearings: [-4.1 - oz, 4.1 - oz], type: 'twin', twin: [-3.4 - oz, 3.4 - oz], col: [3.0, 2.8], colR: 0.4, depth: 2.2, tile: tileOf('pier') });
+      for (const q of pp.conc) r.bin.add('pier', q);
+      for (const q of pp.pad) r.bin.add('bearing', q);
+      segs.push(...pp.segs);
     }
     /* trụ dầm hộp sau vòm (búa đôi) + mố đảo chính */
     const span = (CM.sa1 - a1) / CM.spans;
@@ -273,9 +280,14 @@ export function addRailBridges({ R, segs }) {
         [x, z] = cmW(s, 0),
         dy = cmY(s),
         g = Math.min(hAt(x, z), dy - 6);
-      r.bin.add('pier', boxG(x, dy - 3.4 - 0.8, z, 3.2, 1.6, 10, yaw, tileOf('pier')));
-      r.bin.add('pier', boxG(x, (dy - 5 + g - 2) / 2, z, 2.6, dy - 5 - g + 2, 5.2, yaw, tileOf('pier')));
-      r.bin.add('pier', boxG(x, g - 0.4, z, 6, 2.2, 9, yaw, tileOf('pier')));
+      // hai cột + xà ngang đỡ hết bản mặt (so..no + 0.3 m mỗi bên), gối dưới hai sườn dầm hộp (đáy ±4.6); z cục bộ = −d
+      const [so, no] = cmEdges(s),
+        oz = -(so + no) / 2,
+        pp = pierParts({ x, z, yaw, ySoffit: dy - 3.4, g: g - 2, deckW: no - so, oz, along: 3.4, bearings: [-4.1 - oz, 4.1 - oz], type: 'twin', twin: [-3.4 - oz, 3.4 - oz], col: [2.6, 2.6], colR: 0.4, depth: 2.2, tile: tileOf('pier') });
+      for (const q of pp.conc) r.bin.add('pier', q);
+      for (const q of pp.pad) r.bin.add('bearing', q);
+      segs.push(...pp.segs);
+      r.bin.add('pier', boxG(x, g - 0.4, z, 6, 2.2, 11.5, yaw, tileOf('pier')));
     }
     {
       const s = CM.sa1,

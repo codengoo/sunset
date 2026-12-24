@@ -18,6 +18,7 @@ export const SPEC = {
   deck: ['concrete_wall_008', 4, { color: 0xd4d0c6 }],
   pier: ['concrete_layers_02', 3.5, { color: 0xc9c5bc }],
   pylon: ['concrete_layers_02', 5, { color: 0xe0ddd6 }],
+  bearing: ['rubber004', 0.5, { color: 0x4a4a48 }], // gối cầu cao su
   cable: ['plastic010', 1, { color: 0xe4e6e8, roughness: 0.55 }],
   anchor: ['metal027', 1, { color: 0x8a9096, metalness: 0.7 }],
   arch: ['blue_metal_plate', 3, { color: 0xc8d4e0, metalness: 0.45 }],

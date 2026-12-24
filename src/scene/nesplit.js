@@ -19,6 +19,7 @@ import { addSpeciesArea } from './vegetation.js';
 import { MOSSY, boxUV, instanced, pbr, pbrMat, matte, roughDesat } from './props.js';
 import { stoneLook } from './paths.js';
 import { mulberry32, rngKit } from './rng.js';
+import { roadClear } from './roadnet.js';
 import {
   BEACH,
   BR,
@@ -1135,7 +1136,8 @@ function addRocks(models, level) {
       if (!g) continue;
       const [x, z] = g,
         h = neH(x, z);
-      if (!isFinite(h) || neTrailQ(x, z)?.d < 2.6) continue;
+      // không rải đá lên mặt đường / nút / bãi đỗ ô tô đã dựng (vd. bãi đỗ Vọng Hải)
+      if (!isFinite(h) || neTrailQ(x, z)?.d < 2.6 || roadClear(x, z, 1)) continue;
       const s = R.r(sc[0], sc[1]);
       list.push({ x, y: h - 0.2 * s, z, rot: R.r(0, 6.283), tx: R.r(-0.25, 0.25), tz: R.r(-0.25, 0.25), sx: s, sy: s * R.r(0.75, 1.2), sz: s * R.r(0.85, 1.1) });
       if (coll) circles.push({ x, z, r: Math.max(model.size.x, model.size.z) * 0.36 * s });
