@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mulberry32, rngKit } from './rng.js';
-import { SUMMIT, isClear, landPt, pathDist } from './route.js';
+import { SUMMIT, isClear, landPt, noTree, pathDist } from './route.js';
 import { PLAT, hAt, meshH, slope } from './terrain.js';
 import { windy } from './util.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -528,7 +528,7 @@ export function addProps(scene, M, level) {
       const x = area[0] + R.r(-area[2], area[2]),
         z = area[1] + R.r(-area[2], area[2]),
         h = hAt(x, z);
-      if (!test(x, z, h) || isClear(x, z, 1.2) || Math.hypot(x - 32, z - 6) < 10) continue;
+      if (!test(x, z, h) || isClear(x, z, 1.2) || noTree(x, z) || Math.hypot(x - 32, z - 6) < 10) continue;
       const s = R.r(scale[0], scale[1]);
       list.push({
         x,

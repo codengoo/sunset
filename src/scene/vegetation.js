@@ -2,7 +2,7 @@
  * Mỗi loài 1 cặp InstancedMesh (gỗ + lá) dùng chung gió -> lá luôn dính cành.
  * Bố cục có hạt giống: đổi chất lượng chỉ thay độ chi tiết/số lượng, vị trí giữ nguyên. */
 import * as THREE from 'three';
-import { isClear, landPt } from './route.js';
+import { isClear, landPt, noTree } from './route.js';
 import { CAM0, IC, ISLETS, hAt, meshH, slope } from './terrain.js';
 const SW_ISLET = ISLETS.find((I) => I.id == 'sw');
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
@@ -497,7 +497,7 @@ function layout() {
       }
       const h = hAt(x, z);
       if (h < S.band[0] || h > S.band[1] || slope(x, z, h) > S.sl || !S.mask(x, z)) continue;
-      if (Math.hypot(x - CAM0.x, z - CAM0.z) < (S.minCam || 24) || isClear(x, z, S.sp * 0.6) || near(x, z, S.sp)) continue;
+      if (Math.hypot(x - CAM0.x, z - CAM0.z) < (S.minCam || 24) || isClear(x, z, S.sp * 0.6) || noTree(x, z) || near(x, z, S.sp)) continue;
       add(x, z, S.sp);
       const tilt = K.r(0, S.lean),
         ta = K.r(0, 6.283);
@@ -572,7 +572,7 @@ function nudge(x, z, pad) {
     for (let a = 0; a < 6.28; a += 0.7) {
       const px = x + Math.cos(a) * r,
         pz = z + Math.sin(a) * r;
-      if (!isClear(px, pz, pad) && hAt(px, pz) > 1.2) return [px, pz];
+      if (!isClear(px, pz, pad) && !noTree(px, pz) && hAt(px, pz) > 1.2) return [px, pz];
     }
   return [x, z];
 }

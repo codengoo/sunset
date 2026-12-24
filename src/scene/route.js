@@ -499,6 +499,13 @@ export const CLEAR_CIRCLES = []; // { x, z, r }
   CLEAR_RECTS.push({ x: BARN.x - 0.6, z: BARN.z, hx: BARN.L / 2 + 1.6, hz: BARN.W / 2 + 0.7, rot: 0 });
   for (const [x, z] of PEACH) CLEAR_CIRCLES.push({ x, z, r: 2.8 });
 }
+/** Vườn đào: không mọc cây khác (cây lớn, cây gãy, gốc cây) trong bán kính cụm + tán */
+const GROVE = (() => {
+  const x = PEACH.reduce((s, p) => s + p[0], 0) / PEACH.length,
+    z = PEACH.reduce((s, p) => s + p[1], 0) / PEACH.length;
+  return { x, z, r: Math.max(...PEACH.map((p) => Math.hypot(p[0] - x, p[1] - z))) + 5.5 };
+})();
+export const noTree = (x, z) => Math.hypot(x - GROVE.x, z - GROVE.z) < GROVE.r;
 /** Có nên để trống (không cây/cỏ) tại (x,z)? `pad`: khoảng đệm thêm (m) ngoài mép đường */
 export function isClear(x, z, pad = 0.6, summit = true) {
   const d = pathDist(x, z);

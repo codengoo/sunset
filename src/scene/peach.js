@@ -16,88 +16,130 @@ const WIND_DIR = new THREE.Vector2(1, 0.45).normalize();
 
 /* ---------- texture vẽ canvas ---------- */
 /** Một bông 5 cánh: cánh tròn có khía ở đầu, chuyển màu từ gốc thẫm ra mép, gân mảnh, nhị vàng */
-function flower(c, x, y, R, rot, open, tone) {
+function flower(c, x, y, R, rot, open, tone, tilt = 1) {
+  // bông đào 5 cánh: cánh tròn rộng (gần như tròn, đầu hơi lõm), chồng mép lên nhau, gân tỏa từ gốc,
+  // mép cánh mềm (viền sáng mờ), lòng hoa thẫm, chùm nhị dài chỉ hồng trắng đầu bao phấn vàng.
+  // tilt < 1: bông nghiêng (ép theo một trục) để chùm hoa có chiều sâu
   c.save();
   c.translate(x, y);
   c.rotate(rot);
+  c.scale(1, tilt);
   const [r0, g0, b0] = tone;
-  const col = (k, a = 1) => `rgba(${Math.round(r0 * k)},${Math.round(g0 * k)},${Math.round(b0 * k)},${a})`;
+  const col = (k, a = 1) => `rgba(${Math.min(255, Math.round(r0 * k))},${Math.min(255, Math.round(g0 * k))},${Math.min(255, Math.round(b0 * k))},${a})`;
+  const a0 = Math.random() * 6.28;
   for (let i = 0; i < 5; i++) {
     c.save();
-    c.rotate((i / 5) * Math.PI * 2 + (Math.random() - 0.5) * 0.12);
-    const L = R * (0.92 + Math.random() * 0.16) * open,
-      W = R * 0.62 * (0.75 + 0.25 * open);
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.bezierCurveTo(-W * 0.55, -L * 0.25, -W, -L * 0.75, -W * 0.42, -L * 0.98);
-    c.quadraticCurveTo(-W * 0.12, -L * 1.02, 0, -L * 0.9); // khía ở đầu cánh
-    c.quadraticCurveTo(W * 0.12, -L * 1.02, W * 0.42, -L * 0.98);
-    c.bezierCurveTo(W, -L * 0.75, W * 0.55, -L * 0.25, 0, 0);
-    const g = c.createRadialGradient(0, 0, 0, 0, -L * 0.5, L * 0.75);
-    g.addColorStop(0, col(0.38));
-    g.addColorStop(0.3, col(0.72));
-    g.addColorStop(0.75, col(1));
-    g.addColorStop(1, col(1.12));
+    c.rotate(a0 + (i / 5) * Math.PI * 2 + (Math.random() - 0.5) * 0.18);
+    const L = R * (0.9 + Math.random() * 0.14) * open,
+      W = L * (0.86 + Math.random() * 0.1);
+    // cánh tròn: móng hẹp ở gốc, phình tròn, đầu lõm nhẹ
+    const petal = () => {
+      c.beginPath();
+      c.moveTo(0, -L * 0.06);
+      c.bezierCurveTo(-W * 0.2, -L * 0.18, -W * 0.62, -L * 0.36, -W * 0.56, -L * 0.72);
+      c.bezierCurveTo(-W * 0.5, -L * 0.98, -W * 0.14, -L * 1.04, 0, -L * 0.95);
+      c.bezierCurveTo(W * 0.14, -L * 1.04, W * 0.5, -L * 0.98, W * 0.56, -L * 0.72);
+      c.bezierCurveTo(W * 0.62, -L * 0.36, W * 0.2, -L * 0.18, 0, -L * 0.06);
+      c.closePath();
+    };
+    // mép mềm: lớp viền mờ ngoài
+    petal();
+    c.shadowColor = col(0.9, 0.55);
+    c.shadowBlur = R * 0.08;
+    const g = c.createRadialGradient(0, -L * 0.05, 0, 0, -L * 0.55, L * 0.62);
+    g.addColorStop(0, col(0.42));
+    g.addColorStop(0.28, col(0.78));
+    g.addColorStop(0.7, col(1.02));
+    g.addColorStop(1, col(1.16));
     c.fillStyle = g;
     c.fill();
-    // gân cánh
-    c.strokeStyle = col(0.55, 0.35);
-    c.lineWidth = Math.max(0.6, R * 0.018);
-    for (const a of [-0.35, -0.15, 0, 0.15, 0.35]) {
+    c.shadowBlur = 0;
+    // gân cánh: nhiều gân mảnh tỏa quạt
+    c.save();
+    petal();
+    c.clip();
+    c.strokeStyle = col(0.62, 0.32);
+    c.lineWidth = Math.max(0.5, R * 0.012);
+    for (let k = -4; k <= 4; k++) {
+      const a = k / 4;
       c.beginPath();
-      c.moveTo(0, -L * 0.08);
-      c.quadraticCurveTo(a * W * 0.6, -L * 0.5, a * W * 1.1, -L * 0.86);
+      c.moveTo(0, -L * 0.1);
+      c.quadraticCurveTo(a * W * 0.32, -L * 0.5, a * W * 0.52, -L * 0.95);
       c.stroke();
     }
-    // mép cánh hơi sẫm (bóng cánh chồng)
-    c.strokeStyle = col(0.6, 0.5);
-    c.lineWidth = Math.max(0.8, R * 0.025);
-    c.stroke();
+    // ánh sáng nhẹ trên mặt cánh
+    const hl = c.createRadialGradient(-W * 0.12, -L * 0.7, 0, -W * 0.12, -L * 0.7, L * 0.4);
+    hl.addColorStop(0, 'rgba(255,170,180,.22)');
+    hl.addColorStop(1, 'rgba(255,170,180,0)');
+    c.fillStyle = hl;
+    c.fillRect(-W, -L * 1.1, W * 2, L * 1.1);
+    c.restore();
     c.restore();
   }
-  // nhụy: lòng hoa thẫm + chùm nhị
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, R * 0.3);
-  g.addColorStop(0, 'rgba(60,4,10,1)');
-  g.addColorStop(1, 'rgba(110,8,20,0)');
+  // lòng hoa thẫm
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R * 0.34);
+  g.addColorStop(0, 'rgba(70,4,16,1)');
+  g.addColorStop(0.6, 'rgba(120,10,30,.7)');
+  g.addColorStop(1, 'rgba(140,12,34,0)');
   c.fillStyle = g;
   c.beginPath();
-  c.arc(0, 0, R * 0.3, 0, Math.PI * 2);
+  c.arc(0, 0, R * 0.34, 0, Math.PI * 2);
   c.fill();
   if (open > 0.6) {
-    const n = 18 + Math.floor(Math.random() * 8);
+    // nhị: 25-35 chỉ nhị dài, đầu bao phấn vàng
+    const n = 25 + Math.floor(Math.random() * 10);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2,
-        l = R * (0.22 + Math.random() * 0.2);
-      c.strokeStyle = 'rgba(235,190,170,.85)';
-      c.lineWidth = Math.max(0.5, R * 0.012);
+        l = R * (0.3 + Math.random() * 0.28),
+        ex = Math.cos(a) * l,
+        ey = Math.sin(a) * l;
+      c.strokeStyle = 'rgba(250,205,200,.9)';
+      c.lineWidth = Math.max(0.6, R * 0.014);
       c.beginPath();
       c.moveTo(0, 0);
-      c.lineTo(Math.cos(a) * l, Math.sin(a) * l);
+      c.quadraticCurveTo(ex * 0.5 + (Math.random() - 0.5) * R * 0.05, ey * 0.5, ex, ey);
       c.stroke();
-      c.fillStyle = Math.random() < 0.8 ? '#f4cf5a' : '#e09a3a';
+      c.fillStyle = Math.random() < 0.75 ? '#f7d34a' : '#e8a22c';
       c.beginPath();
-      c.arc(Math.cos(a) * l, Math.sin(a) * l, Math.max(1, R * 0.035), 0, Math.PI * 2);
+      c.arc(ex, ey, Math.max(1.1, R * 0.04), 0, Math.PI * 2);
       c.fill();
     }
+    // nhụy giữa
+    c.fillStyle = '#c9d46a';
+    c.beginPath();
+    c.arc(0, 0, Math.max(1.2, R * 0.04), 0, Math.PI * 2);
+    c.fill();
   }
   c.restore();
 }
-/** Nụ hoa: giọt thuôn đỏ thẫm, đài nâu */
+/** Nụ hoa: nụ tròn căng đỏ thẫm, đài nâu tím ôm gốc; nụ hé thấy mép cánh */
 function bud(c, x, y, R, rot) {
   c.save();
   c.translate(x, y);
   c.rotate(rot);
-  const g = c.createLinearGradient(0, R, 0, -R);
-  g.addColorStop(0, '#5a0812');
-  g.addColorStop(0.6, '#b40f28');
-  g.addColorStop(1, '#d8384a');
+  const g = c.createRadialGradient(-R * 0.25, -R * 0.35, R * 0.1, 0, -R * 0.1, R * 0.85);
+  g.addColorStop(0, '#f0506a');
+  g.addColorStop(0.55, '#c0122e');
+  g.addColorStop(1, '#6a0614');
   c.fillStyle = g;
   c.beginPath();
-  c.ellipse(0, -R * 0.2, R * 0.48, R * 0.75, 0, 0, Math.PI * 2);
+  c.ellipse(0, -R * 0.15, R * 0.62, R * 0.78, 0, 0, Math.PI * 2);
   c.fill();
-  c.fillStyle = '#4a2a1a';
+  // đường khép cánh
+  c.strokeStyle = 'rgba(90,6,20,.6)';
+  c.lineWidth = Math.max(0.7, R * 0.05);
+  for (const a of [-0.5, 0.15, 0.7]) {
+    c.beginPath();
+    c.moveTo(0, R * 0.4);
+    c.quadraticCurveTo(a * R * 0.7, -R * 0.2, a * R * 0.25, -R * 0.9);
+    c.stroke();
+  }
+  // đài
+  c.fillStyle = '#4a2418';
   c.beginPath();
-  c.ellipse(0, R * 0.48, R * 0.32, R * 0.22, 0, 0, Math.PI * 2);
+  c.moveTo(-R * 0.5, R * 0.35);
+  c.quadraticCurveTo(0, R * 1.0, R * 0.5, R * 0.35);
+  c.quadraticCurveTo(0, R * 0.6, -R * 0.5, R * 0.35);
   c.fill();
   c.restore();
 }
@@ -123,47 +165,46 @@ function leaf(c, x, y, L, rot) {
   c.stroke();
   c.restore();
 }
-/** Bảng màu đỏ thắm của đào bích: mỗi bông một tông, từ đỏ son tới đỏ thẫm, vài bông ngả hồng đỏ */
+/** Bảng màu đỏ thắm của đào bích: mỗi bông một tông (đỏ son, đỏ thắm, đỏ thẫm, vài bông hồng đỏ) */
 const TONES = [
-  [206, 18, 40],
-  [190, 12, 34],
-  [218, 30, 52],
-  [178, 10, 30],
-  [228, 46, 66],
-  [236, 66, 84],
+  [214, 20, 44],
+  [198, 12, 36],
+  [226, 30, 54],
+  [184, 8, 30],
+  [234, 46, 68],
+  [238, 66, 86],
 ];
 const tone = () => TONES[Math.floor(Math.random() * TONES.length)];
 let ATLAS = null,
   PETAL = null,
   LITTER = null;
-/** Atlas 4x2 ô dọc (256x512): mỗi ô là một chùm hoa xếp dọc theo trục giữa (thẻ đặt dọc theo cành nên hoa
- * nằm dọc cành), ô 6-7 có thêm nụ và lá non xanh */
+/** Atlas 4x4 ô vuông (256x256): mỗi ô là một chùm 4-7 bông chen sát nhau quanh tâm (bông chính diện + bông nghiêng),
+ * nụ xen kẽ ở rìa; ô 14-15 có thêm lá non xanh. Thẻ vuông đặt sát cành, ba thẻ hình sao quanh cành. */
 function atlas() {
   if (ATLAS) return ATLAS;
   ATLAS = tex(1024, 1024, (c) => {
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 16; k++) {
       const ox = (k % 4) * 256 + 128,
-        oy0 = Math.floor(k / 4) * 512,
-        leafy = k >= 6;
+        oy = Math.floor(k / 4) * 256 + 128,
+        leafy = k >= 14;
       c.save();
       c.beginPath();
-      c.rect(ox - 128, oy0, 256, 512);
+      c.rect(ox - 126, oy - 126, 252, 252);
       c.clip();
-      const items = [];
-      // hoa nở dọc trục, so le hai bên, khoảng trống ngẫu nhiên
-      let y = oy0 + 46 + Math.random() * 30;
-      while (y < oy0 + 470) {
-        const R = 36 + Math.random() * 22,
-          side = Math.random() < 0.5 ? -1 : 1;
-        if (Math.random() < 0.86) items.push({ x: ox + side * Math.random() * 46, y, R, o: Math.random() < 0.15 ? 0.6 : 1 });
-        if (Math.random() < 0.35) items.push({ x: ox - side * (20 + Math.random() * 40), y: y + R * 0.5, R: R * 0.85, o: 1 });
-        y += R * (0.8 + Math.random() * 0.55);
+      if (leafy) for (let i = 0; i < 2; i++) leaf(c, ox + (Math.random() - 0.5) * 60, oy + 40 + Math.random() * 40, 80 + Math.random() * 30, (i ? -1 : 1) * (0.6 + Math.random() * 0.6) + Math.PI);
+      const items = [],
+        n = 4 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2,
+          r = i == 0 ? 0 : 34 + Math.random() * 46;
+        items.push({ x: ox + Math.cos(a) * r, y: oy + Math.sin(a) * r, R: 40 + Math.random() * 16, o: Math.random() < 0.12 ? 0.62 : 1, t: i && Math.random() < 0.45 ? 0.5 + Math.random() * 0.35 : 1 });
       }
-      if (leafy) for (let i = 0; i < 3; i++) leaf(c, ox + (Math.random() - 0.5) * 60, oy0 + 120 + Math.random() * 300, 90 + Math.random() * 40, (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.7));
-      // nụ (đầu chùm + xen giữa)
-      for (let i = 0; i < (leafy ? 5 : 2); i++) bud(c, ox + (Math.random() - 0.5) * 80, oy0 + 30 + Math.random() * 450, 15 + Math.random() * 7, (Math.random() - 0.5) * 1.5);
-      items.sort((p, q) => p.R - q.R);
-      for (const f of items) flower(c, f.x, f.y, f.R, Math.random() * 6.28, f.o, tone());
+      for (let i = 0; i < (leafy ? 4 : 2 + Math.floor(Math.random() * 2)); i++) {
+        const a = Math.random() * Math.PI * 2;
+        bud(c, ox + Math.cos(a) * 92, oy + Math.sin(a) * 92, 13 + Math.random() * 6, a + Math.PI / 2);
+      }
+      items.sort((p, q) => p.t - q.t || p.R - q.R);
+      for (const f of items) flower(c, f.x, f.y, f.R, Math.random() * 6.28, f.o, tone(), f.t);
       c.restore();
     }
   });
@@ -305,8 +346,18 @@ function tube(pts, rads, seg, gnarl, K, out) {
     for (let j = 0; j < seg; j++) {
       const a = i * (seg + 1) + j,
         b = a + seg + 1;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+      idx.push(a, a + 1, b, a + 1, b + 1, b); // mặt ngoài hướng ra (CCW nhìn từ ngoài)
     }
+  // bịt đầu ngọn (chóp tròn nhỏ): không lộ lòng ống ở chạc cành
+  {
+    const c = pos.length / 3,
+      e = pts[n - 1].clone().addScaledVector(T, rads[n - 1] * 0.7),
+      l0 = (n - 1) * (seg + 1);
+    pos.push(e.x, e.y, e.z);
+    nor.push(T.x, T.y, T.z);
+    uv.push(0.5 * ku, len / 0.9 + 0.05);
+    for (let j = 0; j < seg; j++) idx.push(c, l0 + j, l0 + j + 1);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -378,13 +429,13 @@ function buildTree(seed, low) {
       r = radAt(trunk, t) * K.r(0.62, 0.78),
       L1 = grow(ptAt(trunk, t), d, K.r(2.3, 3.3) * S, r, 0.028, 1, { trop: K.r(0.02, 0.04) });
     // cành cấp 2: thưa, dài, mảnh
-    const n2 = K.i(4, 6);
+    const n2 = K.i(5, 7);
     for (let j = 0; j < n2; j++) {
       const t2 = K.r(0.18, 0.97),
         r2 = Math.max(0.012, radAt(L1, t2) * K.r(0.5, 0.66)),
         L2 = grow(ptAt(L1, t2), childDir(dirAt(L1, t2), K.r(0.45, 1.0), K.r(0, 6.28)), K.r(0.9, 1.7) * S * (1.15 - t2 * 0.45), r2, 0.006, 2);
       // cành tăm khẳng khiu (mang hoa)
-      const n3 = K.i(5, 8);
+      const n3 = K.i(6, 9);
       for (let k = 0; k < n3; k++) {
         const t3 = K.r(0.12, 1);
         grow(ptAt(L2, t3), childDir(dirAt(L2, t3), K.r(0.45, 1.05), K.r(0, 6.28)), K.r(0.3, 0.75) * S, Math.max(0.0055, radAt(L2, t3) * 0.6), 0.0025, 3);
@@ -428,14 +479,16 @@ function buildTree(seed, low) {
     tmp = new THREE.Vector3();
   const card = (c, t, ang, L, W, cell, colr) => {
     // trục dọc thẻ = hướng cành; trục ngang quay quanh cành
-    ax.set(K.r(-1, 1), K.r(-1, 1), K.r(-1, 1)).cross(t).normalize();
+    ax.set(0, 1, 0).cross(t);
+    if (ax.lengthSq() < 1e-4) ax.set(1, 0, 0).cross(t);
+    ax.normalize();
     ax.applyAxisAngle(t, ang);
     nr.crossVectors(ax, t).normalize();
     // pháp tuyến chiếu sáng: lệch ra ngoài tán
     tmp.subVectors(c, cc).normalize();
     if (nr.dot(tmp) < 0) nr.negate();
     const u0 = (cell % 4) * 0.25,
-      v0 = cell < 4 ? 0.5 : 0;
+      v0 = 0.75 - Math.floor(cell / 4) * 0.25;
     const P = [
       [-1, -1],
       [1, -1],
@@ -445,8 +498,8 @@ function buildTree(seed, low) {
     const UV = [
       [u0, v0],
       [u0 + 0.25, v0],
-      [u0 + 0.25, v0 + 0.5],
-      [u0, v0 + 0.5],
+      [u0 + 0.25, v0 + 0.25],
+      [u0, v0 + 0.25],
     ];
     for (const q of [0, 1, 2, 0, 2, 3]) {
       pos.push(P[q].x, P[q].y, P[q].z);
@@ -457,24 +510,25 @@ function buildTree(seed, low) {
   };
   for (const B of branches) {
     if (B.depth == 0) continue;
-    const pDen = B.depth == 3 ? 1 : B.depth == 2 ? 0.9 : 0.6,
+    const pDen = B.depth == 3 ? 1 : B.depth == 2 ? 1 : 0.8,
       tMin = B.depth == 3 ? 0.02 : B.depth == 2 ? 0.2 : 0.5;
     let s = K.r(0, 0.15);
     const n = B.pts.length;
     while (s < B.len) {
       const t = s / B.len,
-        L = K.r(0.24, 0.36) * (B.depth == 1 ? 1.1 : 1);
-      s += L * K.r(0.45, 0.95);
+        L = K.r(0.15, 0.22) * (B.depth == 1 ? 1.15 : 1);
+      s += L * K.r(0.42, 0.75);
       if (t < tMin || K.rng() > pDen * (low ? 0.75 : 1)) continue;
       const i = Math.min(n - 1, Math.round(t * (n - 1)));
       tg.subVectors(B.pts[Math.min(n - 1, i + 1)], B.pts[Math.max(0, i - 1)]).normalize();
-      o.copy(B.pts[i]).addScaledVector(tg, L * 0.3);
-      const cell = K.rng() < 0.12 ? 6 + K.i(0, 1) : K.i(0, 5),
-        k = K.r(0.86, 1.06),
+      o.copy(B.pts[i]);
+      const cell = K.rng() < 0.1 ? 14 + K.i(0, 1) : K.i(0, 13),
+        k = K.r(0.92, 1.1),
         colr = [k * K.r(0.93, 1.03), k * K.r(0.85, 1.05), k * K.r(0.9, 1.1)],
         a0 = K.r(0, 3.14);
-      card(o, tg, a0, L, L * 0.6, cell, colr);
-      if (!low) card(o, tg, a0 + Math.PI / 2 + K.r(-0.3, 0.3), L, L * 0.6, cell, colr);
+      card(o, tg, a0, L, L, cell, colr);
+      card(o, tg, a0 + 2.09 + K.r(-0.2, 0.2), L, L, (cell + 5) % 14, colr);
+      if (!low) card(o, tg, a0 + 4.19 + K.r(-0.2, 0.2), L, L, (cell + 9) % 14, colr);
       if (K.rng() < 0.3) tips.push(o.clone());
     }
   }
@@ -492,7 +546,7 @@ function mats() {
   const H = 5;
   const bark = treeWind(matte(pbrMat('sakura_bark', 1024, 1), { sat: 0.75, k: 1, moss: 0.12, rough: 0.88, env: 0.3 }), { amp: 0.09, H });
   bark.color.setRGB(1.05, 0.95, 0.9);
-  const blossom = new THREE.MeshStandardMaterial({ map: atlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true, envMapIntensity: 0.4 });
+  const blossom = new THREE.MeshStandardMaterial({ map: atlas(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true, envMapIntensity: 0.4 });
   alphaKeep(foliage(treeWind(blossom, { amp: 0.09, flutter: 0.01, H }), { H, bend: 0.3, trans: 0.62, lift: 1.15 }));
   // bóng đổ khớp với tán đang lay
   const depthOf = (m, o) => treeWind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...o }), m);
@@ -500,7 +554,7 @@ function mats() {
     bark,
     blossom,
     barkDepth: depthOf({ amp: 0.09, H }),
-    blossomDepth: depthOf({ amp: 0.09, flutter: 0.01, H }, { map: atlas(), alphaTest: 0.5 }),
+    blossomDepth: depthOf({ amp: 0.09, flutter: 0.01, H }, { map: atlas(), alphaTest: 0.42 }),
     litter: new THREE.MeshStandardMaterial({ map: litterTex(), color: 0xc8b8b8, alphaTest: 0.4, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.3 }),
   };
   return MATS;
