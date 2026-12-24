@@ -23,7 +23,7 @@ Mọi số liệu dưới đây đo trên địa hình thật: lấy mẫu `worl
 | 1 | Phương án **A** cho cả 5 lựa chọn ở mục 6 | Cầu Tây chung ray + ô tô; ray trên cao; điện về các đảo nhỏ bằng cáp ngầm; kè ven biển qua Bản Mây; dùng lại cầu đá vòm sang Vọng Hải |
 | 2 | Giữ tên “Ga Bản Mây” và “Ga ngầm Bến Mây” | Không đổi |
 | 3 | Làm nhánh ray hàng từ Ga Hòn Tây vào nhà máy | `RAIL_SPUR` 987 m (mục 2) |
-| 4 | Ô tô được sang Hòn Ngọc; giữ cầu gỗ đi bộ | Cầu Hòn Ngọc 182 m + đường bờ tây 108 m + bãi đỗ. Không chắn cửa hầm đi bộ Hòn Ngọc của nhóm khác (mục 5) |
+| 4 | Ô tô được sang Hòn Ngọc; giữ cầu gỗ đi bộ | Cầu Hòn Ngọc 182 m + đường bờ tây 108 m + bãi đỗ. Không chắn cửa hầm đi bộ Hòn Ngọc (mục 6) |
 | 5 | Tàu hỏa đi qua cả 3 đảo; Cầu Mây thành cầu chung ray + ô tô như Cầu Tây; thêm 1 ga trên Đảo Hoàng Hôn; ray và ô tô không giao bằng | Tuyến kéo dài 1 744 m, tổng 2 982 m. Thêm **Ga Hoàng Hôn** ở bờ bắc. Cầu Mây đổi sang dùng chung. Vẫn **0 giao bằng ray × đường** |
 
 ---
@@ -33,7 +33,7 @@ Mọi số liệu dưới đây đo trên địa hình thật: lấy mẫu `worl
 | Đảo (id) | Tâm (x, z) | Bán kính bờ | Đỉnh | Ghi chú |
 |---|---|---|---|---|
 | Đảo Hoàng Hôn (`main`) | (150, 0) | 130–185 m (cảng tới 257) | 55 m | hải đăng, chòi, 4 hầm, cảng, bãi tắm, 4 cây cổ thụ |
-| Hòn Ngọc (`sw`) | (−120, 170) | ~55 m | 15 m | cà phê, bungalow, cầu gỗ sang Hoàng Hôn; hầm đi bộ đang đào (nhóm khác) |
+| Hòn Ngọc (`sw`) | (−120, 170) | ~55 m | 15 m | cà phê, bungalow, cầu gỗ và hầm đi bộ dưới biển sang Hoàng Hôn |
 | Đảo Vọng Hải (`ne`) | (430, −720) | 235–285 m | ~150 m | bị bổ đôi bởi hẻm; cầu đá vòm 397 m, cầu treo, 2 hầm, bãi trực thăng |
 | Núi Mây (`mtn`) | (−1500, 900) | 425–475 m | 228 m | hồ, thác, chùa, Bản Mây + ruộng bậc thang, cắm trại, tháp canh, zipline, ga cáp treo, bến thuyền |
 | Hòn Tây (`west`) | (−2600, −80) | 300–355 m | ~110 m | chưa có công trình |
@@ -45,7 +45,7 @@ Mọi số liệu dưới đây đo trên địa hình thật: lấy mẫu `worl
 | Eo Tây (Hòn Tây – Núi Mây) | ~700 m | chưa có gì |
 | Eo Mây (Núi Mây – Hoàng Hôn) | ~1,25 km | có cáp treo |
 | Eo Vọng Hải | ~400 m | đã có cầu đá vòm |
-| Eo Hòn Ngọc | ~140 m nước, sâu tới −8 | cầu gỗ đi bộ; hầm đi bộ đang đào |
+| Eo Hòn Ngọc | ~140 m nước, sâu tới −8 | cầu gỗ đi bộ; hầm đi bộ dưới đáy biển |
 
 **Sườn núi.** Sườn Núi Mây sát bờ rất dốc: từ 0 lên 20 m chỉ trong 35–45 m ngang, tức dốc 45–60 %. Vì vậy mọi tuyến trên Núi Mây đều **đi theo đường đồng mức**.
 
@@ -185,9 +185,9 @@ Các giao cắt dưới đây do công cụ tìm ra (cắt hình học giữa c�
 
 Khoảng cách đo theo mặt bằng, từ tim tuyến tới công trình.
 
-### Hầm đi bộ Hòn Ngọc (nhóm khác đang đào, chưa có trên origin)
+### Hầm đi bộ Hòn Ngọc (đã có trên origin, commit 889dc7a)
 
-Toạ độ lấy từ `src/scene/hnroute.js` của nhóm đó: cửa Hòn Ngọc (−155,5, 170,4), cầu thang trong đảo (−139, 157) → (−90, 129,5), dưới biển (−46, 83) → (−4, 38,5), lên đảo chính (10, 36) → (45,5, 36), cửa đảo chính (34,6, 50) nhìn về phía tây, đáy hầm −10,6.
+Toạ độ lấy từ `src/scene/hnroute.js` (`CTRL`), đã đối chiếu sau khi rebase: cửa Hòn Ngọc (−155,5, 170,4), cầu thang trong đảo (−139, 157) → (−90, 129,5), dưới biển (−46, 83) → (−4, 38,5), lên đảo chính (10, 36) → (45,5, 36), cửa đảo chính (34,6, 50) nhìn về phía tây, đáy hầm −10,6.
 
 | Tuyến mới | Gần tim hầm nhất | Xử lý |
 |---|---|---|
@@ -196,7 +196,7 @@ Toạ độ lấy từ `src/scene/hnroute.js` của nhóm đó: cửa Hòn Ngọ
 | Đường bờ tây | 39,6 m | Cách cửa hầm đảo chính (34,6, 50) 59 m. |
 | Metro M1 | 30,2 m mặt bằng, thấp hơn đáy hầm ~15 m | Không ảnh hưởng. |
 
-**Không tuyến nào chắn hai cửa hầm.** Nếu nhóm hầm dời cửa sau khi rebase, worker (b) kiểm lại hai khoảng 15 m ở trên.
+**Không tuyến nào chắn hai cửa hầm.** Nếu `hnroute.js` đổi `CTRL`, worker (b) kiểm lại hai khoảng 15 m ở trên.
 
 ### Đảo Hoàng Hôn
 
@@ -331,5 +331,4 @@ for (const s of STATIONS.metro) for (const e of s.exits) registerPortal({ x: e.x
 
 ## 9. Việc còn mở
 
-1. Hầm đi bộ Hòn Ngọc chưa lên origin. Khi nhóm đó push, worker (b) đối chiếu lại toạ độ cửa và tim hầm với mục 6. Hiện mọi khoảng cách ≥ 15 m.
-2. Nhánh ray hàng dốc 3,0 %, cao hơn mức thường cho tàu hàng (2,5–2,8 %). Chấp nhận vì nhánh ngắn và tàu chạy chậm. Nếu muốn giảm, phải kéo dài nhánh thêm ~70 m dọc bờ nam.
+1. Nhánh ray hàng dốc 3,0 %, cao hơn mức thường cho tàu hàng (2,5–2,8 %). Chấp nhận vì nhánh ngắn và tàu chạy chậm. Nếu muốn giảm, phải kéo dài nhánh thêm ~70 m dọc bờ nam.
