@@ -60,6 +60,10 @@ import wheat from '@tabler/icons/outline/wheat.svg?raw';
 import buildingCottage from '@tabler/icons/outline/building-cottage.svg?raw';
 import layoutDashboard from '@tabler/icons/outline/layout-dashboard.svg?raw';
 import layoutOff from '@tabler/icons/outline/layout-off.svg?raw';
+import road from '@tabler/icons/outline/road.svg?raw';
+import parking from '@tabler/icons/outline/parking.svg?raw';
+import buildingBridge1 from '@tabler/icons/outline/building-bridge.svg?raw';
+import roadSign from '@tabler/icons/outline/road-sign.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -123,6 +127,10 @@ const RAW = {
   'building-cottage': buildingCottage,
   'layout-dashboard': layoutDashboard,
   'layout-off': layoutOff,
+  'road': road,
+  'parking': parking,
+  'building-bridge': buildingBridge1,
+  'road-sign': roadSign,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

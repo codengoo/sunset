@@ -58,6 +58,7 @@ import { createLightPool } from './lightpool.js';
 import { PERF, createPerf } from './perf.js';
 import { createLoader, deferBuild } from './loader.js';
 import { addPower } from './power.js';
+import { addRoads } from './roads.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -208,6 +209,8 @@ export function createScene(stage, { onFrame } = {}) {
   // nhà máy điện hạt nhân Hòn Tây + đường dây 220 kV + TBA các đảo (power.js tự đăng ký va chạm + vùng)
   let power = null;
   deferBuild({ name: 'power', center: { x: -2600, z: 150 }, radius: 1100, build() { power = addPower(scene, { walker }); power.setNight(nightK); } });
+  // đường ô tô + cầu cạn ô tô + Cầu Hòn Ngọc + làn ô tô trên cầu chung (roads.js, dữ liệu routes-plan.js)
+  const roads = addRoads(scene, { walker, level: 'mid' });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -376,6 +379,7 @@ export function createScene(stage, { onFrame } = {}) {
     pagoda.setNight(nightK);
     village.setNight(nightK);
     power?.setNight(nightK);
+    roads.setNight(nightK);
     fauna.setSun(alt, v.x);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
@@ -917,6 +921,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.ne = ne;
   debug.honNgoc = honNgoc;
   debug.hnTunnel = hnTunnel;
+  debug.roads = roads;
   debug.pagoda = pagoda;
   debug.fauna = fauna;
   debug.ctl = ctl;

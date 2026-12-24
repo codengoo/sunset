@@ -970,6 +970,7 @@ export function addCar(scene, { walker, dom, hud = document.body, level = 'mid' 
   const wpt = (x, z, yaw, lx, lz) => [x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, z - Math.sin(yaw) * lx + Math.cos(yaw) * lz];
   function zoneHit(x, z, y) {
     for (const zn of walker.zones) {
+      if (zn.drive) continue; // mặt đường / cầu ô tô (roads.js): xe chạy được
       if (zn.ceil(x, z) < 1e8) return true;
       if (zn.floor(x, z, y + 0.3) != null) return true;
       if (zn.block && zn.block(x, z, y + 0.3)) return true;
