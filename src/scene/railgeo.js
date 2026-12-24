@@ -14,7 +14,7 @@ export const SPEC = {
   ballast: ['gravel_stones', 2.2, { color: 0xb8b2aa }],
   sleeper: ['concrete_floor_worn_001', 1.4, { color: 0xd8d4cc }],
   railSide: ['rusty_metal_02', 1.2, { color: 0x6a4a36, metalness: 0.35 }, 512],
-  railHead: ['metal032', 0.8, { color: 0xc8ccd0, metalness: 1, roughness: 0.42 }],
+  railHead: ['metal032', 0.8, { color: 0xa9a49c, metalness: 0.85, roughness: 0.5, envMapIntensity: 0.45 }],
   deck: ['concrete_wall_008', 4, { color: 0xd4d0c6 }],
   pier: ['concrete_layers_02', 3.5, { color: 0xc9c5bc }],
   pylon: ['concrete_layers_02', 5, { color: 0xe0ddd6 }],

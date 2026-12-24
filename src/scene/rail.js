@@ -59,15 +59,15 @@ const groundAt = (x, z) => hAt(x, z);
 // ba lát trên nền đất (mặt tà vẹt -0.172; đá lấp gần ngang mặt tà vẹt)
 const P_BALLAST_G = [
   [3.1, -0.66],
-  [1.75, -0.21],
-  [-1.75, -0.21],
+  [1.75, -0.27],
+  [-1.75, -0.27],
   [-3.1, -0.66],
 ];
 // ba lát trong máng dầm (giữa hai gờ)
 const P_BALLAST_D = [
   [2.3, -0.42],
-  [1.8, -0.21],
-  [-1.8, -0.21],
+  [1.8, -0.27],
+  [-1.8, -0.27],
   [-2.3, -0.42],
 ];
 // tấm bê tông ray chìm (bãi ray nhà máy): mặt ở TOR − 0.08
@@ -342,7 +342,8 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
     if (r.sleepers.length) {
       const im = new THREE.InstancedMesh(sleeperGeo, mat('sleeper'), r.sleepers.length);
       r.sleepers.forEach(([x, y, z, a], i) => {
-        _q.setFromAxisAngle(_up, a);
+        // hộp dài theo trục x -> xoay vuông góc với tim tuyến
+        _q.setFromAxisAngle(_up, a + Math.PI / 2);
         _m.compose(_p.set(x, y, z), _q, _s);
         im.setMatrixAt(i, _m);
       });
@@ -433,7 +434,7 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
     trains,
     /** mỗi khung: tàu chạy + lên/xuống tàu; trả true khi người đang ở trên tàu (máy quay theo tàu) */
     update(dt, cam, busy) {
-      flowers.update();
+      flowers.update(cam);
       return trains.update(dt, cam, busy);
     },
     setNight(k) {
@@ -456,13 +457,23 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
 /* ---------------- hoa theo mùa ---------------- */
 // loài trong model Flowers (props: flowers.glb) — mỗi mùa 3–4 loài chủ đạo
 const SP = ['flower_empodium', 'flower_gazania', 'flower_heliophila', 'flower_stinkkruid', 'flower_ursinia', 'dandelion_01', 'periwinkle_plant'];
+/** tỉ lệ cỡ từng loài [min, max] (như flowers.js) */
+const SP_SIZE = [
+  [1.3, 1.9],
+  [1.0, 1.4],
+  [1.0, 1.5],
+  [1.4, 2.0],
+  [1.3, 1.9],
+  [1.6, 2.3],
+  [1.0, 1.5],
+];
 const SEASON = [
-  // [ngày bắt đầu, tên, trọng số loài, mật độ]
-  [1, 'đông', [0, 0, 3, 0, 0, 1, 4], 0.6],
-  [32, 'xuân', [1, 0, 3, 0, 0, 3, 4], 1],
-  [121, 'hạ', [4, 4, 0, 1, 3, 1, 1], 1],
-  [244, 'thu', [1, 3, 1, 4, 4, 0, 1], 0.85],
-  [335, 'đông', [0, 0, 3, 0, 0, 1, 4], 0.6],
+  // [ngày bắt đầu, tên, trọng số loài (empodium vàng, gazania cam đỏ, heliophila xanh lam, stinkkruid vàng, ursinia cam, bồ công anh, dừa cạn tím), mật độ]
+  [1, 'đông', [0, 2, 3, 0, 1, 1, 3], 0.7],
+  [32, 'xuân', [1, 3, 3, 0, 2, 2, 2], 1],
+  [121, 'hạ', [3, 4, 0, 2, 3, 1, 1], 1],
+  [244, 'thu', [1, 3, 1, 3, 4, 0, 1], 0.9],
+  [335, 'đông', [0, 2, 3, 0, 1, 1, 3], 0.7],
 ];
 const seasonOf = (d) => {
   let s = SEASON[0];
@@ -485,19 +496,20 @@ function addTrackFlowers(R, root, stations) {
       if (stations.busy(x, z)) continue;
       if (loopBusy(x, z)) continue;
       const y = yOf ? yOf(x, z, p) : hAt(x, z);
-      // cụm: 1..3 cây sát nhau
-      const n = 1 + Math.floor(rnd() * 3);
-      for (let k = 0; k < n; k++) spots[reg].push([x + (rnd() - 0.5) * 0.7, y, z + (rnd() - 0.5) * 0.7, rnd() * 6.28, 0.75 + rnd() * 0.55, rnd(), rnd()]);
+      // cụm: 2..5 cây sát nhau (một loài / cụm: chung số a)
+      const n = 2 + Math.floor(rnd() * 4),
+        a = rnd();
+      for (let k = 0; k < n; k++) spots[reg].push([x + (rnd() - 0.5) * 1.1, y, z + (rnd() - 0.5) * 1.1, rnd() * 6.28, rnd(), k < 2 ? a : rnd(), rnd()]);
     }
   };
   const loopBusy = (x, z) => {
     const q = TRK.loop.near(x, z);
     return q && q.ad < 2.6;
   };
-  plant(main, S_MAIN.groundMtn[0] + 4, S_MAIN.groundMtn[1] - 4, 2.6, 7.2, 'railMtnN', 4.2);
-  plant(spur, SPUR_SEC.ground[0] + 3, SPUR_SEC.ground[1] - 3, 3.2, 8.5, 'railSpur', 2.6, 0, (x, z, q) => q.y - 0.66 - 0.6 * 0);
-  plant(main, 3, S_MAIN.cutHT[1], 2.8, 6.5, 'railWest', 3);
-  plant(main, S_MAIN.cmEnd + 2, main.L + 2, 3.0, 8.0, 'railMain', 4.5, -1, (x, z, q) => q.y - 0.58);
+  plant(main, S_MAIN.groundMtn[0] + 4, S_MAIN.groundMtn[1] - 4, 2.6, 7.2, 'railMtnN', 6.5);
+  plant(spur, SPUR_SEC.ground[0] + 3, SPUR_SEC.ground[1] - 3, 3.2, 8.5, 'railSpur', 4, 0, (x, z, q) => q.y - 0.66 - 0.6 * 0);
+  plant(main, 3, S_MAIN.cutHT[1], 2.8, 6.5, 'railWest', 4.5);
+  plant(main, S_MAIN.cmEnd + 2, main.L + 2, 3.0, 8.0, 'railMain', 6, -1, (x, z, q) => q.y - 0.58);
   // (đoạn nền đắp nhánh hàng: cao độ hoa theo mặt nền, hoa chỉ trên đỉnh nền)
   for (const sp of spots.railSpur) {
     const q = spur.near(sp[0], sp[2]);
@@ -541,14 +553,17 @@ function addTrackFlowers(R, root, stations) {
     _p = new THREE.Vector3(),
     _s = new THREE.Vector3(),
     _up = new THREE.Vector3(0, 1, 0);
-  function layout(season) {
+  // chỉ dựng hoa trong NEAR m quanh máy quay (hoa ~900 tam giác / cây), co nhỏ dần ở rìa (như flowers.js)
+  const NEAR = 60,
+    NEAR2 = NEAR * NEAR;
+  function layout(season, cx, cz) {
     const [, , W, dens] = season,
       tot = W.reduce((a, b) => a + b, 0);
     for (const m of meshes) m.count = 0;
     const by = new Map(meshes.map((m) => [m.userData.reg + m.userData.si + m.userData.v, m]));
     for (const reg in spots)
       for (const [x, y, z, rot, sc, a, b] of spots[reg]) {
-        if (b > dens) continue;
+        if (b > dens || (x - cx) ** 2 + (z - cz) ** 2 > NEAR2) continue;
         // chọn loài theo trọng số mùa (a ngẫu nhiên cố định cho mỗi cây)
         let acc = 0,
           si = 0;
@@ -562,7 +577,10 @@ function addTrackFlowers(R, root, stations) {
         const m = by.get(reg + si + (b < dens * 0.5 ? 'a' : 'b')) || by.get(reg + si + 'a');
         if (!m) continue;
         _q.setFromAxisAngle(_up, rot);
-        const k = sc * (si == 1 ? 0.75 : 1.35);
+        const dd = Math.sqrt((x - cx) ** 2 + (z - cz) ** 2),
+          edge = dd < NEAR * 0.7 ? 1 : Math.max(0.25, 1 - (dd - NEAR * 0.7) / (NEAR * 0.3)),
+          [k0, k1] = SP_SIZE[si],
+          k = (k0 + (k1 - k0) * sc) * 1.45 * edge;
         _m.compose(_p.set(x, y - 0.02, z), _q, _s.set(k, k, k));
         m.setMatrixAt(m.count++, _m);
       }
@@ -571,14 +589,19 @@ function addTrackFlowers(R, root, stations) {
       m.computeBoundingSphere();
     }
   }
-  let tick = 0;
+  let tick = 0,
+    lx = 1e9,
+    lz = 1e9;
   return {
-    update() {
-      if (!ready || ++tick % 30) return;
-      const s = seasonOf(APP.SEL || APP.TODAY || 1);
-      if (s !== curSeason) {
+    update(cam) {
+      if (!ready || ++tick % 15) return;
+      const s = seasonOf(APP.SEL || APP.TODAY || 1),
+        p = cam.position;
+      if (s !== curSeason || (p.x - lx) ** 2 + (p.z - lz) ** 2 > 20 * 20) {
         curSeason = s;
-        layout(s);
+        lx = p.x;
+        lz = p.z;
+        layout(s, lx, lz);
       }
     },
     get season() {
