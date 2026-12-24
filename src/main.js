@@ -11,6 +11,8 @@ import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
 import { hydrateIcons, icon, setIconLabel } from './ui/icons.js';
 import { initQuality } from './ui/quality.js';
 import { createMinimap } from './ui/minimap.js';
+import { createBigMap } from './ui/bigmap.js';
+import { createCompass } from './ui/compass.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
 
 const $ = (id) => document.getElementById(id);
@@ -125,15 +127,20 @@ document.addEventListener('input', (e) => {
 
 /* ---- Góc nhìn thứ nhất (nút "Đi bộ" / phím F) ---- */
 let autoMini = false,
-  minimap = null;
+  minimap = null,
+  bigmap = null,
+  compass = null;
 function walkHint() {
   const h = $('walkHint'),
     w = scene && scene.walk;
   h.hidden = !(w && w.active);
   if (h.hidden) return;
+  // ngay dưới la bàn (không che dòng giờ / la bàn)
+  const c = $('hudCmp');
+  h.style.top = c && !c.hidden && c.offsetParent ? Math.round(c.getBoundingClientRect().bottom + 10) + 'px' : '';
   h.innerHTML = w.locked
-    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · M bản đồ · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
-    : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · F về góc nhìn quỹ đạo</span>';
+    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · M bản đồ nhỏ · Tab bản đồ lớn · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
+    : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · Tab bản đồ lớn · F về góc nhìn quỹ đạo</span>';
 }
 function toggleWalk() {
   if (!scene) return;
@@ -220,6 +227,11 @@ addEventListener('keydown', (e) => {
   else if (e.code == 'Minus' || e.code == 'NumpadSubtract') nudgeSpeed(-0.1);
 });
 $('bWalk').onclick = toggleWalk;
+/* nút Bản đồ (thanh dưới) / phím Tab: bản đồ lớn, dùng được cả ở góc nhìn quỹ đạo */
+$('bMap').onclick = (e) => {
+  e.stopPropagation();
+  if (bigmap) bigmap.toggle();
+};
 /* phím M: bật/tắt bản đồ nhỏ (chỉ khi đang đi bộ) */
 addEventListener('keydown', (e) => {
   if (e.code != 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !minimap || !scene || !scene.walk.active) return;
@@ -377,10 +389,21 @@ requestAnimationFrame(() =>
           if (dbg) debugFrame(n);
           if (sound && soundOn) sound.update({ ...scene.audioState(), alt: curAlt, play });
           if (minimap) minimap.frame();
+          if (compass) compass.frame();
+          if (bigmap) bigmap.frame();
         },
       });
       quality.attach(scene.gpu);
-      minimap = createMinimap({ root: $('mmap'), store, scene });
+      bigmap = createBigMap({
+        scene,
+        onToggle(open) {
+          $('bMap').setAttribute('aria-pressed', open);
+          walkHint();
+        },
+      });
+      minimap = createMinimap({ root: $('mmap'), store, scene, onOpen: () => bigmap.setOpen(true) });
+      $('hudCmp').hidden = false;
+      compass = createCompass({ root: $('hudCmp'), scene });
       scene.walk.on('lock', () => {
         stage.classList.add('locked');
         walkHint();

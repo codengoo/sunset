@@ -6,7 +6,7 @@ import { rawIcon } from './icons.js';
 const ZOOMS = [0.5, 0.9, 1.5, 2.6]; // px CSS mỗi mét
 const SIZE = 184; // cạnh khung bản đồ (px CSS)
 
-export function createMinimap({ root, store, scene }) {
+export function createMinimap({ root, store, scene, onOpen }) {
   const cv = root.querySelector('canvas'),
     ctx = cv.getContext('2d'),
     area = root.querySelector('.mm-area'),
@@ -46,8 +46,8 @@ export function createMinimap({ root, store, scene }) {
       data = m;
       icons = {};
       for (const L of m.LANDMARKS) icons[L.ic] = icons[L.ic] || iconImg(L.ic);
-      base = await m.bakeMap();
-      if (m.bakeMtn) base2 = await m.bakeMtn();
+      base = await m.mainBase(); // dùng chung với bản đồ lớn (nướng một lần)
+      base2 = await m.mtnBase();
     });
   }
 
@@ -74,6 +74,10 @@ export function createMinimap({ root, store, scene }) {
   bIn.onclick = zoom(1);
   bOut.onclick = zoom(-1);
   root.addEventListener('click', (e) => e.stopPropagation());
+  // bấm vào bản đồ nhỏ: mở bản đồ lớn
+  cv.style.cursor = 'zoom-in';
+  cv.title = 'Mở bản đồ lớn (Tab)';
+  cv.addEventListener('click', () => onOpen && onOpen());
   addEventListener('resize', sizeCanvas);
   // nướng sẵn ảnh nền vài giây sau khi cảnh chạy (theo lát nhỏ) để vào đi bộ là có bản đồ ngay
   setTimeout(ensure, 4000);

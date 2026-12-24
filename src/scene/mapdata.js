@@ -1,6 +1,7 @@
 /* Dữ liệu cho bản đồ nhỏ khi đi bộ: nướng ảnh nền 2D (độ cao tô màu + đường đồng mức + đường, cầu, suối, hầm)
  * một lần theo từng lát nhỏ (không giật khung hình), danh sách mốc và tên khu vực tại vị trí người đi. */
-import { ISLETS, hAt, isletsAt } from './terrain.js';
+import { ISLETS, hAt, isletH, isletsAt } from './terrain.js';
+import { IC } from './height.js';
 import { DIRT, LH, ROUTES, STONE, STREAM, SUMMIT, TUNNEL as T, pathDist, routeAt } from './route.js';
 import { BRIDGES } from './bridges.js';
 import { BIG } from './bigbridge.js';
@@ -22,6 +23,31 @@ const GS = 1; // lưới độ cao 1m
 /** Ảnh nền thứ hai: Đảo núi lớn (tây nam xa), lưới độ cao 2 m */
 export const MAP2 = { x0: MTN.x0, x1: MTN.x1, z0: MTN.z0, z1: MTN.z1, ppm: 2, gs: 2 };
 
+/** Bảng tên đảo dùng chung (bản đồ lớn, bản đồ nhỏ, bản đồ toàn cảnh): đổi tên ở đây là đổi mọi nơi */
+export const ISLE_NAMES = {
+  main: 'Đảo Hoàng Hôn', // đảo chính: hải đăng, chòi, hầm
+  sw: 'Hòn Ngọc', // đảo nhỏ tây nam (cầu gỗ)
+  ne: 'Đảo Vọng Hải', // đảo đông bắc (cầu đá vòm)
+  mtn: 'Núi Mây', // Đảo núi lớn (cáp treo)
+  west: 'Hòn Tây', // đảo xa phía tây
+};
+/** Các đảo: tâm, bán kính (m), tên; lx/lz: chỗ đặt nhãn tên trên bản đồ lớn (giữa đảo, né mốc);
+ * side: chỗ đặt nhãn khi đảo còn nhỏ trên màn hình (right = bên phải, mặc định dưới đảo) */
+export const ISLANDS = [
+  { id: 'main', x: IC.x, z: IC.y, r: 200, lx: IC.x - 40, lz: IC.y + 85, side: 'right' },
+  ...ISLETS.map((I) => ({ id: I.id, x: I.x, z: I.z, r: I.r, lx: I.x, lz: I.id == 'ne' ? I.z - 60 : I.id == 'mtn' ? I.z - 140 : I.z })),
+].map((o) => ({ ...o, name: ISLE_NAMES[o.id] || o.id }));
+/** Đảo gần nhất tại (x, z) (theo khoảng cách / bán kính); null nếu ngoài biển xa */
+export function islandAt(x, z) {
+  let best = null,
+    bd = Infinity;
+  for (const I of ISLANDS) {
+    const d = Math.hypot(x - I.x, z - I.z) / (1.25 * I.r);
+    if (d < bd) (bd = d), (best = I);
+  }
+  return bd < 1.6 ? best : null;
+}
+
 /** Các mốc (icon Tabler) */
 export const LANDMARKS = [
   { x: SUMMIT.x, z: SUMMIT.z, ic: 'home', name: 'Chòi đỉnh núi' },
@@ -33,13 +59,32 @@ export const LANDMARKS = [
   { x: exitAt(EXIT_TP).x, z: exitAt(EXIT_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ra suối' },
   { x: cabAt(CAB_TP).x, z: cabAt(CAB_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ga cáp treo' },
   { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá vòm' },
-  { x: BIG.B.x, z: BIG.B.z, ic: 'anchor', name: 'Bãi đáp đảo đông bắc' },
+  { x: BIG.B.x, z: BIG.B.z, ic: 'anchor', name: 'Bãi đáp ' + ISLE_NAMES.ne },
   { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
-  { x: CC.A.x, z: CC.A.z, ic: 'aerial-lift', name: CC.A.name },
-  { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: CC.B.name },
-  { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: HUT2.name },
+  { x: CC.A.x, z: CC.A.z, ic: 'aerial-lift', name: 'Ga cáp treo ' + ISLE_NAMES.main },
+  { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: 'Ga cáp treo ' + ISLE_NAMES.mtn },
+  { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: 'Chòi đỉnh ' + ISLE_NAMES.mtn },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
 ];
+/** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
+export function bridgeLines() {
+  return [
+    ...BRIDGES.map((B) => ({ A: B.A, B: B.B, w: 2.6, col: '#b8875a', name: 'Cầu gỗ' })),
+    { A: BIG.A, B: BIG.B, w: BIG.BW, col: '#e3d2ad', name: 'Cầu đá vòm' },
+    { A: { x: PIER.x0, z: PIER.z }, B: { x: PIER.x1, z: PIER.z }, w: PIER.w, col: '#b8875a', name: 'Cầu tàu' },
+  ];
+}
+/** Hầm ngầm (bản đồ lớn vẽ nét đứt đè lên ảnh nền): hầm chính, nhánh tới hải đăng, hầm ra suối */
+export function tunnelLines() {
+  return [
+    [
+      { x: SUMMIT.x + T.sP1, z: SUMMIT.z },
+      { x: SUMMIT.x + T.sP2, z: SUMMIT.z },
+    ],
+    branchPath.pts.filter((p, i) => i % 4 == 0 || i == branchPath.pts.length - 1),
+    EXIT.pts.filter((p) => p.t <= EXIT_TP),
+  ];
+}
 /** Đường vẽ đè lên bản đồ nhỏ mỗi khung (không phụ thuộc vùng ảnh nền): tuyến cáp treo 2 làn */
 export const LINES = [-1, 1].map((sd) => ({
   col: '#e8463a',
@@ -105,6 +150,64 @@ export function bakeMap(budget = 4) {
     idle(slice);
   });
 }
+
+/** Độ cao toàn thế giới: đảo chính + mọi đảo (kể cả đảo xa chưa đi bộ được) */
+export function worldH(x, z) {
+  let h = hAt(x, z);
+  // Đảo núi lớn đã có trong hAt (mtnpatch.js, có bãi cát + đường mòn)
+  for (const I of ISLETS) if (!I.walk && I.id != 'mtn' && Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, isletH(I, x, z));
+  return h;
+}
+/** Vùng ảnh nền toàn thế giới (bản đồ lớn): bao mọi đảo, lưới thô 3 m; đảo chính + Núi Mây vẽ đè bằng ảnh nền chi tiết */
+export const WORLD = (() => {
+  let x0 = Infinity,
+    x1 = -Infinity,
+    z0 = Infinity,
+    z1 = -Infinity;
+  for (const I of ISLANDS) {
+    const r = I.r * 1.2;
+    x0 = Math.min(x0, I.x - r);
+    x1 = Math.max(x1, I.x + r);
+    z0 = Math.min(z0, I.z - r);
+    z1 = Math.max(z1, I.z + r);
+  }
+  const pad = 160,
+    gs = 3;
+  return { x0: Math.floor((x0 - pad) / gs) * gs, z0: Math.floor((z0 - pad) / gs) * gs, x1: Math.ceil((x1 + pad) / gs) * gs, z1: Math.ceil((z1 + pad) / gs) * gs, gs };
+})();
+/** Nướng ảnh nền toàn thế giới theo lát (1 px / 3 m, đồng mức 20 m, đậm mỗi 100 m) */
+export function bakeWorld(budget = 4) {
+  const M = WORLD,
+    W = Math.round((M.x1 - M.x0) / M.gs) + 1,
+    H = Math.round((M.z1 - M.z0) / M.gs) + 1,
+    hs = new Float32Array(W * H);
+  let j = 0;
+  return new Promise((done) => {
+    const slice = () => {
+      const t0 = performance.now();
+      while (j < H && performance.now() - t0 < budget) {
+        const z = M.z0 + j * M.gs;
+        for (let i = 0; i < W; i++) hs[j * W + i] = worldH(M.x0 + i * M.gs, z);
+        j++;
+      }
+      if (j < H) return setTimeout(slice, 0);
+      // biển xa một màu = màu trung bình ở mép ảnh (khớp màu nền ngoài ảnh, không lộ mép)
+      let sum = 0,
+        n = 0;
+      for (let i = 0; i < W; i++) for (const jj of [0, H - 1]) if (hs[jj * W + i] < 0) (sum += hs[jj * W + i]), n++;
+      for (let jj = 0; jj < H; jj++) for (const i of [0, W - 1]) if (hs[jj * W + i] < 0) (sum += hs[jj * W + i]), n++;
+      const sea = (M.seaH = n ? sum / n : -8);
+      done(shade(hs, W, H, M.gs, 20, 100, (h) => colorH(h < 2.6 ? Math.max(h, sea) : 2.6 + (h - 2.6) * 0.35)));
+    };
+    setTimeout(slice, 0);
+  });
+}
+/** Ảnh nền dùng chung giữa bản đồ nhỏ và bản đồ lớn: mỗi ảnh nướng đúng một lần */
+const _once = {};
+const once = (k, f) => (_once[k] = _once[k] || f());
+export const mainBase = () => once('main', () => bakeMap());
+export const mtnBase = () => once('mtn', () => bakeMtn());
+export const worldBase = () => once('world', () => bakeWorld());
 
 /** Nướng ảnh nền Đảo núi lớn (cùng kiểu, theo lát): độ cao 2 m/ô, đường đồng mức 10 m (đậm mỗi 50 m), đường mòn, ga cáp treo, đỉnh */
 export function bakeMtn(budget = 4) {
@@ -351,8 +454,8 @@ function paint(hs, W, H) {
   return cv;
 }
 
-/** Tên khu vực tại chỗ đứng (x, z, cao độ chân) */
-export function areaAt(x, z, feet) {
+/** Tên chỗ đứng trong đảo (x, z, cao độ chân); null = không có tên riêng (chỉ hiện tên đảo) */
+function placeAt(x, z, feet) {
   // cáp treo: trong ga / đang ngồi cabin (cao hơn mặt đất nhiều, dọc tuyến)
   for (const S of [CC.A, CC.B]) {
     const [lx, lz] = stL(S, x, z);
@@ -366,12 +469,12 @@ export function areaAt(x, z, feet) {
   if (x > MTN.x0 && x < MTN.x1 && z > MTN.z0 && z < MTN.z1) {
     const h = hAt(x, z);
     if (h < 0.2) return 'Dưới nước';
-    if (Math.abs(x - HUT2.x) < HUT2.S + 0.1 && Math.abs(z - HUT2.z) < HUT2.S + 0.1) return HUT2.name;
-    if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh Đảo núi lớn';
-    if (h < 2.4) return 'Bãi biển Đảo núi lớn';
+    if (Math.abs(x - HUT2.x) < HUT2.S + 0.1 && Math.abs(z - HUT2.z) < HUT2.S + 0.1) return 'Chòi ngắm cảnh';
+    if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
+    if (h < 2.4) return 'Bãi biển';
     const t = trailQ(x, z);
-    if (t && t.d < 1.6) return 'Đường mòn Đảo núi lớn';
-    return MTN.name;
+    if (t && t.d < 1.6) return 'Đường mòn';
+    return null;
   }
   const dl = Math.hypot(x - LH.x, z - LH.z);
   if (dl < LH.R0 + 0.2) return feet > LH.yt - 0.6 ? 'Đỉnh hải đăng' : feet < LH.yb + 1 ? 'Tầng hầm hải đăng' : 'Trong hải đăng';
@@ -419,11 +522,18 @@ export function areaAt(x, z, feet) {
   if (Math.abs(x - BARN.x) < BARN.L / 2 + 6 && Math.abs(z - BARN.z) < BARN.W / 2 + 6) return 'Nhà kho';
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
   if (Math.hypot(x - 150, z) > 185 && isletsAt(x, z) > -0.5) {
-    const I = ISLETS.filter((q) => q.walk).sort((a, b) => Math.hypot(x - a.x, z - a.z) / a.r - Math.hypot(x - b.x, z - b.z) / b.r)[0];
-    return I.id == 'sw' ? 'Đảo nhỏ tây nam' : 'Đảo đông bắc';
+    return null;
   }
   const R = routeAt(x, z);
   if (R && pathDist(x, z) < R.width / 2 + 1.2) return R.type == STREAM ? 'Bên suối' : R.type == DIRT ? 'Đường mòn' : 'Đường đá';
   if (g < 2.4) return g < 0.2 ? 'Dưới nước' : 'Bãi biển';
-  return 'Đảo chính';
+  return null;
+}
+
+/** Tên khu vực tại chỗ đứng, ghép tên đảo: "Đường mòn · Đảo Hoàng Hôn" (chỉ tên đảo nếu chỗ đó không có tên riêng) */
+export function areaAt(x, z, feet) {
+  const p = placeAt(x, z, feet),
+    I = islandAt(x, z);
+  if (!I) return p || 'Biển';
+  return p ? p + ' · ' + I.name : I.name;
 }

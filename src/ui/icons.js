@@ -39,6 +39,9 @@ import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 import aerialLift from '@tabler/icons/outline/aerial-lift.svg?raw';
 import buildingPavilion from '@tabler/icons/outline/building-pavilion.svg?raw';
 import directions from '@tabler/icons/outline/directions.svg?raw';
+import map from '@tabler/icons/outline/map.svg?raw';
+import currentLocation from '@tabler/icons/outline/current-location.svg?raw';
+import world from '@tabler/icons/outline/world.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -81,6 +84,9 @@ const RAW = {
   'aerial-lift': aerialLift,
   'building-pavilion': buildingPavilion,
   'directions': directions,
+  'map': map,
+  'current-location': currentLocation,
+  'world': world,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {
@@ -107,4 +113,11 @@ export function hydrateIcons(root = document) {
 /** Đặt nội dung nút = icon + nhãn */
 export function setIconLabel(el, name, text) {
   el.innerHTML = icon(name) + (text ? '<span>' + text + '</span>' : '');
+}
+/** Icon thành ảnh (nét màu `col`) để vẽ lên canvas */
+export function iconImage(name, col = '#fff', sw = 2.3) {
+  const svg = rawIcon(name).replace('stroke="currentColor"', `stroke="${col}"`).replace('stroke-width="1.8"', `stroke-width="${sw}"`).replace('<svg ', '<svg width="48" height="48" ');
+  const im = new Image();
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  return im;
 }

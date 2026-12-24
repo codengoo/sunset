@@ -23,7 +23,10 @@
             </div>
           </div>
         </div>
-        <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span></div>
+        <div class="mid">
+          <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span></div>
+          <div class="cmp" id="hudCmp" hidden role="img" aria-label="La bàn"><div class="cmp-tape glass"><canvas aria-hidden="true"></canvas></div><span class="cmp-pitch glass" aria-hidden="true"></span></div>
+        </div>
         <div class="hero glass">
           <div class="t" id="lbl"></div>
           <div class="v" id="today">--:--</div>
@@ -54,6 +57,7 @@
               <label class="wrow">Nhún đầu <input type="range" id="wBob" min="0" max="2" step="0.1" /><b id="wBobV"></b></label>
               <small class="wnote">Lăn chuột hoặc phím + / − để đổi tốc độ khi đang đi.</small>
             </div></span>
+          <button class="tg" id="bMap" aria-pressed="false" title="Bản đồ lớn (phím Tab)"><i data-ic="map"></i><span>Bản đồ</span></button>
           <button class="tg" id="bLook"><i data-ic="compass"></i><span>Nhìn về mặt trời</span></button>
           <span class="sp"></span>
           <span class="snd"><button class="tg" id="bSnd" aria-pressed="false" title="Bật/tắt âm thanh (sóng, gió, hải âu, côn trùng)"><i data-ic="volume-off"></i><span>Âm thanh</span></button><input type="range" id="vol" min="0" max="1" step="0.05" aria-label="Âm lượng" hidden /></span>

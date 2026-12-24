@@ -1,29 +1,21 @@
 /* Bản đồ phẳng toàn cảnh (công cụ debug: __sx.worldMap()): mọi đảo + cầu, hầm, hải đăng, chòi, cối xay;
  * tên + tâm + kích thước từng đảo, thước tỷ lệ, hướng Bắc; ô phóng to khu đảo chính (ảnh nền minimap). */
-import { ISLETS, hAt, isletH } from './terrain.js';
+import { ISLETS } from './terrain.js';
 import { IC } from './height.js';
 import { LH, SUMMIT } from './route.js';
 import { BRIDGES } from './bridges.js';
 import { BIG } from './bigbridge.js';
 import { MILL } from './stream.js';
 import { PIER } from './props.js';
-import { MAP, bakeMap, colorH } from './mapdata.js';
+import { ISLE_NAMES, MAP, bakeMap, colorH, worldH } from './mapdata.js';
 import { CC } from './cablecar.js';
 import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
 
-export const ISLE_NAMES = { sw: 'Đảo nhỏ tây nam', mtn: 'Đảo núi lớn (tây nam xa)', west: 'Đảo xa phía tây', ne: 'Đảo đông bắc' };
-
-/** Độ cao toàn thế giới: đảo chính + mọi đảo (kể cả đảo xa chưa đi bộ được) */
-function worldH(x, z) {
-  let h = hAt(x, z);
-  // Đảo núi lớn đã có trong hAt (mtnpatch.js, có bãi cát + đường mòn)
-  for (const I of ISLETS) if (!I.walk && I.id != 'mtn' && Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, isletH(I, x, z));
-  return h;
-}
+export { ISLE_NAMES };
 
 export async function worldMap({ px = 1600 } = {}) {
   // khung bao mọi đảo (+ lề)
-  const isles = [{ x: IC.x, z: IC.y, r: 200, name: 'Đảo chính' }, ...ISLETS.map((I, i) => ({ x: I.x, z: I.z, r: I.r * 1.2, name: ISLE_NAMES[I.id] }))];
+  const isles = [{ x: IC.x, z: IC.y, r: 200, name: ISLE_NAMES.main }, ...ISLETS.map((I, i) => ({ x: I.x, z: I.z, r: I.r * 1.2, name: ISLE_NAMES[I.id] }))];
   let x0 = Infinity,
     x1 = -Infinity,
     z0 = Infinity,
@@ -191,7 +183,7 @@ export async function worldMap({ px = 1600 } = {}) {
   c.strokeStyle = '#33414a';
   c.lineWidth = 1.5;
   c.strokeRect(ix, iy, insW, insH);
-  text('Phóng to: đảo chính, 2 đảo nhỏ, cầu đá sang đảo đông bắc', ix + 4, iy - 17, 14, '#13222c', 700, 'left');
+  text('Phóng to: ' + ISLE_NAMES.main + ', ' + ISLE_NAMES.sw + ', cầu đá sang ' + ISLE_NAMES.ne, ix + 4, iy - 17, 14, '#13222c', 700, 'left');
   const mk = (x, z) => [ix + ((x - MAP.x0) / (MAP.x1 - MAP.x0)) * insW, iy + ((z - MAP.z0) / (MAP.z1 - MAP.z0)) * insH];
   const pin = (x, z, label, col, dx = 8, align = 'left') => {
     const [u, v] = mk(x, z);
@@ -211,12 +203,12 @@ export async function worldMap({ px = 1600 } = {}) {
   pin(SUMMIT.x + 74, SUMMIT.z, 'Cửa hầm', '#444', 0, 'center');
   pin((BIG.A.x + BIG.B.x) / 2, (BIG.A.z + BIG.B.z) / 2, 'Cầu đá vòm', '#a08050', 8);
   for (const [B, n] of [
-    [BRIDGES[0], 'Cầu gỗ (đảo nhỏ)'],
+    [BRIDGES[0], 'Cầu gỗ (' + ISLE_NAMES.sw + ')'],
   ])
     pin((B.A.x + B.B.x) / 2, (B.A.z + B.B.z) / 2, n, '#b8875a', -8, 'right');
   {
     const [u, v] = mk(IC.x - 40, IC.y + 150);
-    text('Đảo chính', u, v, 15, '#13222c', 700);
+    text(ISLE_NAMES.main, u, v, 15, '#13222c', 700);
   }
   // tiêu đề, chú giải, thước tỷ lệ, hướng Bắc
   text('Bản đồ toàn cảnh các đảo', 24, 30, 26, '#0f1c24', 800, 'left');

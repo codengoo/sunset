@@ -605,10 +605,10 @@ export function createScene(stage, { onFrame } = {}) {
     },
     setBob: walker.setBob,
     groundAt: walker.groundAt,
-    /** vị trí + hướng nhìn ngang (cho bản đồ nhỏ) */
+    /** vị trí + hướng nhìn (cho bản đồ nhỏ, bản đồ lớn, la bàn) */
     pose() {
       const d = cam.getWorldDirection(_poseV);
-      return { x: cam.position.x, y: cam.position.y, z: cam.position.z, dx: d.x, dz: d.z };
+      return { x: cam.position.x, y: cam.position.y, z: cam.position.z, dx: d.x, dy: d.y, dz: d.z };
     },
   };
   const _poseV = new THREE.Vector3();
