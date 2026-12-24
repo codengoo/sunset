@@ -95,3 +95,5 @@ Cáp treo vượt biển sang Đảo núi lớn (src/scene/cablecar.js, mtnpatch
 - Brown Leather (đệm ngồi + tựa lưng bọc da trong cabin) — Rob Tuytel — https://polyhaven.com/a/brown_leather — CC0 1.0
 - Rope 001 (cáp thép xoắn, khử màu) — ambientCG — https://ambientcg.com/view?id=Rope001 — CC0 1.0
 - Surface Imperfections 003 (vết bẩn / độ nhám kính cabin, kính lan can) — ambientCG — https://ambientcg.com/view?id=SurfaceImperfections003 — CC0 1.0
+
+Chòi ngắm cảnh đỉnh Đảo núi lớn + biển chỉ đường (src/scene/bigsummit.js, dùng lại tài nguyên đã có ở trên): mái ngói đá — Roof Slates 02; nền, bậc, chân cột, trụ bàn, đá chèn chân biển — Castle Wall Slates; cột gỗ còn vỏ (chòi + cột biển) — Bark Willow 02; xà, thanh chống, rui, lan can, ghế, ván lót mái, tấm biển mũi tên — Raw Plank Wall; sàn — Weathered Planks; mặt bàn định hướng — Old Wood Floor; ống nhòm — Metal 027 (thân) + Rusty Metal 02 (trụ). Chữ khắc trên biển / bàn định hướng vẽ bằng canvas. Icon bản đồ (chòi, biển chỉ đường): Tabler Icons (MIT).

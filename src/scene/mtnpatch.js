@@ -8,7 +8,7 @@
  *   cây cùng loài với đảo chính (vegetation.js: gần dựng đủ, xa bản đơn giản), đá CC0 (Rock 07, Namaqualand Boulder 02). */
 import * as THREE from 'three';
 import { fbm } from './util.js';
-import { CLEAR_FNS } from './route.js';
+import { CLEAR_CIRCLES, CLEAR_FNS } from './route.js';
 import { EXTRA_GROUND, ISLETS, ISLET_SHAPE, detailMat, isletH } from './terrain.js';
 import { CC, stL, stW } from './cablecar.js';
 import { addSpeciesArea } from './vegetation.js';
@@ -460,6 +460,9 @@ export function addMountainProps(scene, models, level = 'mid') {
       if (t && t.d < 2.6) continue;
       if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.r + 0.8) continue;
       const s = R.r(sc[0], sc[1]);
+      // chừa chòi đỉnh + biển chỉ đường (bigsummit.js)
+      const rr = Math.max(model.size.x, model.size.z) * 0.5 * s;
+      if (CLEAR_CIRCLES.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + rr)) continue;
       list.push({ x, y: h - 0.15 * s, z, rot: R.r(0, 6.283), tx: R.r(-0.15, 0.15), tz: R.r(-0.15, 0.15), sx: s, sy: s * R.r(0.8, 1.15), sz: s * R.r(0.9, 1.1) });
       if (coll) circles.push({ x, z, r: Math.max(model.size.x, model.size.z) * 0.36 * s });
     }
@@ -476,19 +479,21 @@ export function addMountainProps(scene, models, level = 'mid') {
       r = PEAK.r + Rr.r(2, 26);
     return [PEAK.x + Math.cos(a) * r, PEAK.z + Math.sin(a) * r];
   });
-  // ụ đá đánh dấu đỉnh (xếp chồng tảng đá nhỏ dần)
+  // ụ đá đánh dấu đỉnh (xếp chồng tảng đá nhỏ dần): góc tây nam nền đỉnh, cạnh chòi ngắm cảnh
   {
+    const CX = PEAK.x - 4.6,
+      CZ = PEAK.z + 4.4;
     const M = models.namaqualand_boulder_02;
     if (M) {
       const list = [];
       let y = PEAK.y - 0.1;
       for (let k = 0; k < 6; k++) {
         const s = 1.25 - k * 0.17;
-        list.push({ x: PEAK.x + R.r(-0.08, 0.08), y, z: PEAK.z + R.r(-0.08, 0.08), rot: R.r(0, 6.283), tx: R.r(-0.1, 0.1), tz: R.r(-0.1, 0.1), sx: s, sy: s * 0.8, sz: s });
+        list.push({ x: CX + R.r(-0.08, 0.08), y, z: CZ + R.r(-0.08, 0.08), rot: R.r(0, 6.283), tx: R.r(-0.1, 0.1), tz: R.r(-0.1, 0.1), sx: s, sy: s * 0.8, sz: s });
         y += M.size.y * s * 0.62;
       }
       group.add(instanced(M, list, { look: MOSSY }).group);
-      circles.push({ x: PEAK.x, z: PEAK.z, r: Math.max(M.size.x, M.size.z) * 0.5 * 1.25 });
+      circles.push({ x: CX, z: CZ, r: Math.max(M.size.x, M.size.z) * 0.5 * 1.25 });
     }
   }
   scatter(models.tree_stump_01, Math.round(22 * nK), (h, sl) => h > 4 && sl < 0.9, [0.8, 1.2], true, null);

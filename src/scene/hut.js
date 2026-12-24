@@ -17,7 +17,7 @@ const X = new THREE.Vector3(1, 0, 0),
   _v = new THREE.Vector3();
 
 /** Thanh gỗ nối hai điểm (mặt cắt w x h) */
-function beamBetween(a, b, w, h, K) {
+export function beamBetween(a, b, w, h, K) {
   const len = a.distanceTo(b),
     g = timberGeo(len, h, w, K);
   _q.setFromUnitVectors(X, _v.copy(b).sub(a).normalize());
@@ -26,7 +26,7 @@ function beamBetween(a, b, w, h, K) {
   return g;
 }
 /** Cột gỗ tròn còn vỏ: UV vòng quanh theo chu vi, dọc theo chiều cao (texture ~1.2m) */
-function logGeo(r, h, K, tile = 1.2) {
+export function logGeo(r, h, K, tile = 1.2) {
   const g = new THREE.CylinderGeometry(r * 0.94, r * 1.06, h, 10, Math.max(1, Math.round(h / 0.6))),
     uv = g.attributes.uv,
     ku = Math.max(1, Math.round((2 * Math.PI * r) / tile)),
@@ -43,7 +43,7 @@ function logGeo(r, h, K, tile = 1.2) {
   return g;
 }
 /** Nhân UV (lặp texture theo kích thước thật) */
-function scaleUV(g, ku, kv) {
+export function scaleUV(g, ku, kv) {
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ku, uv.getY(i) * kv);
   return g;

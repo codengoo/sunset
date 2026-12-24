@@ -145,13 +145,14 @@ export function createMinimap({ root, store, scene }) {
       placed.push([sx, sy]);
       ctx.fillStyle = 'rgba(14,18,30,.72)';
       ctx.beginPath();
-      ctx.arc(sx, sy, 9.5, 0, Math.PI * 2);
+      const ir = L.small ? 7.5 : 9.5; // mốc phụ (biển chỉ đường) nhỏ hơn
+      ctx.arc(sx, sy, ir, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,190,130,.85)';
       ctx.lineWidth = 1;
       ctx.stroke();
       const im = icons[L.ic];
-      if (im.complete) ctx.drawImage(im, sx - 6.5, sy - 6.5, 13, 13);
+      if (im.complete) ctx.drawImage(im, sx - ir + 3, sy - ir + 3, 2 * ir - 6, 2 * ir - 6);
     }
     // người đi: mũi tên (bắc lên trên: xoay theo hướng nhìn; xoay bản đồ: luôn chỉ lên)
     ctx.save();

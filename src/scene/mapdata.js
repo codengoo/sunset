@@ -12,6 +12,7 @@ import { BARN, PEACH } from './barnsite.js';
 import { EXIT, EXIT_TP, END, SQ_L, exitAt, exitNear } from './exitroute.js';
 import { CC, stL } from './cablecar.js';
 import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
+import { HUT2, SIGNS } from './bigsummit.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -34,6 +35,8 @@ export const LANDMARKS = [
   { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
   { x: CC.A.x, z: CC.A.z, ic: 'aerial-lift', name: CC.A.name },
   { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: CC.B.name },
+  { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: HUT2.name },
+  ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
 ];
 /** Đường vẽ đè lên bản đồ nhỏ mỗi khung (không phụ thuộc vùng ảnh nền): tuyến cáp treo 2 làn */
 export const LINES = [-1, 1].map((sd) => ({
@@ -150,9 +153,22 @@ export function bakeMtn(budget = 4) {
       c.fillRect(CC.xBack, -CC.W, CC.xNose - CC.xBack, 2 * CC.W);
       c.strokeRect(CC.xBack, -CC.W, CC.xNose - CC.xBack, 2 * CC.W);
       c.restore();
+      // chòi ngắm cảnh trên đỉnh (mái ngói đá nhìn từ trên) + ụ đá
+      c.fillStyle = '#6f6a66';
+      c.strokeStyle = 'rgba(40,30,20,.7)';
+      c.lineWidth = 0.5;
+      const ra = HUT2.S + 0.8;
+      c.fillRect(HUT2.x - ra, HUT2.z - ra, 2 * ra, 2 * ra);
+      c.strokeRect(HUT2.x - ra, HUT2.z - ra, 2 * ra, 2 * ra);
+      c.beginPath();
+      c.moveTo(HUT2.x - ra, HUT2.z - ra);
+      c.lineTo(HUT2.x + ra, HUT2.z + ra);
+      c.moveTo(HUT2.x + ra, HUT2.z - ra);
+      c.lineTo(HUT2.x - ra, HUT2.z + ra);
+      c.stroke();
       c.fillStyle = '#7a6a58';
       c.beginPath();
-      c.arc(PEAK.x, PEAK.z, 2.2, 0, Math.PI * 2);
+      c.arc(PEAK.x - 4.6, PEAK.z + 4.4, 1, 0, Math.PI * 2);
       c.fill();
       done(cv);
     };
@@ -326,6 +342,7 @@ export function areaAt(x, z, feet) {
   if (x > MTN.x0 && x < MTN.x1 && z > MTN.z0 && z < MTN.z1) {
     const h = hAt(x, z);
     if (h < 0.2) return 'Dưới nước';
+    if (Math.abs(x - HUT2.x) < HUT2.S + 0.1 && Math.abs(z - HUT2.z) < HUT2.S + 0.1) return HUT2.name;
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh Đảo núi lớn';
     if (h < 2.4) return 'Bãi biển Đảo núi lớn';
     const t = trailQ(x, z);

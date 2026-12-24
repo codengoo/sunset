@@ -10,6 +10,7 @@ import { CAM0, IC, addIslets, addTerrain, hAt } from './terrain.js';
 import { addLighthouse } from './lighthouse.js';
 import { WIND } from './util.js';
 import { addHut } from './hut.js';
+import { addBigSummit } from './bigsummit.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
@@ -98,6 +99,9 @@ export function createScene(stage, { onFrame } = {}) {
   const mtn = addMountainPatch(scene);
   const cable = addCableCar(scene, { level: 'mid', hud: stage });
   walker.addStatic({ segs: cable.colliders.segs, circles: cable.colliders.circles, zones: cable.zones });
+  // chòi ngắm cảnh trên đỉnh Đảo núi lớn + biển chỉ đường gỗ trên các đường mòn
+  const bigSummit = addBigSummit(scene);
+  walker.addStatic({ segs: bigSummit.colliders.segs, circles: bigSummit.colliders.circles, zones: bigSummit.zones });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -242,6 +246,7 @@ export function createScene(stage, { onFrame } = {}) {
     barn.setDay(1 - nightK);
     bridges.setNight(nightK);
     cable.setNight(nightK);
+    bigSummit.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -468,6 +473,7 @@ export function createScene(stage, { onFrame } = {}) {
       mtn.update(cam.position);
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
+      bigSummit.update(cam, mtn.near(cam.position, 1000));
       if (veg) veg.updateGrass(cam.position);
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
@@ -615,6 +621,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.walker = walker;
   debug.cable = cable;
   debug.mtn = mtn;
+  debug.bigSummit = bigSummit;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);
