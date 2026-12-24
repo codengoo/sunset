@@ -142,6 +142,7 @@ Bãi tắm phía nam (src/scene/beachset.js):
 - Fabric 048 (trần nỉ, thảm sàn) — ambientCG — https://ambientcg.com/view?id=Fabric048 — CC0 1.0
 - Brown Leather (ghế da nâu) — Rob Tuytel — https://polyhaven.com/a/brown_leather — CC0 1.0 (đã có)
 - Surface Imperfections 003 (độ nhám kính lái) — ambientCG — CC0 1.0 (đã có)
+
 Tháp canh Núi Mây (src/scene/watchtower.js, towersite.js — dùng lại tài nguyên CC0 đã có ở trên, mỗi bộ phận một texture riêng):
 thân tháp đá xây — Large Sandstone Blocks 01; bệ, sân, tường chắn chân tháp (rêu, ẩm) — Castle Wall Slates; gờ chia tầng, con-xơn đỡ tầng đỉnh,
 lanh tô / má cửa sổ, sàn đỉnh, diềm mái — Concrete Wall 008; bậc thang đá công-xon trong thân + sàn sảnh — Medieval Blocks 02;
