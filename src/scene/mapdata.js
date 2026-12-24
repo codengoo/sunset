@@ -11,12 +11,14 @@ import { branchNear, branchPath } from './tunnel.js';
 import { BARN, PEACH } from './barnsite.js';
 import { EXIT, EXIT_TP, END, SQ_L, exitAt, exitNear } from './exitroute.js';
 import { CC, stL } from './cablecar.js';
-import { MTN } from './mtnpatch.js';
+import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
 export const MAP = { x0: -350, x1: 740, z0: -1040, z1: 240, ppm: 2 };
 const GS = 1; // lưới độ cao 1m
+/** Ảnh nền thứ hai: Đảo núi lớn (tây nam xa), lưới độ cao 2 m */
+export const MAP2 = { x0: MTN.x0, x1: MTN.x1, z0: MTN.z0, z1: MTN.z1, ppm: 2, gs: 2 };
 
 /** Các mốc (icon Tabler) */
 export const LANDMARKS = [
@@ -99,8 +101,67 @@ export function bakeMap(budget = 4) {
   });
 }
 
-function paint(hs, W, H) {
-  /* 1) ảnh độ cao 1px/m: màu + đổ bóng địa hình (sáng từ tây bắc) + đường đồng mức */
+/** Nướng ảnh nền Đảo núi lớn (cùng kiểu, theo lát): độ cao 2 m/ô, đường đồng mức 10 m (đậm mỗi 50 m), đường mòn, ga cáp treo, đỉnh */
+export function bakeMtn(budget = 4) {
+  const M = MAP2,
+    W = Math.round((M.x1 - M.x0) / M.gs) + 1,
+    H = Math.round((M.z1 - M.z0) / M.gs) + 1,
+    hs = new Float32Array(W * H);
+  let j = 0;
+  return new Promise((done) => {
+    const slice = () => {
+      const t0 = performance.now();
+      while (j < H && performance.now() - t0 < budget) {
+        const z = M.z0 + j * M.gs;
+        for (let i = 0; i < W; i++) hs[j * W + i] = hAt(M.x0 + i * M.gs, z);
+        j++;
+      }
+      if (j < H) return setTimeout(slice, 0);
+      // đảo cao 228 m, rừng phủ tới gần đỉnh: nén thang màu độ cao (đỉnh ~ màu 63 m của đảo chính)
+      const raw = shade(hs, W, H, M.gs, 10, 50, (h) => colorH(h < 2.6 ? h : 2.6 + (h - 2.6) * 0.27)),
+        P = M.ppm,
+        cv = document.createElement('canvas');
+      cv.width = (W - 1) * M.gs * P;
+      cv.height = (H - 1) * M.gs * P;
+      const c = cv.getContext('2d');
+      c.imageSmoothingEnabled = true;
+      c.drawImage(raw, 0, 0, cv.width, cv.height);
+      c.setTransform(P, 0, 0, P, -M.x0 * P, -M.z0 * P);
+      c.lineCap = c.lineJoin = 'round';
+      for (const T of MTN_TRAILS) {
+        c.beginPath();
+        T.pts.forEach((p, i) => (i % 3 ? null : i ? c.lineTo(p.x, p.z) : c.moveTo(p.x, p.z)));
+        if (T.closed) c.closePath();
+        else c.lineTo(T.pts[T.pts.length - 1].x, T.pts[T.pts.length - 1].z);
+        c.strokeStyle = 'rgba(40,30,20,.35)';
+        c.lineWidth = 2.8;
+        c.stroke();
+        c.strokeStyle = '#c9a06a';
+        c.lineWidth = 2;
+        c.stroke();
+      }
+      // ga cáp treo (bê tông) + ụ đá đỉnh
+      c.save();
+      c.translate(CC.B.x, CC.B.z);
+      c.rotate(Math.atan2(CC.B.uz, CC.B.ux));
+      c.fillStyle = '#b9b4aa';
+      c.strokeStyle = 'rgba(40,30,20,.6)';
+      c.lineWidth = 0.6;
+      c.fillRect(CC.xBack, -CC.W, CC.xNose - CC.xBack, 2 * CC.W);
+      c.strokeRect(CC.xBack, -CC.W, CC.xNose - CC.xBack, 2 * CC.W);
+      c.restore();
+      c.fillStyle = '#7a6a58';
+      c.beginPath();
+      c.arc(PEAK.x, PEAK.z, 2.2, 0, Math.PI * 2);
+      c.fill();
+      done(cv);
+    };
+    setTimeout(slice, 0);
+  });
+}
+
+/** ảnh độ cao (1 px / ô gs m): màu + đổ bóng địa hình (sáng từ tây bắc) + đường đồng mức mỗi `step` m (đậm mỗi `bold` m) + viền bờ */
+function shade(hs, W, H, gs = 1, step = 5, bold = 25, col = colorH) {
   const raw = document.createElement('canvas');
   raw.width = W;
   raw.height = H;
@@ -111,25 +172,31 @@ function paint(hs, W, H) {
   for (let j = 0; j < H; j++)
     for (let i = 0; i < W; i++) {
       const h = at(i, j),
-        c = colorH(h),
+        c = col(h),
         o = (j * W + i) * 4;
       let k = 1;
       if (h > 0) {
         const gx = at(i + 1, j) - at(i - 1, j),
           gz = at(i, j + 1) - at(i, j - 1);
-        k = Math.max(0.55, Math.min(1.25, 1 + (-gx - gz) * 0.06)); // dốc quay về tây bắc sáng hơn
+        k = Math.max(0.55, Math.min(1.25, 1 + ((-gx - gz) / gs) * 0.06)); // dốc quay về tây bắc sáng hơn
       }
-      // đường đồng mức mỗi 5m (đậm hơn mỗi 25m), viền bờ biển
+      // đường đồng mức, viền bờ biển
       let line = 0;
       if (h > 0.2) {
-        const e = Math.floor(h / 5);
-        if (e != Math.floor(at(i + 1, j) / 5) || e != Math.floor(at(i, j + 1) / 5)) line = Math.floor(h / 25) != Math.floor(Math.max(at(i + 1, j), at(i, j + 1)) / 25) ? 0.32 : 0.16;
+        const e = Math.floor(h / step);
+        if (e != Math.floor(at(i + 1, j) / step) || e != Math.floor(at(i, j + 1) / step)) line = Math.floor(h / bold) != Math.floor(Math.max(at(i + 1, j), at(i, j + 1)) / bold) ? 0.32 : 0.16;
       }
       if ((h > 0) != (at(i + 1, j) > 0) || (h > 0) != (at(i, j + 1) > 0)) line = 0.5;
       for (let q = 0; q < 3; q++) d[o + q] = Math.min(255, c[q] * k + (255 - c[q] * k) * line);
       d[o + 3] = 255;
     }
   rc.putImageData(img, 0, 0);
+  return raw;
+}
+
+function paint(hs, W, H) {
+  /* 1) ảnh độ cao 1px/m */
+  const raw = shade(hs, W, H);
   /* 2) phóng lên ppm px/m rồi vẽ vector (đường, cầu, suối, hầm) */
   const P = MAP.ppm,
     cv = document.createElement('canvas');
@@ -256,7 +323,15 @@ export function areaAt(x, z, feet) {
       l = Math.abs(-(x - CC.A.x) * CC.uz + (z - CC.A.z) * CC.ux);
     if (t > CC.xNose - 2 && t < CC.L - CC.xNose + 2 && l < CC.hs + 2 && feet > hAt(x, z) + 4) return 'Trên cáp treo';
   }
-  if (x > MTN.x0 && x < MTN.x1 && z > MTN.z0 && z < MTN.z1) return hAt(x, z) < 2.4 ? 'Bãi biển Đảo núi lớn' : MTN.name;
+  if (x > MTN.x0 && x < MTN.x1 && z > MTN.z0 && z < MTN.z1) {
+    const h = hAt(x, z);
+    if (h < 0.2) return 'Dưới nước';
+    if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh Đảo núi lớn';
+    if (h < 2.4) return 'Bãi biển Đảo núi lớn';
+    const t = trailQ(x, z);
+    if (t && t.d < 1.6) return 'Đường mòn Đảo núi lớn';
+    return MTN.name;
+  }
   const dl = Math.hypot(x - LH.x, z - LH.z);
   if (dl < LH.R0 + 0.2) return feet > LH.yt - 0.6 ? 'Đỉnh hải đăng' : feet < LH.yb + 1 ? 'Tầng hầm hải đăng' : 'Trong hải đăng';
   const g = hAt(x, z),

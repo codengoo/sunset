@@ -28,7 +28,7 @@ function density(x, z, h) {
   const ds = Math.hypot(x - SUMMIT.x, z - SUMMIT.z);
   const patch = fbm(x * 0.045 + 3.3, z * 0.045 - 1.7);
   if (ds < 36) return (ds < 5.4 ? 0 : 6) * (0.55 + Math.max(0, patch - 0.3) * 2.4);
-  if (h < 2.8 || h > 52) return 0;
+  if (h < 2.8 || h > (x < -800 ? 170 : 52)) return 0; // Đảo núi lớn (x < -800) cao hơn nhiều
   // bãi hoa trên sườn / đảo (rộng, dày) + hoa lẻ rải khắp bãi cỏ
   const isle = x < -20 || z < -300 ? 1.35 : 1;
   return (Math.max(0, patch - 0.47) * 22 + 0.22) * isle;

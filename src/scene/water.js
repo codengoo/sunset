@@ -342,5 +342,16 @@ export function addSurf(scene) {
     s2.renderOrder = 1;
     scene.add(s2);
   }
+  // bọt sóng vỗ bãi cát quanh Đảo núi lớn (tây nam xa, mtnpatch.js)
+  {
+    const H3 = { x: -1500, z: 900, s: 1300 },
+      m3 = surf.material.clone();
+    m3.uniforms = { ...surfU, hMap: { value: depthMap(H3.x, H3.z, H3.s) }, org: { value: new THREE.Vector3(H3.x, 0, H3.z) }, span: { value: H3.s } };
+    const s3 = new THREE.Mesh(new THREE.PlaneGeometry(H3.s, H3.s, 360, 360), m3);
+    s3.rotation.x = -Math.PI / 2;
+    s3.position.set(H3.x, 0, H3.z);
+    s3.renderOrder = 1;
+    scene.add(s3);
+  }
   return { surf, surfU };
 }

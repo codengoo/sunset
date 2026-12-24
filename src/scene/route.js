@@ -475,6 +475,8 @@ export function pathCut(x, z) {
 
 /* ---- Vùng để trống khác (không cây / cỏ / đá): rãnh + cửa hầm, nhà guồng nước, đầu cầu ---- */
 export const CLEAR_RECTS = []; // { x, z, hx, hz, rot } (hình chữ nhật quay)
+/** hàm chừa trống thêm (module khác: đường mòn đảo xa...): f(x, z, pad) -> true nếu phải để trống */
+export const CLEAR_FNS = [];
 export const CLEAR_CIRCLES = []; // { x, z, r }
 {
   const T = TUNNEL;
@@ -531,6 +533,7 @@ export function isClear(x, z, pad = 0.6, summit = true) {
     if (Math.abs(dx * c + dz * s) < r.hx + pad && Math.abs(-dx * s + dz * c) < r.hz + pad) return true;
   }
   for (const c of CLEAR_CIRCLES) if (Math.hypot(x - c.x, z - c.z) < c.r + pad) return true;
+  for (const f of CLEAR_FNS) if (f(x, z, pad)) return true;
   return false;
 }
 

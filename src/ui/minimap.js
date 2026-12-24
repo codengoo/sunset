@@ -19,6 +19,7 @@ export function createMinimap({ root, store, scene }) {
     walking = false,
     data = null,
     base = null,
+    base2 = null, // ảnh nền Đảo núi lớn
     baking = null,
     icons = null,
     lastArea = '',
@@ -46,6 +47,7 @@ export function createMinimap({ root, store, scene }) {
       icons = {};
       for (const L of m.LANDMARKS) icons[L.ic] = icons[L.ic] || iconImg(L.ic);
       base = await m.bakeMap();
+      if (m.bakeMtn) base2 = await m.bakeMtn();
     });
   }
 
@@ -104,7 +106,14 @@ export function createMinimap({ root, store, scene }) {
     ctx.scale(k / M.ppm, k / M.ppm);
     ctx.translate(-(p.x - M.x0) * M.ppm, -(p.z - M.z0) * M.ppm);
     ctx.imageSmoothingEnabled = true;
+    // biển sâu ngoài vùng ảnh nền (vd. đang trên cáp treo giữa biển)
+    ctx.fillStyle = 'rgb(30,72,100)';
+    ctx.fillRect(-1e5, -1e5, 2e5, 2e5);
     ctx.drawImage(base, 0, 0);
+    if (base2 && data.MAP2) {
+      const M2 = data.MAP2;
+      ctx.drawImage(base2, (M2.x0 - M.x0) * M.ppm, (M2.z0 - M.z0) * M.ppm, (M2.x1 - M2.x0) * M.ppm, (M2.z1 - M2.z0) * M.ppm);
+    }
     ctx.restore();
     // mốc: icon đứng thẳng trên nền tròn tối
     const cr = Math.cos(rot),

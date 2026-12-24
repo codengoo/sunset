@@ -94,8 +94,8 @@ export function createScene(stage, { onFrame } = {}) {
   let peach = null;
   scene.fog = new THREE.FogExp2(0x000000, 0.00032);
   addIslets(scene);
-  // Đảo núi lớn: ô lưới chi tiết quanh ga cáp treo; cáp treo vượt biển (2 ga, cột, cabin) — va chạm + sàn ga
-  addMountainPatch(scene);
+  // Đảo núi lớn: cả đảo đi bộ được (lưới chia ô, mức chi tiết theo khoảng cách); cáp treo vượt biển (2 ga, cột, cabin) — va chạm + sàn ga
+  const mtn = addMountainPatch(scene);
   const cable = addCableCar(scene, { level: 'mid', hud: stage });
   walker.addStatic({ segs: cable.colliders.segs, circles: cable.colliders.circles, zones: cable.zones });
 
@@ -465,6 +465,9 @@ export function createScene(stage, { onFrame } = {}) {
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
       // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
       water.position.set(cam.position.x, 0, cam.position.z);
+      mtn.update(cam.position);
+      // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
+      if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       if (veg) veg.updateGrass(cam.position);
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
@@ -611,6 +614,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.walk = walk;
   debug.walker = walker;
   debug.cable = cable;
+  debug.mtn = mtn;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

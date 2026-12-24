@@ -155,12 +155,14 @@ function gridH(x, z) {
   // PlaneGeometry chia ô theo đường chéo b–d
   return Math.max(hi, u + v <= 1 ? ha + (hd - ha) * u + (hb - ha) * v : hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v));
 }
+/** Hình đảo thay thế (module khác dựng lại đảo, vd. Đảo núi lớn có bãi cát thoải): id -> f(x,z); dùng cho đáy biển */
+export const ISLET_SHAPE = {};
 /** Độ cao đáy biển thật sự có lưới vẽ tại (x,z) (lưới đảo chính hoặc lưới vuông của một đảo); null nếu không có lưới nào */
 export function seabedAt(x, z) {
   let h = x >= GX0 && z >= GZ0 && x <= GX0 + TS && z <= GZ0 + TS ? hAt(x, z) : null;
   for (const I of ISLETS)
     if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) {
-      const v = isletH(I, x, z);
+      const v = ISLET_SHAPE[I.id] ? ISLET_SHAPE[I.id](x, z) : isletH(I, x, z);
       h = h == null ? v : Math.max(h, v);
     }
   return h;

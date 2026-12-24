@@ -10,6 +10,7 @@
  * Box Profile Metal Sheet (Poly Haven), Rope 001 + Surface Imperfections 003 (ambientCG). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
 import { hAt } from './terrain.js';
 import { pbr } from './props.js';
@@ -314,6 +315,38 @@ class Kit {
 const _X = new THREE.Vector3(1, 0, 0),
   _Y = new THREE.Vector3(0, 1, 0);
 /** UV hộp theo mét (giữ pháp tuyến phẳng từng mặt) */
+/** trục Y cục bộ theo hướng d: trả 3 vector cơ sở (x, y=d, z) */
+function basisY(d) {
+  const t = Math.abs(d.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const x = new THREE.Vector3().crossVectors(d, t).normalize(),
+    z = new THREE.Vector3().crossVectors(x, d).normalize();
+  return [x, d, z];
+}
+/** UV hộp theo mét nhưng giữ pháp tuyến mượt sẵn có (đệm bo tròn, ống thép) */
+function keepNormalUV(g, scale) {
+  g = g.index ? g.toNonIndexed() : g;
+  const p = g.attributes.position,
+    nn = g.attributes.normal,
+    uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i += 3) {
+    // chọn mặt chiếu theo pháp tuyến trung bình của tam giác (không xé vân giữa tam giác)
+    let ax = 0,
+      ay = 0,
+      az = 0;
+    for (let k = 0; k < 3; k++) ((ax += nn.getX(i + k)), (ay += nn.getY(i + k)), (az += nn.getZ(i + k)));
+    ((ax = Math.abs(ax)), (ay = Math.abs(ay)), (az = Math.abs(az)));
+    for (let k = i; k < i + 3; k++) {
+      let u, v;
+      if (ax >= ay && ax >= az) ((u = p.getZ(k)), (v = p.getY(k)));
+      else if (ay >= az) ((u = p.getX(k)), (v = p.getZ(k)));
+      else ((u = p.getX(k)), (v = p.getY(k)));
+      uv[k * 2] = u / scale;
+      uv[k * 2 + 1] = v / scale;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
 function boxUV(g, scale) {
   g = g.index ? g.toNonIndexed() : g;
   g.computeVertexNormals();
@@ -805,14 +838,66 @@ function cabinGeos() {
     ],
     inDoor,
   );
-  // nội thất: sàn + 2 ghế băng ở 2 đầu + đèn trần
-  const inner = [cap(Y_FLOOR + 0.03, 0.985, true)];
+  // nội thất: sàn thép gân chống trượt, mỗi đầu 1 băng ghế 2 chỗ (đệm + tựa bọc da trên khung thép ống), tay vịn inox
+  const ni = (g) => (g.index ? g.toNonIndexed() : g);
+  G.floor = boxUV(cap(Y_FLOOR + 0.03, 0.985, true), 0.7);
+  const seat = [],
+    rail = [],
+    tube = (r, x0, y0, z0, x1, y1, z1) => {
+      const a = new THREE.Vector3(x0, y0, z0),
+        b = new THREE.Vector3(x1, y1, z1),
+        l = a.distanceTo(b);
+      const g = new THREE.CylinderGeometry(r, r, l, 10, 1);
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(...basisY(b.clone().sub(a).normalize())).setPosition(a.add(b).multiplyScalar(0.5)));
+      return g;
+    };
+  const SW = CB - 0.12, // nửa bề rộng băng ghế
+    YS = Y_FLOOR + 0.44; // mặt khung đỡ đệm
   for (const sd of [-1, 1]) {
-    inner.push(boxG(0.44, 0.06, 2 * CB - 0.24, sd * (CA - 0.36), Y_FLOOR + 0.46, 0));
-    inner.push(boxG(0.36, 0.42, 2 * CB - 0.4, sd * (CA - 0.36), Y_FLOOR + 0.22, 0));
-    inner.push(boxG(0.06, 0.5, 2 * CB - 0.26, sd * (CA - 0.12), Y_FLOOR + 0.78, 0).rotateZ(0));
+    const xw = sd * (CA - 0.06), // sát vách đầu cabin
+      xf = sd * (CA - 0.52); // mép trước ghế
+    // 2 đệm ngồi + 2 tựa lưng (bo tròn, hơi ngả ra sau)
+    for (const zc of [-SW / 2, SW / 2]) {
+      seat.push(new RoundedBoxGeometry(0.44, 0.1, SW - 0.03, 3, 0.04).translate((xw + xf) / 2 + sd * 0.02, YS + 0.06, zc));
+      seat.push(
+        new RoundedBoxGeometry(0.08, 0.5, SW - 0.05, 3, 0.035)
+          .rotateZ(sd * 0.16)
+          .translate(xw - sd * 0.06, YS + 0.4, zc),
+      );
+    }
+    // khung thép: mặt đỡ, 2 chân chữ U, thanh ngang trước, giá tựa
+    rail.push(boxG(0.48, 0.02, 2 * SW, (xw + xf) / 2, YS, 0));
+    for (const z of [-SW + 0.06, 0, SW - 0.06]) {
+      rail.push(tube(0.017, xf + sd * 0.04, Y_FLOOR + 0.04, z, xf + sd * 0.04, YS - 0.01, z));
+      rail.push(tube(0.017, xf + sd * 0.04, Y_FLOOR + 0.04, z, xw - sd * 0.02, Y_FLOOR + 0.04, z));
+      rail.push(tube(0.015, xw - sd * 0.03, YS, z, xw - sd * 0.01, YS + 0.62, z));
+    }
+    rail.push(tube(0.017, xf + sd * 0.03, YS - 0.03, -SW, xf + sd * 0.03, YS - 0.03, SW));
+    rail.push(tube(0.015, xw - sd * 0.02, YS + 0.66, -SW, xw - sd * 0.02, YS + 0.66, SW));
   }
-  G.inner = boxUV(mergeGeometries(inner.map((g) => (g.index ? g.toNonIndexed() : g))), 1.2);
+  // tay vịn vách dọc 2 bên (bên cửa chia 2 đoạn) + thanh nắm trên trần + cột nắm cạnh cửa
+  const yr = Y_WIN + 0.12,
+    zr = CB - 0.075;
+  rail.push(tube(0.016, -CA + 0.5, yr, zr, CA - 0.5, yr, zr));
+  for (const sd of [-1, 1]) rail.push(tube(0.016, sd * (DOOR + 0.12), yr, -zr, sd * (CA - 0.5), yr, -zr));
+  for (const x of [-CA + 0.5, CA - 0.5]) {
+    rail.push(tube(0.012, x, yr, zr, x, yr, CB - 0.01));
+    rail.push(tube(0.012, x, yr, -zr, x, yr, -CB + 0.01));
+  }
+  for (const sd of [-1, 1]) rail.push(tube(0.012, sd * (DOOR + 0.12), yr, -zr, sd * (DOOR + 0.12), yr, -CB + 0.01));
+  rail.push(tube(0.017, -0.55, Y_TOP - 0.12, 0.22, 0.55, Y_TOP - 0.12, 0.22));
+  for (const x of [-0.55, 0.55]) rail.push(tube(0.012, x, Y_TOP - 0.12, 0.22, x, Y_ROOF - 0.18, 0.22));
+  for (const sd of [-1, 1]) rail.push(tube(0.018, sd * (DOOR + 0.16), Y_FLOOR + 0.03, -CB + 0.12, sd * (DOOR + 0.16), Y_TOP - 0.02, -CB + 0.12));
+  // ốp vách trong (tấm nhựa xám nhạt) từ sàn tới chân kính, chừa ô cửa
+  G.lining = band(
+    [
+      [Y_FLOOR + 0.03, 0.972],
+      [Y_WIN + 0.03, 0.972],
+    ],
+    (x, z) => z < -CB * 0.9 && Math.abs(x) < DOOR + 0.02,
+  );
+  G.seat = keepNormalUV(mergeGeometries(seat.map(ni)), 0.45);
+  G.rail = keepNormalUV(mergeGeometries(rail.map(ni)), 0.6);
   G.lamp = boxG(0.9, 0.03, 0.34, 0, Y_ROOF - 0.2, 0);
   // kẹp cáp + tay treo: kẹp (hộp + 2 con lăn) ở gốc, ống treo cong xuống tâm mái
   const hang = [
@@ -973,7 +1058,10 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
   const CM = {
     body: mat('painted_metal004', ct, { metal: 0.3, rmin: 0.38, env: 0.8, side: THREE.DoubleSide, color: 0xd8c8c8, desat: 0.15 }),
     frame: mat('metal032', ct, { metal: 0.6, rmin: 0.35, color: 0xeef0f2, env: 0.9, side: THREE.DoubleSide }),
-    inner: mat('metal027', ct, { metal: 0.15, rmin: 0.6, color: 0xb4bcc6, env: 1.2 }),
+    floor: mat('metal_plate', ct, { metal: 0.6, rmin: 0.42, color: 0x9ea4aa, env: 1, desat: 0.85 }),
+    seat: mat('brown_leather', ct, { rmin: 0.38, env: 0.8, color: 0xffeee2 }),
+    rail: mat('metal027', ct, { metal: 0.35, rmin: 0.25, color: 0xf4f6f8, env: 1.6 }),
+    lining: mat('metal027', ct, { metal: 0.05, rmin: 0.7, color: 0xe6e8ea, env: 1.3, side: THREE.DoubleSide, desat: 0.6 }),
     hang: M.steel,
     glass: glassMat(ct, 0.34),
     lamp: new THREE.MeshStandardMaterial({ color: 0xf4f0e6, emissive: 0xffe0b0, emissiveIntensity: 0, roughness: 0.5 }),
@@ -984,10 +1072,10 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
   CM.doorGlass = CM.glass;
   const N = CC.N;
   const IM = {};
-  for (const k of ['body', 'frame', 'inner', 'hang', 'glass', 'lamp', 'doorBody', 'doorGlass']) {
+  for (const k of ['body', 'frame', 'floor', 'lining', 'seat', 'rail', 'hang', 'glass', 'lamp', 'doorBody', 'doorGlass']) {
     const cnt = k.startsWith('door') ? 2 * N : N;
     const m = new THREE.InstancedMesh(G[k], CM[k], cnt);
-    m.castShadow = !['glass', 'doorGlass', 'lamp', 'inner'].includes(k);
+    m.castShadow = !['glass', 'doorGlass', 'lamp', 'floor', 'rail', 'lining'].includes(k);
     m.receiveShadow = true;
     m.frustumCulled = false;
     m.name = 'cabin-' + k;
@@ -1058,7 +1146,7 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
         qr = new THREE.Quaternion().setFromAxisAngle(_Xax, roll);
       _q.multiply(qp).multiply(qr);
       c.m.compose(_p.set(st.x, st.y, st.z), _q, _one);
-      for (const k of ['body', 'frame', 'inner', 'hang', 'glass', 'lamp']) IM[k].setMatrixAt(i, c.m);
+      for (const k of ['body', 'frame', 'floor', 'lining', 'seat', 'rail', 'hang', 'glass', 'lamp']) IM[k].setMatrixAt(i, c.m);
       // cửa trượt: 2 cánh ra 2 bên, hơi lùi ra ngoài
       const o = c.door;
       for (const sd of [-1, 1]) {
@@ -1313,8 +1401,9 @@ function glassMat(size, op) {
     // ảnh vết bẩn (sáng = bẩn): nhám 0.06..0.5, hơi đục hơn chỗ bẩn
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness;\n#ifdef USE_ROUGHNESSMAP\nfloat dirt=texture2D(roughnessMap,vRoughnessMapUv).g;roughnessFactor=mix(.05,.5,dirt*dirt);\n#endif')
-      .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n#ifdef USE_ROUGHNESSMAP\ndiffuseColor.a=min(1.,diffuseColor.a+dirt*dirt*.25);\n#endif');
+      // (alphamap_fragment chạy trước roughnessmap_fragment: đọc lại vết bẩn tại chỗ)
+      .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n#ifdef USE_ROUGHNESSMAP\n{float dd=texture2D(roughnessMap,vRoughnessMapUv).g;diffuseColor.a=min(1.,diffuseColor.a+dd*dd*.25);}\n#endif');
   };
-  m.customProgramCacheKey = () => 'ccglass';
+  m.customProgramCacheKey = () => 'ccglass2';
   return m;
 }

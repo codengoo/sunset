@@ -8,13 +8,16 @@ import { BIG } from './bigbridge.js';
 import { MILL } from './stream.js';
 import { PIER } from './props.js';
 import { MAP, bakeMap, colorH } from './mapdata.js';
+import { CC } from './cablecar.js';
+import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
 
 export const ISLE_NAMES = { sw: 'Đảo nhỏ tây nam', mtn: 'Đảo núi lớn (tây nam xa)', west: 'Đảo xa phía tây', ne: 'Đảo đông bắc' };
 
 /** Độ cao toàn thế giới: đảo chính + mọi đảo (kể cả đảo xa chưa đi bộ được) */
 function worldH(x, z) {
   let h = hAt(x, z);
-  for (const I of ISLETS) if (!I.walk && Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, isletH(I, x, z));
+  // Đảo núi lớn đã có trong hAt (mtnpatch.js, có bãi cát + đường mòn)
+  for (const I of ISLETS) if (!I.walk && I.id != 'mtn' && Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, isletH(I, x, z));
   return h;
 }
 
@@ -93,6 +96,35 @@ export async function worldMap({ px = 1600 } = {}) {
   seg(BIG.A.x, BIG.A.z, BIG.B.x, BIG.B.z, '#e3d2ad', 4);
   seg(PIER.x0, PIER.z, PIER.x1, PIER.z, 'rgba(30,20,12,.8)', 4);
   seg(PIER.x0, PIER.z, PIER.x1, PIER.z, '#b8875a', 2.4);
+  // Đảo núi lớn: đường mòn (lên đỉnh, vòng ven biển), tuyến cáp treo + 2 ga, ụ đá đỉnh
+  for (const T of MTN_TRAILS) {
+    c.beginPath();
+    T.pts.forEach((p, i) => (i % 4 ? null : i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))));
+    if (T.closed) c.closePath();
+    c.strokeStyle = 'rgba(60,40,20,.75)';
+    c.lineWidth = 2.2;
+    c.stroke();
+    c.strokeStyle = '#e0b47a';
+    c.lineWidth = 1.2;
+    c.stroke();
+  }
+  seg(CC.A.x, CC.A.z, CC.B.x, CC.B.z, 'rgba(20,16,12,.7)', 3.2);
+  c.setLineDash([7, 4]);
+  seg(CC.A.x, CC.A.z, CC.B.x, CC.B.z, '#e8463a', 1.8);
+  c.setLineDash([]);
+  for (const S of [CC.A, CC.B]) {
+    c.fillStyle = '#e8463a';
+    c.strokeStyle = '#fff';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.arc(X(S.x), Z(S.z), 4, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  }
+  c.fillStyle = '#5a4a3a';
+  c.beginPath();
+  c.arc(X(PEAK.x), Z(PEAK.z), 3, 0, Math.PI * 2);
+  c.fill();
 
   const font = (s, w = 600) => (c.font = `${w} ${s}px "Segoe UI", system-ui, sans-serif`);
   const text = (t, x, y, s, col = '#1d2a33', w = 600, align = 'center', halo = 'rgba(255,255,255,.85)') => {

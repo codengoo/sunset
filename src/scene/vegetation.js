@@ -450,7 +450,7 @@ for (const [base, n, band] of [
 export function addSpeciesArea(list) {
   for (const a of list) {
     const S = SPECIES.find((x) => x.key == a.base);
-    if (S && !SPECIES.some((x) => x.key == a.key)) SPECIES.push({ ...S, key: a.key, geo: S.geo || a.base, n: a.n, band: a.band, pos: a.pos, area: 'extra', minCam: 0.01 });
+    if (S && !SPECIES.some((x) => x.key == a.key)) SPECIES.push({ ...S, key: a.key, geo: S.geo || a.base, n: a.n, band: a.band, pos: a.pos, area: 'extra', minCam: 0.01, lod: !!a.lod });
   }
 }
 
@@ -619,7 +619,9 @@ function chunkData(ci, cj) {
       sa = K.r(0.4, 0.7),
       li = K.r(0.5, 0.9);
     // không mọc trên cát, đá (thưa dần từ 30m), dốc đứng, đường mòn
-    if (h < 2.6 || keep > 1 - ss01((h - 30) / 20) || slope(x, z, h) > 1.8 || isClear(x, z, 0.1)) continue;
+    // đảo chính thưa dần từ 30m (đỉnh ~70m); Đảo núi lớn (x < -800, đỉnh 228m) thưa dần từ 170m
+    const hr = x < -800 ? (h - 170) / 90 : (h - 30) / 20;
+    if (h < 2.6 || keep > 1 - ss01(hr) || slope(x, z, h) > 1.8 || isClear(x, z, 0.1)) continue;
     out.push(x, meshH(x, z) - 0.05, z, rot, sw, sc, hu, sa, li);
   }
   C = new Float32Array(out);
@@ -737,6 +739,19 @@ vMapUv=GR[gv].xy+vMapUv*GR[gv].zw;float gAsp=GA[gv];`,
   return mat;
 }
 
+/** khối tán thô cho cây rất xa: nón 7 cạnh (lá kim) / khối cầu thô (lá rộng) theo hộp bao tán của bản hình mức 0 */
+function farGeo(cone, leaf) {
+  leaf.computeBoundingBox();
+  const b = leaf.boundingBox,
+    hx = (b.max.x - b.min.x) / 2,
+    hy = (b.max.y - b.min.y) / 2,
+    hz = (b.max.z - b.min.z) / 2,
+    g = cone ? new THREE.ConeGeometry(1, 2, 7, 1) : new THREE.IcosahedronGeometry(1, 1);
+  if (cone) g.scale(hx * 0.8, hy, hz * 0.8);
+  else g.scale(hx * 0.75, hy * 0.72, hz * 0.75);
+  return g.translate((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2);
+}
+
 /** Dựng toàn bộ thực vật cho mức chất lượng `level`; trả về { group, stats, dispose } */
 /** (debug) vị trí các cây của một loài */
 export const layoutOf = (key) => layout()[key] || [];
@@ -750,8 +765,14 @@ export function buildVegetation(level = 'mid') {
   let inst = 0,
     tris = 0;
   const per = {},
-    BIG_LOD = [];
+    BIG_LOD = [],
+    TREE_LOD = []; // khu trồng thêm có LOD theo từng cây (Đảo núi lớn)
   let bigNear = null;
+  const LOD_R = Q.q == 2 ? 220 : 170,
+    LOD_F = 600, // xa hơn: khối tán đơn giản (nón / khối cầu thô, vài chục tam giác)
+    lodAt = new THREE.Vector3(1e9, 0, 1e9),
+    FAR2 = [new THREE.MeshStandardMaterial({ color: 0x35512b, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0x4a6a33, roughness: 1 })];
+  mats.push(...FAR2);
   for (const S of SPECIES) {
     const all = L[S.key],
       n = Math.min(all.length, Math.round(S.n * Q.count));
@@ -761,11 +782,11 @@ export function buildVegetation(level = 'mid') {
     const stiff = S.kind == 'palm' ? 2.4 : 2,
       amp = S.sway / Math.pow(Math.max(H, 1), stiff);
     // vỏ cây CC0: dừa Palm Tree Bark; cây lá rộng Japanese Camphor Bark; lá kim và cây chết Bark Brown 02
-    const broad = S.kind == 'broad' && S.key != 'dead',
+    const broad = S.kind == 'broad' && (S.geo || S.key) != 'dead',
       bt = pbr(S.kind == 'palm' ? 'palm_tree_bark' : broad ? 'japanese_camphor_bark' : 'bark_brown_02', Q.q == 0 ? 512 : 1024);
     const woodMat = windy(barkMat(bt), amp, stiff);
     // cây lá rộng: màu đỉnh chỉ là sắc nhẹ (trees.js barkTint); dừa / lá kim vẫn dùng màu đỉnh tối cũ nên bù sáng
-    if (S.key == 'dead') woodMat.color.setRGB(0.42, 0.42, 0.44);
+    if ((S.geo || S.key) == 'dead') woodMat.color.setRGB(0.42, 0.42, 0.44);
     else woodMat.color.setScalar(S.kind == 'palm' ? 1.5 : broad ? 1.0 : 1.9);
     const meshes = [new THREE.InstancedMesh(G.wood, woodMat, n)];
     mats.push(woodMat);
@@ -825,6 +846,32 @@ export function buildVegetation(level = 'mid') {
         group.add(m);
       });
       BIG_LOD.push([meshes, far]);
+    }
+    // khu trồng thêm có LOD (Đảo núi lớn, rộng ~1 km): cây trong bán kính LOD_R quanh máy quay dựng đủ, xa hơn bản hình
+    // đơn giản (mức 0, không đổ bóng); chia lại hai nhóm khi máy quay đi quá 15 m (chép ma trận, không dựng lại)
+    if (S.lod && Q.q > 0) {
+      const F = geoFor(S, 0),
+        far = [new THREE.InstancedMesh(F.wood, meshes[0].material, n)];
+      if (F.leaf && meshes[1]) far.push(new THREE.InstancedMesh(F.leaf, meshes[1].material, n));
+      const srcC = meshes[1] && meshes[1].instanceColor ? meshes[1].instanceColor.array.slice() : null;
+      far.forEach((m, j) => {
+        if (j == 1 && srcC) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        m.receiveShadow = true;
+        m.count = 0;
+        group.add(m);
+      });
+      // cây bụi / cây non: xa quá 420 m thì bỏ hẳn (không thấy được); dừa xa quá LOD_F cũng bỏ
+      const cut = ['bush', 'shrub', 'young', 'dead'].includes(S.geo || S.key) ? 420 : S.kind == 'palm' ? LOD_F : 1e9;
+      let far2 = null;
+      if (S.kind != 'palm' && F.leaf) {
+        const g = (GEO['far2' + (S.geo || S.key)] ||= farGeo(S.kind == 'conifer', F.leaf));
+        far2 = new THREE.InstancedMesh(g, FAR2[S.kind == 'conifer' ? 0 : 1], n);
+        if (srcC) far2.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        far2.count = 0;
+        group.add(far2);
+      }
+      TREE_LOD.push({ near: meshes, far, far2, src: meshes[0].instanceMatrix.array.slice(), srcC, xz: all.slice(0, n).map((a) => [a.x, a.z]), n, cut2: cut * cut });
+      for (const m of meshes) m.count = 0;
     }
     inst += n;
     per[S.key] = n + '/' + all.length;
@@ -953,8 +1000,44 @@ export function buildVegetation(level = 'mid') {
     lastZ = 1e9,
     ng = 0;
   /** Gọi mỗi khung hình: đổ lại cỏ khi máy quay sang ô khác hoặc đi xa > 6m */
+  function lodSplit(cp) {
+    const R2 = LOD_R * LOD_R,
+      F2 = LOD_F * LOD_F;
+    for (const E of TREE_LOD) {
+      let a = 0,
+        b = 0,
+        c2 = 0;
+      const f2 = E.far2 ? [E.far2] : null;
+      for (let i = 0; i < E.n; i++) {
+        const [x, z] = E.xz[i],
+          d2 = (x - cp.x) ** 2 + (z - cp.z) ** 2;
+        if (d2 > E.cut2) continue;
+        const tier = d2 < R2 ? 0 : d2 < F2 || !f2 ? 1 : 2,
+          tgt = tier == 0 ? E.near : tier == 1 ? E.far : f2,
+          k = tier == 0 ? a++ : tier == 1 ? b++ : c2++,
+          ci = tier == 2 ? 0 : 1; // mesh nào mang màu tán
+        for (const m of tgt) m.instanceMatrix.array.set(E.src.subarray(i * 16, i * 16 + 16), k * 16);
+        if (E.srcC && tgt[ci] && tgt[ci].instanceColor) tgt[ci].instanceColor.array.set(E.srcC.subarray(i * 3, i * 3 + 3), k * 3);
+      }
+      for (const [L, c] of [
+        [E.near, a],
+        [E.far, b],
+        [f2 || [], c2],
+      ])
+        for (const m of L) {
+          m.count = c;
+          m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+          m.computeBoundingSphere();
+        }
+    }
+  }
   function updateGrass(cp) {
     GCAM.value.copy(cp);
+    if (TREE_LOD.length && Math.hypot(cp.x - lodAt.x, cp.z - lodAt.z) > 15) {
+      lodAt.copy(cp);
+      lodSplit(cp);
+    }
     const nb = Math.hypot(cp.x - BIG_C[0], cp.z - BIG_C[1]) < 330;
     if (nb !== bigNear) {
       bigNear = nb;
