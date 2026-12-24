@@ -600,6 +600,7 @@ export function createScene(stage, { onFrame } = {}) {
       });
   };
   debug.bake = () => import('./mapdata.js').then((m) => m.bakeMap(1e6).then(() => m.BAKE));
+  debug.worldMap = (o) => import('./worldmap.js').then((m) => m.worldMap(o));
   debug.camDir = () =>
     cam
       .getWorldDirection(new THREE.Vector3())

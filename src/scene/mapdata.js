@@ -30,7 +30,7 @@ export const LANDMARKS = [
 ];
 
 /** Màu theo độ cao (biển xanh theo độ sâu, cát, cỏ, rừng, đá) */
-function colorH(h) {
+export function colorH(h) {
   if (h < 0) {
     const k = Math.min(1, -h / 14);
     return [52 - 30 * k, 112 - 58 * k, 140 - 60 * k];
