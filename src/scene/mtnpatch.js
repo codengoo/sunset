@@ -14,6 +14,7 @@ import { CC, stL, stW } from './cablecar.js';
 import { addSpeciesArea } from './vegetation.js';
 import { MOSSY, instanced } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
+import { ISLE_NAMES } from './islenames.js';
 import { COAST_LOOP, STATION_TRAIL, SUMMIT_TRAIL } from './mtntrails.js';
 
 const I = ISLETS.find((q) => q.id == 'mtn');
@@ -24,7 +25,7 @@ export const MTN = {
   size: 2.4 * I.r,
   cx: I.x,
   cz: I.z,
-  name: 'Đảo núi lớn',
+  name: ISLE_NAMES.mtn,
 };
 MTN.x1 = MTN.x0 + MTN.size;
 MTN.z1 = MTN.z0 + MTN.size;

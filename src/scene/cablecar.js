@@ -14,6 +14,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
 import { hAt } from './terrain.js';
 import { pbr } from './props.js';
+import { ISLE_NAMES } from './islenames.js';
 
 /* ---------------- Bố cục ---------------- */
 const SA = { x: 43.5, z: 82.0 }; // dưới nhà kho + cụm đào (barnsite.js), sườn tây nam
@@ -25,8 +26,8 @@ export const CC = {
   ux: U.x,
   uz: U.z,
   L: LEN,
-  A: { x: SA.x, z: SA.z, P: 10.4, ux: U.x, uz: U.z, name: 'Ga cáp treo (đảo chính)' },
-  B: { x: SA.x + U.x * LEN, z: SA.z + U.z * LEN, P: 31.5, ux: -U.x, uz: -U.z, name: 'Ga cáp treo (Đảo núi lớn)' },
+  A: { x: SA.x, z: SA.z, P: 10.4, ux: U.x, uz: U.z, name: 'Ga cáp treo ' + ISLE_NAMES.main },
+  B: { x: SA.x + U.x * LEN, z: SA.z + U.z * LEN, P: 31.5, ux: -U.x, uz: -U.z, name: 'Ga cáp treo ' + ISLE_NAMES.mtn },
   hs: 3.25, // nửa khoảng cách 2 làn cáp = bán kính bánh xe dẫn cáp
   xw: -9.5, // tâm bánh xe
   xSlow: 2, // hết đoạn giảm tốc (cabin chạy chậm, cửa mở)

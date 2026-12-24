@@ -2,6 +2,7 @@
  * một lần theo từng lát nhỏ (không giật khung hình), danh sách mốc và tên khu vực tại vị trí người đi. */
 import { ISLETS, hAt, isletH, isletsAt } from './terrain.js';
 import { IC } from './height.js';
+import { ISLE_NAMES } from './islenames.js';
 import { DIRT, LH, ROUTES, STONE, STREAM, SUMMIT, TUNNEL as T, pathDist, routeAt } from './route.js';
 import { BRIDGES } from './bridges.js';
 import { BIG } from './bigbridge.js';
@@ -23,14 +24,8 @@ const GS = 1; // lưới độ cao 1m
 /** Ảnh nền thứ hai: Đảo núi lớn (tây nam xa), lưới độ cao 2 m */
 export const MAP2 = { x0: MTN.x0, x1: MTN.x1, z0: MTN.z0, z1: MTN.z1, ppm: 2, gs: 2 };
 
-/** Bảng tên đảo dùng chung (bản đồ lớn, bản đồ nhỏ, bản đồ toàn cảnh): đổi tên ở đây là đổi mọi nơi */
-export const ISLE_NAMES = {
-  main: 'Đảo Hoàng Hôn', // đảo chính: hải đăng, chòi, hầm
-  sw: 'Hòn Ngọc', // đảo nhỏ tây nam (cầu gỗ)
-  ne: 'Đảo Vọng Hải', // đảo đông bắc (cầu đá vòm)
-  mtn: 'Núi Mây', // Đảo núi lớn (cáp treo)
-  west: 'Hòn Tây', // đảo xa phía tây
-};
+/** Bảng tên đảo dùng chung: định nghĩa ở islenames.js (module lá), xuất lại ở đây */
+export { ISLE_NAMES };
 /** Các đảo: tâm, bán kính (m), tên; lx/lz: chỗ đặt nhãn tên trên bản đồ lớn (giữa đảo, né mốc);
  * side: chỗ đặt nhãn khi đảo còn nhỏ trên màn hình (right = bên phải, mặc định dưới đảo) */
 export const ISLANDS = [

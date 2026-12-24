@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CLEAR_CIRCLES, LIGHTHOUSE } from './route.js';
 import { ISLETS } from './terrain.js';
 import { IC } from './height.js';
+import { ISLE_NAMES } from './islenames.js';
 import { CC, stW } from './cablecar.js';
 import { MTN, PEAK, TRAILS, mtnH } from './mtnpatch.js';
 import { mulberry32, rngKit } from './rng.js';
@@ -18,7 +19,7 @@ import { beamBetween, logGeo } from './hut.js';
 
 /** Chòi đỉnh: tâm (lệch 1 m về đông so với tâm nền đỉnh để cửa khớp đường mòn), nửa cạnh sàn, độ cao sàn trên nền.
  * Cửa + bậc đá ở phía nam (+z), đường mòn từ ga lên tới đây. */
-export const HUT2 = { x: PEAK.x + 1, z: PEAK.z, S: 3.0, FL: 0.45, y: PEAK.y, name: 'Chòi đỉnh núi lớn' };
+export const HUT2 = { x: PEAK.x + 1, z: PEAK.z, S: 3.0, FL: 0.45, y: PEAK.y, name: 'Chòi đỉnh ' + ISLE_NAMES.mtn };
 const F = HUT2.y + HUT2.FL; // mặt sàn
 const TOP = F + 2.7; // đỉnh cột (đáy xà)
 const B = CC.B;
@@ -85,7 +86,7 @@ function signDefs() {
       arms: [
         { dir: dirTo(m, S[14]), t1: 'Đỉnh núi · Chòi ngắm cảnh', t2: fmt(up) },
         { dir: dirTo(m, St[14]), t1: 'Vòng ven biển', t2: `${fmt(stOut)} (cả vòng ${fmtD(loop.d)})` },
-        { dir: [gx - m.x, gz - m.z], t1: 'Ga cáp treo', t2: 'Về đảo chính' },
+        { dir: [gx - m.x, gz - m.z], t1: 'Ga cáp treo', t2: 'Về ' + ISLE_NAMES.main },
       ],
     });
   }
@@ -118,7 +119,7 @@ function signDefs() {
       z: p.z,
       name: 'Biển chỉ đường ngã ba ven biển',
       arms: [
-        { dir: dirTo(p, back), t1: 'Ga cáp treo (Đảo núi lớn)', t2: fmt(stIn) },
+        { dir: dirTo(p, back), t1: 'Ga cáp treo ' + ISLE_NAMES.mtn, t2: fmt(stIn) },
         { dir: dirTo(p, back), t1: 'Đỉnh núi 228 m (qua ga)', t2: fmt(add(stIn, up)) },
         { dir: [ax, az], t1: `Ven biển, hướng ${compassOf(ax, az)}`, t2: `Cả vòng ${fmt(loop)}` },
         { dir: [bx, bz], t1: `Ven biển, hướng ${compassOf(bx, bz)}`, t2: `Cả vòng ${fmt(loop)}` },
@@ -144,7 +145,7 @@ function signDefs() {
       name: 'Biển chỉ đường trên đỉnh',
       arms: [
         { dir: dirTo(p, door), t1: 'Chòi ngắm cảnh · Đỉnh 228 m', t2: fmtD(Math.hypot(door.x - p.x, door.z - p.z)) },
-        { dir: dirTo(p, S[i - 14]), t1: 'Ga cáp treo (Đảo núi lớn)', t2: fmt(rest) },
+        { dir: dirTo(p, S[i - 14]), t1: 'Ga cáp treo ' + ISLE_NAMES.mtn, t2: fmt(rest) },
         { dir: dirTo(p, S[i - 14]), t1: 'Vòng ven biển (qua ga)', t2: fmt(add(rest, stOut)) },
       ],
     });
@@ -160,10 +161,10 @@ CLEAR_CIRCLES.push({ x: HUT2.x, z: HUT2.z, r: HUT2.S * 1.5 + 1.5 });
 /** Các đảo trên bàn định hướng: hướng (độ, từ bắc theo chiều kim đồng hồ) + khoảng cách từ tâm chòi */
 const isle = (id) => ISLETS.find((q) => q.id == id);
 export const VIEW_TARGETS = [
-  { name: 'Đảo chính', x: IC.x, z: IC.y },
+  { name: ISLE_NAMES.main, x: IC.x, z: IC.y },
   { name: 'Hải đăng', x: LIGHTHOUSE.x, z: LIGHTHOUSE.z },
-  { name: 'Đảo đông bắc', x: isle('ne').x, z: isle('ne').z },
-  { name: 'Đảo xa phía tây', x: isle('west').x, z: isle('west').z },
+  { name: ISLE_NAMES.ne, x: isle('ne').x, z: isle('ne').z },
+  { name: ISLE_NAMES.west, x: isle('west').x, z: isle('west').z },
 ].map((t) => {
   const dx = t.x - HUT2.x,
     dz = t.z - HUT2.z;
