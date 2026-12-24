@@ -44,6 +44,7 @@ import { addCar } from './car.js';
 import { addDive } from './dive.js';
 import { addNeSplit } from './nesplit.js';
 import { addHonNgoc } from './honngoc.js';
+import { addHnTunnel } from './hntunnel.js';
 import { addBoats } from './boats.js';
 import { addTerraces } from './terraces.js';
 import { VILLAGE_MODELS, addVillage } from './village.js';
@@ -181,6 +182,9 @@ export function createScene(stage, { onFrame } = {}) {
   // Hòn Ngọc: quán cà phê ngắm hoàng hôn trên cọc + bungalow + lối đá, võng, ghế bố — va chạm + sàn đi bộ
   const honNgoc = addHonNgoc(scene);
   walker.addStatic({ segs: honNgoc.colliders.segs, circles: honNgoc.colliders.circles, zones: honNgoc.zones });
+  // hầm đi bộ dưới đáy biển đảo chính <-> Hòn Ngọc (hnroute.js / hntunnel.js)
+  const hnTunnel = addHnTunnel(scene);
+  walker.addStatic({ segs: hnTunnel.colliders.segs, zones: hnTunnel.zones });
   // thuyền du lịch (bến gỗ dưới ga cáp treo B): lên tàu, đi lại trên boong, cầm lái quanh các đảo
   const boats = addBoats(scene, { water, hud: stage });
   walker.addStatic({ segs: boats.colliders.segs, circles: boats.colliders.circles, zones: boats.zones });
@@ -338,6 +342,7 @@ export function createScene(stage, { onFrame } = {}) {
     lhNight = night;
     paths.setNight(1 - ss(alt, -6, 1));
     tunnel.setNight(1 - ss(alt, -6, 1));
+    hnTunnel.setNight(1 - ss(alt, -6, 1));
     nightK = 1 - ss(alt, -6, 1);
     barn.setDay(1 - nightK);
     bridges.setNight(nightK);
@@ -670,6 +675,10 @@ export function createScene(stage, { onFrame } = {}) {
       PERF.b('dive');
       dive.update(dt / 1000, nightK, scene.fog.color);
       PERF.e();
+      PERF.b('hnTunnel');
+      hnTunnel.update(dt / 1000, cam, walker.active);
+      if (hnTunnel.hideWater) water.visible = false; // sâu trong hầm dưới biển: không thấy biển qua cửa nào
+      PERF.e();
       PERF.b('birds');
       birds.update(WIND.value);
       PERF.e();
@@ -879,6 +888,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.dive = dive;
   debug.ne = ne;
   debug.honNgoc = honNgoc;
+  debug.hnTunnel = hnTunnel;
   debug.pagoda = pagoda;
   debug.fauna = fauna;
   debug.ctl = ctl;

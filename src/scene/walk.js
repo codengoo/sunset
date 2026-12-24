@@ -138,7 +138,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
   }
   function groundAt0(x, z) {
     let g = hAt(x, z),
-      sf = null;
+      sf = null,
+      dry = false;
     const ci = Math.floor(x / CELL),
       cj = Math.floor(z / CELL);
     for (let i = ci - 1; i <= ci + 1; i++)
@@ -183,6 +184,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       if (f != null) {
         g = f;
         sf = 'stone';
+        dry = !!zn.dry; // sàn khô dưới mực nước biển (hầm dưới đáy biển)
       }
     }
     // sàn chòi + bậc lên ở cửa (-X)
@@ -208,6 +210,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : (t == STREAM && pathDist(x, z) < 0.8) || g < SEA_LV.value + 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';
     }
     groundAt.surf = sf;
+    groundAt.dry = dry;
     return g;
   }
 
@@ -392,14 +395,15 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       collide(p);
       if (blocked(p.x, p.z)) continue;
       // không đi ra biển quá mức nước nông; không leo vách cao quá 0.6m mỗi bước nhỏ
-      const g = groundAt(p.x, p.z);
-      if (g <= SEA_LV.value + SEA && swim && swim.tryEnter(p.x, p.z)) {
+      const g = groundAt(p.x, p.z),
+        wet = !groundAt.dry && g <= SEA_LV.value + SEA;
+      if (wet && swim && swim.tryEnter(p.x, p.z)) {
         eul.setFromQuaternion(cam.quaternion);
         eul.z = 0;
         cam.quaternion.setFromEuler(eul);
         return;
       }
-      if (g <= SEA_LV.value + SEA || (grounded && g - sup > 0.6)) continue;
+      if (wet || (grounded && g - sup > 0.6)) continue;
       cam.position.x = p.x;
       cam.position.z = p.z;
       if (grounded) {
@@ -411,7 +415,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
         } else sup = g;
       }
     }
-    const gHere = groundAt(cam.position.x, cam.position.z);
+    const gHere = groundAt(cam.position.x, cam.position.z),
+      dryHere = groundAt.dry;
     surf = groundAt.surf;
     // nhảy + trọng lực; bám đất mượt khi lên/xuống dốc, bậc
     if (grounded && k('Space')) {
@@ -464,7 +469,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     const A = bobK * bob,
       sy = -0.04 * A * Math.cos(2 * stepPh),
       sx = Math.sin(stepPh) * 0.03 * A;
-    cam.position.y = Math.max(feet, SEA) + EYE;
+    cam.position.y = (dryHere ? feet : Math.max(feet, SEA)) + EYE;
     off.copy(right).multiplyScalar(sx);
     off.y = sy + dipP;
     cam.position.add(off);

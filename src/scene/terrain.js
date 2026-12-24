@@ -222,6 +222,7 @@ export function addTerrain(scene) {
   );
   const terrain = new THREE.Mesh(tg, mat);
   terrain.receiveShadow = terrain.castShadow = true;
+  terrain.customDepthMaterial = holeDepth();
   scene.add(terrain);
   {
     // lưới mịn chung cho mọi ô vá (đỉnh dùng chung -> pháp tuyến mượt qua các ô)
@@ -345,6 +346,29 @@ export const TERRAIN_DETAIL = {
   wetN: { value: null },
   rock: { value: null }, // vách dốc đứng (Rock Face 03, chiếu ba mặt)
 };
+/* Lỗ khoét mặt đất cho rãnh hở của module khác (hntunnel.js: rãnh hai đầu hầm dưới biển) mà không đổi lưới địa hình:
+ * bỏ vẽ (cả bóng) phần mặt đất trong hộp xoay. Tối đa 4 hộp; A = (tâm x, tâm z, hướng dọc x, z), B = (nửa dài, nửa rộng, y thấp, y cao) */
+export const TERRAIN_HOLES = {
+  A: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  B: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+};
+const HOLE_GLSL =
+  'uniform vec4 uHoA[4],uHoB[4];void holeClip(vec3 p){for(int i=0;i<4;i++){vec2 d=p.xz-uHoA[i].xy;' +
+  'if(abs(dot(d,uHoA[i].zw))<uHoB[i].x&&abs(dot(d,vec2(-uHoA[i].w,uHoA[i].z)))<uHoB[i].y&&p.y>uHoB[i].z&&p.y<uHoB[i].w)discard;}}\n';
+let holeDM = null;
+/** vật liệu bóng (shadow map) cho địa hình có lỗ khoét */
+function holeDepth() {
+  if (holeDM) return holeDM;
+  holeDM = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  holeDM.onBeforeCompile = (sh) => {
+    sh.uniforms.uHoA = TERRAIN_HOLES.A;
+    sh.uniforms.uHoB = TERRAIN_HOLES.B;
+    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = 'varying vec3 vWp;' + HOLE_GLSL + sh.fragmentShader.replace('void main() {', 'void main() {holeClip(vWp);');
+  };
+  holeDM.customProgramCacheKey = () => 'terrainHoleDepth';
+  return holeDM;
+}
 /* Mặt đất: vân texture CC0 nhân lên màu đỉnh; cát khô sáng / cát ướt sẫm và bóng hơn ở dải 0–0.9m (sóng tràn tới),
  * vân gợn cát (normal map + gợn sóng thủ tục vuông góc hướng gió), chuyển sang cỏ mềm theo nhiễu */
 export function detailMat(mat, { beach = true } = {}) {
@@ -361,15 +385,19 @@ export function detailMat(mat, { beach = true } = {}) {
     sh.uniforms.cT = WIND;
     sh.uniforms.uSea = SEA;
     sh.uniforms.uWet = WET_TOP;
+    sh.uniforms.uHoA = TERRAIN_HOLES.A;
+    sh.uniforms.uHoB = TERRAIN_HOLES.B;
     sh.vertexShader =
       'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader =
       (beach ? '' : '#define TD_NOBEACH\n') +
       'varying vec3 vWp;uniform float dK,cT,uSea,uWet;uniform sampler2D tGrass,tRock;\n#ifndef TD_NOBEACH\nuniform sampler2D tSand,tSandN,tWet,tWetN;\n#endif\nfloat sK,wK,dF,stK;\n' +
+      HOLE_GLSL +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
+        holeClip(vWp);
         sK=0.;wK=0.;dF=0.;stK=0.;
         if(dK>0.){
          // mặt dốc đứng (vách khoét, rãnh hầm, bờ taluy): vân cỏ/cát chiếu theo xz bị kéo thành sọc dọc ->
@@ -462,7 +490,7 @@ function islet(scene, I) {
     roughness: I.walk ? 0.95 : 1,
   });
   const m = new THREE.Mesh(g, I.walk ? detailMat(mat) : mat);
-  if (I.walk) m.receiveShadow = m.castShadow = true;
+  if (I.walk) (m.receiveShadow = m.castShadow = true), (m.customDepthMaterial = holeDepth());
   scene.add(m);
   return m;
 }

@@ -75,6 +75,8 @@ Lối ra bờ suối từ hầm (src/scene/streamexit.js, dùng lại tài nguy�
 
 Hầm nhánh tới ga cáp treo (src/scene/cabletunnel.js + cableroute.js, dùng lại tài nguyên đã có ở trên): vách/trần hầm — Rock Face 03; sàn lát, cầu thang, chiếu nghỉ — Grey Stone Path; tường cửa vòm + vòng đá cuốn — Medieval Blocks 02; tường chắn rãnh — Castle Wall Slates; giá đèn — Rusty Metal 02; đèn lồng — Wooden Lantern 01.
 
+Hầm đi bộ dưới đáy biển đảo chính ↔ Hòn Ngọc (src/scene/hntunnel.js + hnroute.js, dùng lại tài nguyên đã có ở trên): vách/vòm hầm ẩm (vệt nước rỉ, vệt vôi, chân tường ướt tô trong shader) — Rock Face 03; sàn lát + bậc trong ống — Grey Stone Path; cửa vòm đảo chính — Medieval Blocks 02; cửa vòm Hòn Ngọc — Sandstone Blocks 05; tường rãnh đảo chính — Castle Wall Slates; tường rãnh Hòn Ngọc — Large Sandstone Blocks 01; bậc / lối phiến đá ngoài trời — đá tự nhiên natstone.js; giá đèn — Rusty Metal 02; đèn bão — Lantern 01 (Poly Haven, CC0). Vũng nước, giọt nước nhỏ từ vòm + gợn tròn dựng bằng code.
+
 Tự làm (không phải tài nguyên tải về):
 - Hoa đào đỏ (src/scene/peach.js): thân / cành dựng bằng code (vỏ Sakura Bark), thẻ hoa 5 cánh + nụ + lá non, cánh rơi và lớp cánh rụng vẽ bằng canvas (không tìm được texture hoa đào đỏ có alpha CC0 phù hợp). Bao tải trong nhà kho dựng bằng code (texture Fabric 061).
 - Cầu tàu gỗ (src/scene/props.js): ca nô gỗ dựng bằng code (Raw Plank Wall); thuyền thúng dựng bằng code, nan tre đan quét dầu rái vẽ bằng canvas; hà bám cọc dựng bằng code. Mố đá cầu gỗ sang đảo tây nam dùng Large Sandstone Blocks 01 (như cầu đá vòm).
