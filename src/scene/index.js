@@ -61,6 +61,7 @@ import { PERF, createPerf } from './perf.js';
 import { createLoader, deferBuild } from './loader.js';
 import { addPower } from './power.js';
 import { addRoads } from './roads.js';
+import { addHnPark } from './hnpark.js';
 import { underDeck } from './roadkeep.js';
 import { initTexLoad, loadTex } from './texload.js';
 import { ISLETS } from './terrain.js';
@@ -171,6 +172,7 @@ export function createScene(stage, { onFrame } = {}) {
   deferBuild({ name: 'power', center: { x: -2600, z: 150 }, radius: 1100, build() { power = addPower(scene, { walker }); power.setNight(nightK); } });
   // đường ô tô + cầu cạn ô tô + Cầu Hòn Ngọc + làn ô tô trên cầu chung (roads.js, dữ liệu routes-plan.js)
   const roads = addRoads(scene, { walker, level: 'mid' });
+  const hnPark = addHnPark(scene, { walker }); // bãi đỗ mũi bắc Hòn Ngọc + biển Cầu Hòn Ngọc (hnpark.js)
   // tàu hỏa Hòn Tây – Bản Mây – Hoàng Hôn: ray, Cầu Tây + Cầu Mây (kết cấu), 3 ga, tàu khách + tàu hàng (rail.js)
   // dựng trễ (loader.js): tuyến qua 3 đảo, ga Hoàng Hôn trên đảo chính -> tâm giữa tuyến, bán kính phủ cả 3 ga
   let rail = null;
@@ -468,6 +470,7 @@ export function createScene(stage, { onFrame } = {}) {
     rail?.setNight(nightK);
     power?.setNight(nightK);
     roads.setNight(nightK);
+    hnPark.setNight(nightK);
     fauna.setSun(alt, v.x);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
@@ -1028,6 +1031,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.dive = dive;
   debug.hnTunnel = hnTunnel;
   debug.roads = roads;
+  debug.hnPark = hnPark;
   debug.fauna = fauna;
   debug.ctl = ctl;
   debug.camera = cam;

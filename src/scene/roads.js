@@ -289,7 +289,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     // vạch sơn
     paintRun(w, r, X);
     // lề bộ hành (trên cầu)
-    if (X.wl) walkway(reg, w, i0, i1, X.pl, X.pl + X.wl);
+    if (X.wl && !w.ownWalk) walkway(reg, w, i0, i1, X.pl, X.pl + X.wl);
     if (X.wr) walkway(reg, w, i0, i1, -X.pr - X.wr, -X.pr);
     if (k == 'v' || k == 'c') viaduct(w, r, X);
     else if (k == 'b') hnBridge(w, r, X);
@@ -566,7 +566,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         let e = j;
         while (e < i1 && edgeKind(w, e + 1, side, k) == kind) e++;
         if (e == j) e = Math.min(i1, j + 1);
-        edgeBuild(w, reg, j, e, sd, kind);
+        edgeBuild(w, reg, j, e, sd, kind, sd > 0 ? X.pl + X.wl : X.pr + X.wr);
         j = e;
       }
     }
@@ -588,9 +588,8 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     if (d < -0.15) return 'ditch';
     return 'plain';
   }
-  function edgeBuild(w, reg, i0, i1, sd, kind) {
+  function edgeBuild(w, reg, i0, i1, sd, kind, E = P) {
     if (kind == 'none') return;
-    const E = P;
     // lề đất / vai đường: dải bê tông mỏng mép nhựa (bó vỉa thấp)
     extrude(B(reg, 'kerb'), w, i0, i1, [
       [sd * E, -0.15],
@@ -610,7 +609,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
       ].map((q, j, A) => (sd > 0 ? q : A[A.length - 1 - j])), 1.5, 1.5);
       for (let s = w.S[i0] + 12; s < w.S[i1] - 2; s += 25) delin.push({ ...pAt(w, s, sd * (E + 1.45), -0.3), reg, sd });
     } else if (kind == 'guard' || kind == 'wall') {
-      if (kind == 'wall') seawall(w, reg, i0, i1, sd);
+      if (kind == 'wall') seawall(w, reg, i0, i1, sd, E);
       guardrail(w, reg, i0, i1, sd * (E + 0.55));
     } else for (let s = w.S[i0] + 12; s < w.S[i1] - 2; s += 25) delin.push({ ...pAt(w, s, sd * (E + 0.75), 0), reg, sd });
   }
@@ -634,10 +633,10 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     edgeSeg(ed, 0.15, 1.15, -0.6);
   }
   /** tường kè đá phía biển: từ gờ (mép nhựa + 0.7) xuống đáy biển, mái nghiêng 1:0.25, chân đá hộc */
-  function seawall(w, reg, i0, i1, sd) {
-    const E = P + 0.75;
+  function seawall(w, reg, i0, i1, sd, E0 = P) {
+    const E = E0 + 0.75;
     extrude(B(reg, 'kerb'), w, i0, i1, [
-      [sd * (P + 0.2), 0.02],
+      [sd * (E0 + 0.2), 0.02],
       [sd * E, 0.02],
       [sd * E, -0.25],
     ].map((q, j, A) => (sd > 0 ? q : A[A.length - 1 - j])), 2, 1);
@@ -849,6 +848,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     }
   }
   function parkBuild(p) {
+    if (p.custom) return; // dựng riêng (bãi Hòn Ngọc: hnpark.js)
     const reg = p.reg || (p.id == 'hn' ? 'bridgeHN' : 'roadNE');
     const c = Math.cos(p.ang),
       s = Math.sin(p.ang),
@@ -1008,7 +1008,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     for (const s of [60, 700, 1400, 2100]) (sign(r, s, -1, '40'), sign(r, s + 12, 1, '40'));
     sign(m, 40, -1, 'Cầu Mây'), sign(m, m.L - 30, 1, 'Cầu Mây'), sign(m, 60, -1, '40');
     sign(ws, ws.kinds[1].s0 - 8, -1, 'Cầu Tây'), sign(ws, ws.kinds[4].s0 + 8, 1, 'Cầu Tây'), sign(ws, 30, -1, '40');
-    sign(hn, 4, -1, 'Cầu Hòn Ngọc'), sign(hn, hn.L - 4, 1, 'Cầu Hòn Ngọc');
+    sign(hn, 4, -1, 'Cầu Hòn Ngọc'); // đầu Hòn Ngọc: biển trên giá long môn ở miệng bãi (hnpark.js)
     sign(WAY.main, WAY.main.L - 12, -1, '20');
     sign(WAY.hnW, 14, -1, 'dir:Cầu Hòn Ngọc|Hòn Ngọc ↑');
     sign(WAY.main, 14, -1, 'dir:Cầu đá vòm|Vọng Hải →');

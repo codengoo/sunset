@@ -311,3 +311,9 @@ Tàu điện ngầm M1 — 4 ga ngầm, hầm ray, đoàn tàu tự động, tha
 Trụ cầu cạn kiểu thật — xà mũ chữ T / hai cột + xà ngang, gối cầu (src/scene/piercap.js, dùng cho cầu cạn ray, cầu cạn ô tô, Cầu Mây, Cầu Tây):
 - Dùng lại tài nguyên CC0 đã có ở trên: thân cột, xà mũ, bệ kê gối, bệ móng — Concrete Layers 02 (Poly Haven); gối cầu cao su — Rubber 004 (ambientCG).
 - Tự làm: hình học xà mũ vát, thân cột bo góc (loe nhẹ ở trụ cao), gối cầu dựng bằng code.
+
+Bãi đỗ mũi bắc Hòn Ngọc (thiết kế lại) + giá long môn biển "Cầu Hòn Ngọc" (src/scene/hnpark.js, hnparksite.js, hnparkground.js; texture WebP 1024+512 tải từ API Poly Haven, chuyển bằng scripts/dive-tex.mjs + scripts/ktx2-textures.mjs):
+- Asphalt Pit Lane (mặt bãi đỗ; vân + độ nhám của vạch sơn trên mặt bãi) — Dimitrios Savva — https://polyhaven.com/a/asphalt_pit_lane — CC0 1.0
+- Concrete Pavers (vỉa hè gạch con sâu trong bãi + dọc đường vào, lối lát dốc ra cổng đi bộ / vạch đi bộ đầu cầu) — Amal Kumar — https://polyhaven.com/a/concrete_pavers — CC0 1.0
+- Dùng lại ở trên: Concrete Wall 008 (bó vỉa, dầm mũ kè, trụ cổng, bệ chân giá long môn), Castle Wall Slates (tường kè đá quanh bãi), Low Tide Rocks (chân kè đá hộc), Metal Plate 02 (lan can ống thép), Metal Plate (cột đèn, giá long môn mạ kẽm), Plastic 006 (chụp đèn LED), Painted Metal 004 (vân mặt biển).
+- Tự làm: bố cục 46 ô 2.5 × 5 m (2 ô người khuyết tật + lối dắt kẻ chéo), lối chạy 6 m, vạch sơn, biểu tượng xe lăn, mặt biển long môn (vẽ canvas), đường vào cong chuyển tiếp R 14 m dựng bằng code.

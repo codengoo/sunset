@@ -9,6 +9,7 @@
  * Bảng KIND sinh bằng scripts/road-kinds.mjs (lấy mẫu độ cao tự nhiên dọc tim tuyến), sửa tay vài chỗ (ghi chú tại chỗ). */
 import { BRIDGES, NODES, ROADS } from './routes-plan.js';
 import { TRK, cmLocal, cmY } from './railsite.js';
+import { HN_PARK, BAYS as HN_BAYS } from './hnparksite.js';
 
 /** mặt cắt ngang (m) */
 export const XS = {
@@ -135,7 +136,8 @@ const DEF = [
     shift: [[6, 16, 28, 42, -1.3]], lift: [[112, 135, 146, 180.5, 5.9]], endCut: true }, // cầu bản cửa suối (166, -133): nước +4.6, mặt đường nâng +5.9, xuống cầu đá vòm dốc 11 %
   { id: 'hnW', name: ROADS.roadHN.name, src: ROADS.roadHN.pts, isle: 'main', kinds: [K(0, 26, 'k'), K(26, 84, 'g'), K(84, 94, 'c'), K(94, 109, 'k')], lamps: [[0, 109]] },
   { id: 'hnBr', name: ROADS.bridgeHN.name, src: ROADS.bridgeHN.pts, isle: 'sw', kinds: [K(0, 182.5, 'b')], lamps: 'bridge', walk: -1, hw: 4.25 },
-  { id: 'hnPark', name: ROADS.parkHN.name, src: ROADS.parkHN.pts, isle: 'sw', kinds: [K(0, 19, 'k')], lamps: [[0, 19]] },
+  // đường vào bãi Hòn Ngọc: vỉa hè lát 2 m phía đảo (trái), hnpark.js dựng (ownWalk)
+  { id: 'hnPark', name: ROADS.parkHN.name, src: ROADS.parkHN.pts, isle: 'sw', kinds: [K(0, 1e3, 'k')], lamps: [[0, 19]], ownWalk: true },
   { id: 'vhPark', name: ROADS.roadNE.name, src: ROADS.roadNE.pts, isle: 'ne', kinds: [K(0, 32, 'g')], lamps: [[0, 32]] },
   // mạng nhánh Núi Mây (quy hoạch mục nhánh, routes-plan.js): nền đất, dốc ≤ 11 %, không đèn
   ...['mtnTower', 'mtnLake', 'mtnFalls', 'mtnSummit'].map((id) => ({ id, name: ROADS[id].name, src: ROADS[id].pts, isle: 'mtn', kinds: [K(0, 1e5, 'g')], branch: true })),
@@ -175,7 +177,8 @@ export const PADS = [
 }
 /** bãi đỗ: hình chữ nhật quay (tâm, hướng dài u, nửa dài / nửa rộng), cao độ mặt */
 export const PARKS = [
-  { id: 'hn', name: 'Bãi đỗ Hòn Ngọc', x: -135.5, z: 120.2, y: 3.65, ang: Math.atan2(-1.4, -9.5), hl: 13, hw: 8, isle: 'sw', kind: 'k', bays: 8 },
+  // mũi bắc Hòn Ngọc: hình học + ô đỗ ở hnparksite.js, dựng ở hnpark.js (custom: roads.js chỉ lo va chạm / mặt đi)
+  { id: 'hn', name: 'Bãi đỗ Hòn Ngọc', ...HN_PARK, isle: 'sw', kind: 'k', bays: HN_BAYS.length, custom: true },
   // phía nam đường (phía bắc là TBA Vọng Hải của worker điện), cạnh ngắn phía bắc giáp mép đường
   { id: 'vh', name: 'Bãi đỗ Vọng Hải', x: 372, z: -495, y: 3.75, ang: -Math.PI / 2, hl: 9.5, hw: 11, isle: 'ne', kind: 'k', bays: 8 },
   // vịnh đỗ cạnh đường vòng (side: cạnh dài ±v mở ra mép đường; parallel: ô đỗ dọc)
@@ -244,6 +247,7 @@ export function xsOf(w, k) {
   if (k == 'd') return { pl: 3.6, pr: 3.25, wl: 0, wr: 1.6, el: 'div', er: 'rail' }; // Cầu Mây: phân cách ở phía bắc (trái)
   if (k == 'b') return { pl: 3.4, pr: 3.4, wl: 0, wr: 1.5, el: 'rail', er: 'rail' };
   if (k == 'v' || k == 'c') return { pl: 4.25, pr: 4.25, wl: 0, wr: 0, el: 'nj', er: 'nj' };
+  if (w.id == 'hnPark') return { pl: 4.25, pr: 4.25, wl: 2.0, wr: 0, el: k, er: k }; // vỉa hè phía đảo
   return { pl: 4.25, pr: 4.25, wl: 0, wr: 0, el: k, er: k };
 }
 /** cấu tạo tại s */

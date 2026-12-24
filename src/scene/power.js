@@ -678,8 +678,8 @@ export function addPower(scene, { walker } = {}) {
     const g = new THREE.Group();
     g.name = 'power-tba-' + s.id;
     if (s.id == 'ht2') kiosk(null, g, s, 0.66, s.ground + 0.25, subCol);
-    // kiốt TBA Hòn Ngọc: quy hoạch (−146, 127) nằm trong góc bãi đỗ Hòn Ngọc (mặt bãi +3.65 phủ lên mái kiốt) -> ra ngoài mép bãi 4.6 m
-    else if (s.id == 'hn') kiosk(null, g, { ...s, z: s.z + 4.6 }, -0.2, s.ground + 1.2, subCol);
+    // kiốt TBA Hòn Ngọc: trên sườn đất ngoài mép nam bãi đỗ Hòn Ngọc (bãi thiết kế lại: hnparksite.js), cạnh miệng đường vào, mặt biển tên quay vào bãi
+    else if (s.id == 'hn') kiosk(null, g, s, -0.1, G(s.x, s.z) + 0.2, subCol);
     else if (s.id == 'hh') gisHouse(g, s, Math.atan2(127.8 - 122, 98.8 - 67.7), true, subCol);
     // TBA Vọng Hải: lùi 1.6 m ra xa đường — góc tường trước lấn 1.2 m vào mặt nhựa cuối đường bãi đỗ Vọng Hải
     else if (s.id == 'vh') gisHouse(g, { ...s, x: s.x + 0.3, z: s.z - 1.6 }, -Math.atan2(-509 + 512, 378 - 362), false, subCol);

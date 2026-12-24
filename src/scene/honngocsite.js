@@ -6,6 +6,7 @@ import { hAt } from './terrain.js';
 import { CLEAR_FNS, CLEAR_RECTS } from './route.js';
 import { BRIDGES } from './bridges.js';
 import { CC } from './cablecar.js';
+import { RAMPS } from './hnparksite.js';
 
 /** Khung toạ độ cục bộ: z cục bộ = hướng mặt nhìn (ra biển), x cục bộ = bên phải; y giữ nguyên toạ độ thế giới */
 export function frame(cx, cz, yaw) {
@@ -110,22 +111,16 @@ const [LX, LZ] = CAFE.toW(0, CAFE.LZ - 0.4); // cuối sàn chiếu nghỉ
 const BR = BRIDGES[0];
 /** đầu cầu gỗ phía đảo (lùi vào trong 2.5 m, không đè lên đầu cầu) */
 const BRIDGE_END = { x: BR.B.x + BR.ux * 2.5, z: BR.B.z + BR.uz * 2.5 };
+/** chân dốc lát của bãi đỗ Hòn Ngọc (hnparksite.js): cổng phía nam bãi, vạch đi bộ đầu cầu */
+const rampFoot = (id) => {
+  const R = RAMPS.find((r) => r.id == id);
+  return { x: R.x + R.dx * (R.L + 0.3), z: R.z + R.dz * (R.L + 0.3) };
+};
 export const PATHS = [
-  // quán -> men bờ bắc -> đầu cầu gỗ
-  smooth([
-    { x: LX, z: LZ },
-    { x: -157.2, z: 165.5 },
-    { x: -156.4, z: 158 },
-    { x: -154, z: 150.5 },
-    { x: -149.5, z: 143.8 },
-    { x: -143.5, z: 137.8 },
-    { x: -136, z: 132.6 },
-    { x: -127, z: 130 },
-    { x: -117, z: 130.6 },
-    { x: -106, z: 134.4 },
-    { x: -97.5, z: 139.6 },
-    BRIDGE_END,
-  ]),
+  // quán -> men bờ bắc -> cổng đi bộ bãi đỗ mũi bắc
+  smooth([{ x: LX, z: LZ }, { x: -157.2, z: 165.5 }, { x: -156.4, z: 158 }, { x: -154, z: 150.5 }, { x: -152.3, z: 144.2 }, rampFoot('gate')]),
+  // vạch đi bộ đầu cầu Hòn Ngọc (sang lề bộ hành cầu) -> men bờ bắc -> đầu cầu gỗ
+  smooth([rampFoot('zebra'), { x: -114, z: 133.6 }, { x: -106, z: 134.4 }, { x: -97.5, z: 139.6 }, BRIDGE_END]),
   // quán -> các bungalow (đi phía sau, men theo đường đồng mức)
   smooth([{ x: LX, z: LZ }, { x: -157.6, z: 176.5 }, { x: -158.6, z: 184 }, ...BUNGALOWS.map((b) => b.stepEnd)]),
 ];
