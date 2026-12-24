@@ -2,7 +2,7 @@
  * và gom hình theo vật liệu (mỗi vật liệu 1 mesh gộp -> ít draw call). UV tính theo mét thật (tile = số mét mỗi lần lặp ảnh). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pbr } from './props.js';
+import { pbr, roughDesat } from './props.js';
 
 /* id texture, tile (m), màu nhuộm, tuỳ chọn */
 const SPEC = {
@@ -52,12 +52,7 @@ export function mat(key) {
   });
   const rmin = o.rmin ?? 0.6,
     ds = o.desat ?? 0;
-  m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,${rmin.toFixed(2)});`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*diffuse,${ds.toFixed(2)});}`);
-  };
-  m.customProgramCacheKey = () => 'pwr' + rmin + '_' + ds;
+  roughDesat(m, rmin, ds); // hằng số là uniform: mọi vật liệu dùng chung 1 chương trình shader
   if (o.lamp || o.win) {
     m.emissive = new THREE.Color(o.lamp || 0xffc887);
     m.emissiveIntensity = 0;
