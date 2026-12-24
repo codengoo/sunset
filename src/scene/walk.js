@@ -182,7 +182,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       const f = zn.floor(x, z, qf());
       if (f != null) {
         g = f;
-        sf = zn.surf || 'stone';
+        sf = 'stone';
       }
     }
     // sàn chòi + bậc lên ở cửa (-X)

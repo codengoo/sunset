@@ -1206,7 +1206,11 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
 
   /* ---- vùng sàn đi bộ (quán, chiếu nghỉ, bungalow, bậc) ---- */
   const zone = {
-    surf: 'wood',
+    /** mặt bước: ván gỗ khi đang đứng trên sàn quán / bungalow / bậc */
+    surf(x, z, g) {
+      const f = zone.floor(x, z);
+      return f != null && Math.abs(f - g) < 0.05 ? 'wood' : null;
+    },
     floor(x, z) {
       let best = null;
       for (const g of zoneGroups) {
