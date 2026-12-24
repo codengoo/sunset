@@ -16,6 +16,7 @@ import { MOSSY, WEATHERED, instanced, loadModels, matte, pbr, pbrMat } from './p
 import { waterNormals } from './water.js';
 import { WIND, fbm, windy } from './util.js';
 import { mulberry32, rngKit } from './rng.js';
+import { addGrime } from './groundgrime.js';
 
 CLEAR_FNS.push(lakeClear);
 
@@ -885,6 +886,7 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
   // bến + thuyền + dây buộc
   const dock = dockGroup(level);
   group.add(dock.group);
+  addGrime(dock.group);
   const boat = boatGroup(level);
   boat.position.set(BOAT.x, LAKE.L - 0.16, BOAT.z);
   boat.rotation.y = -BOAT.yaw;
