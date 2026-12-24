@@ -9,6 +9,7 @@ import { CAB, CAB_FP, CAB_GT, CAB_HW as HW, CAB_J, CAB_LAND_V, CAB_TP, CAB_U_END
 import { hAt } from './terrain.js';
 import { hBase } from './height.js';
 import { stoneLook } from './paths.js';
+import { natStoneMat, roughSlab, stepSlabs, stoneTint } from './natstone.js';
 import { matte, pbrMat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm } from './util.js';
@@ -33,27 +34,9 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
     insExpr = `smoothstep(-0.5,7.,dot(vTL.xz-vec2(${f(Pp.x)},${f(Pp.z)}),vec2(${f(-Pp.tx)},${f(-Pp.tz)})))`;
   const rockM = tunnelLight(matte(pbrMat('rock_face_03', texSize, 1, { side: THREE.DoubleSide }), { sat: 0.45, k: 0.9, moss: 0.15, rough: 0.85, env: 0.2 }), insExpr);
   const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.5), insExpr);
-  // đá lát ngoài trời (rãnh, bậc, chiếu nghỉ): xám ấm, mỗi phiến đậm nhạt / bám rêu bẩn khác nhau (màu đỉnh)
-  const outM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.3, vertexColors: true }), texSize, 0.55, 0.9), insExpr);
-  const _tc = new THREE.Color(),
-    _moss = new THREE.Color(0.3, 0.36, 0.22),
-    _mud = new THREE.Color(0.36, 0.3, 0.22);
-  const grime = (g, dark = 0) => {
-    _tc.setHSL(0.08 + K.r(0, 0.04), 0.05 + K.r(0, 0.06), K.r(0.56, 0.72) - dark, THREE.SRGBColorSpace);
-    const r = K.rng();
-    if (r < 0.3) _tc.lerp(_moss, K.r(0.12, 0.3));
-    else if (r < 0.5) _tc.lerp(_mud, K.r(0.1, 0.22));
-    const P = g.attributes.position,
-      c = [];
-    let y1 = -1e9;
-    for (let i = 0; i < P.count; i++) y1 = Math.max(y1, P.getY(i));
-    for (let i = 0; i < P.count; i++) {
-      const k = 0.62 + 0.38 * Math.min(1, Math.max(0, 1 - (y1 - P.getY(i)) / 0.25));
-      c.push(_tc.r * k, _tc.g * k, _tc.b * k);
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    return g;
-  };
+  // đá lát ngoài trời (rãnh, bậc, chiếu nghỉ): phiến đá tự nhiên (natstone.js) xám ấm, mỗi phiến đậm nhạt, rêu khe / mép dưới, bùn chân
+  const outM = tunnelLight(natStoneMat(texSize, { env: 0.3 }), insExpr),
+    KN = rngKit(mulberry32(8123));
   const blockM = tunnelLight(
     stoneLook(new THREE.MeshStandardMaterial({ color: 0xa29d94, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }), texSize, 0.5, 0.45, 'medieval_blocks_02'),
     insExpr,
@@ -145,8 +128,16 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
       if (roll) b.rotateZ(-Math.atan(roll)); // +x cục bộ = -n
       b.rotateY(yaw + K.r(-0.03, 0.03));
       b.translate(x + K.r(-0.015, 0.015), y - th / 2 + K.r(-0.008, 0.008), z + K.r(-0.015, 0.015));
-      if (out) outP.push(grime(b.toNonIndexed()));
-      else parts.push(b.toNonIndexed());
+      if (out) {
+        // phiến tự nhiên cùng chỗ / cỡ: bo mép, sứt, mặt lồi lõm, dày xuống đất
+        b.dispose();
+        const g = roughSlab(w - KN.r(0, 0.03), th, d - KN.r(0, 0.03), KN, { tint: stoneTint(KN, 0.66, 0.8), moss: 0.55, wear: 0.15, bump: 0.01, irr: 0.04 });
+        g.rotateX(-Math.atan(slope));
+        if (roll) g.rotateZ(-Math.atan(roll));
+        g.rotateY(yaw + KN.r(-0.03, 0.03));
+        g.translate(x, y + KN.r(-0.012, 0.006), z);
+        outP.push(g);
+      } else parts.push(b.toNonIndexed());
     };
     for (let t = 0.12; t < CAB.tS - 0.02; t += 0.9) {
       const d = Math.min(0.9, CAB.tS - t),
@@ -169,11 +160,9 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
       const u = CAB.tS - CAB_TP + (k + 0.5) * CAB.run,
         q = cabXZ(u, 0),
         top = cabStepTop(k),
-        th = top - (CAB_FP - 0.35),
-        b = new THREE.BoxGeometry(2 * HW + 0.02, th, CAB.run + 0.05);
-      b.rotateY(yaw + K.r(-0.012, 0.012));
-      b.translate(q.x, top - th / 2 + K.r(-0.006, 0.006), q.z);
-      outP.push(grime(b.toNonIndexed(), 0.04 * (1 - k / CAB.nS)));
+        th = top - (CAB_FP - 0.35);
+      // mỗi bậc ghép 3 phiến không đều (va chạm: mặt bậc phẳng cabStepTop)
+      outP.push(...stepSlabs(KN, { x: q.x, z: q.z, yaw: yaw + KN.r(-0.012, 0.012), w: 2 * HW + 0.02, dep: CAB.run + 0.05, top, th, n: 3, moss: 0.55, wear: 0.22, tint: stoneTint(KN, 0.64, 0.78) }));
     }
     /* chiếu nghỉ đỉnh cầu thang: phiến lớn, một bên kéo dài sang chân bậc sau ga; dày xuống tận đất */
     {
