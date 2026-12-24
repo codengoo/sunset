@@ -29,6 +29,7 @@ import { addSurf, addWater, polarGrid } from './water.js';
 import { addMountainPatch, addMountainProps } from './mtnpatch.js';
 import { addCableCar } from './cablecar.js';
 import { addLake } from './lake.js';
+import { SEA, addTideScene, getTideInfo, getSeaLevel, setTideOverride, updateTide, waterHeightAt } from './tide.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -270,7 +271,8 @@ export function createScene(stage, { onFrame } = {}) {
   let models = null,
     props = null,
     dressing = null,
-    mtnProps = null;
+    mtnProps = null,
+    tideProps = null;
   function buildProps() {
     if (!models) return;
     if (props) {
@@ -289,6 +291,9 @@ export function createScene(stage, { onFrame } = {}) {
       mtnProps.group.traverse((o) => o.isInstancedMesh && o.dispose());
     }
     mtnProps = addMountainProps(scene, models, quality);
+    // thuỷ triều: đá ngầm rêu tảo, hà bám cọc cầu tàu, vũng nước, phao (cần vị trí cọc từ addProps)
+    if (tideProps) tideProps.dispose();
+    tideProps = addTideScene(scene, models, quality);
     // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
     scene.remove(tunnel.group);
     tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
@@ -302,7 +307,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders()],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -479,8 +484,10 @@ export function createScene(stage, { onFrame } = {}) {
         }
       }
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
-      // lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
-      water.position.set(cam.position.x, 0, cam.position.z);
+      // thuỷ triều: mực biển theo giờ + ngày đang xem; lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
+      const sea = updateTide(dt / 1000);
+      water.position.set(cam.position.x, sea, cam.position.z);
+      if (tideProps) tideProps.update();
       mtn.update(cam.position);
       lake.update(WIND.value, cam.position);
       updateGrime();
@@ -503,7 +510,7 @@ export function createScene(stage, { onFrame } = {}) {
         ctl.update();
         const gh = hAt(cam.position.x, cam.position.z) + 1.2;
         if (cam.position.y < gh) cam.position.y = Math.max(gh, 1.2);
-        if (cam.position.y < 1.2) cam.position.y = 1.2;
+        if (cam.position.y < SEA.value + 1.2) cam.position.y = SEA.value + 1.2;
       }
       renderer.info.reset();
       composer.render();
@@ -647,6 +654,8 @@ export function createScene(stage, { onFrame } = {}) {
   };
   debug.grass = () => veg && [veg.grassCount, veg.clumpCount, flowers && flowers.count];
   debug.hide = (k) => { const o = { flowers: flowers && flowers.group, dressing: dressing && dressing.group, veg: veg && veg.group, water: water.mesh || water.water }[k]; if (o) o.visible = false; return !!o; };
+  debug.tide = () => ({ sea: SEA.value, at: getSeaLevel, info: getTideInfo(), waterHeightAt });
+  debug.tideSet = setTideOverride;
   debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
   debug.pick = (nx, ny) => {
     const rc = new THREE.Raycaster();

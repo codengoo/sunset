@@ -314,6 +314,7 @@ export function addProps(scene, M, level) {
     // dầm dọc
     for (const s of [-1, 1]) box(len + h, 0.16, 0.14, (P.x0 + P.x1 - h) / 2, P.deck - 0.15, P.z + s * (P.w / 2 - 0.1), 0, 0, [0.5, 0.48, 0.44]);
     // cọc: thân xám, vệt rêu / hà tối quanh mực nước (y≈0), phần ngâm nước sẫm
+    PIER.posts = []; // vị trí cọc (tide.js bọc lớp hà / rêu vùng triều)
     const post = (x, z, top, lean = 0, la = 0) => {
       const bot = Math.min(hAt(x, z), -0.2) - 0.6,
         hh = top - bot,
@@ -325,6 +326,7 @@ export function addProps(scene, M, level) {
       g.translate(0, hh / 2, 0);
       if (lean) g.rotateZ(lean).rotateY(la);
       g.translate(x, bot, z);
+      PIER.posts.push({ x, z, bot, top, lean, la });
       const p = g.attributes.position,
         c = new Float32Array(p.count * 3),
         t = tone();

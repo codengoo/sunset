@@ -6,6 +6,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import './style.css';
 import { pos, sunDir } from './astro.js';
 import { drawArc, initArcChart } from './charts/arcChart.js';
+import { drawTide } from './charts/tideChart.js';
 import { drawYear, initYearChart, selYear, updRange } from './charts/yearChart.js';
 import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
 import { hydrateIcons, icon, setIconLabel } from './ui/icons.js';
@@ -310,6 +311,7 @@ function openPanel(open, focus = true) {
   if (open) {
     drawYear();
     drawArc();
+    drawTide();
     if (focus) $('pClose').focus();
   } else if (focus) $('bPanel').focus();
 }

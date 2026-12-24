@@ -24,7 +24,7 @@
           </div>
         </div>
         <div class="mid">
-          <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span></div>
+          <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span><span class="tidenow" id="tideNow"></span></div>
           <div class="cmp" id="hudCmp" hidden role="img" aria-label="La bàn"><div class="cmp-tape glass"><canvas aria-hidden="true"></canvas></div><span class="cmp-pitch glass" aria-hidden="true"></span></div>
         </div>
         <div class="hero glass">
@@ -88,6 +88,12 @@
           <div class="arch"><h3 id="arct"></h3><button class="tg" id="arcr" hidden><i data-ic="history"></i><span>Về giờ hiện tại</span></button></div>
           <div class="arci" id="arci"></div>
           <svg id="arc" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+        <div class="tidep">
+          <div class="arch"><h3 id="tidet">Thuỷ triều</h3></div>
+          <div class="arci" id="tidei"></div>
+          <svg id="tideC" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Biểu đồ mực nước triều trong ngày (kéo để đổi giờ)"></svg>
+          <div class="tidel" id="tidel"></div>
         </div>
       </aside>
     </main>

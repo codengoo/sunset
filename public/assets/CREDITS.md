@@ -105,3 +105,8 @@ Hồ Núi Mây trên Đảo núi lớn (src/scene/lakesite.js, lake.js, src/audi
 - Brown Mud 02 (đáy bùn chỗ sâu) — Rob Tuytel — https://polyhaven.com/a/brown_mud_02 — CC0 1.0
 - Dùng lại: Weathered Planks (bến gỗ, vỏ thuyền sơn, mái chèo), Rope 001 (dây buộc thuyền), Namaqualand Boulder 02 + Rock 07 (đá ven hồ, ven suối)
 - Lau sậy, cỏ nến, lá + hoa súng, thuyền chèo, mặt nước (phản chiếu phẳng + normal map tự sinh): dựng bằng code; âm thanh ếch / côn trùng / suối tổng hợp bằng WebAudio
+
+Thuỷ triều (src/tide.js, src/scene/tide.js — texture WebP 1024+512):
+- Mossy Rock (đá ngầm rêu tảo lộ ra khi triều xuống, src/scene/tide.js) — Dimitrios Savva — https://polyhaven.com/a/mossy_rock — CC0 1.0
+- Low Tide Rocks (lớp hà bám chân cọc cầu tàu + chân đá ngầm vùng triều, src/scene/tide.js) — Dimitrios Savva — https://polyhaven.com/a/low_tide_rocks — CC0 1.0
+- Dùng lại: Namaqualand Boulder 02 + Rock 07 (hình khối đá ngầm), Painted Metal 004 (thân phao), Rope 001 (dây neo phao)

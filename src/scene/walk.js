@@ -6,6 +6,7 @@ import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockCont
 import { HUT } from './hut.js';
 import { STONE, STREAM, SUMMIT, routeOf, DIRT, pathDist, pathType } from './route.js';
 import { PLAT, hAt } from './terrain.js';
+import { SEA as SEA_LV } from './sealevel.js';
 
 const EYE = 1.7,
   BODY = 0.3, // bán kính người
@@ -13,7 +14,7 @@ const EYE = 1.7,
   RUN = 7.5,
   JUMP = 4.6,
   G = 14,
-  SEA = -0.45, // cho lội nước nông tới mức này
+  SEA = -0.45, // cho lội nước nông tới mức này (dưới mực triều hiện tại)
   CELL = 4;
 
 export function createWalker({ cam, dom, paths, onStep, onLand }) {
@@ -196,7 +197,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       }
     if (!sf) {
       const t = pathType(x, z);
-      sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : (t == STREAM && pathDist(x, z) < 0.8) || g < 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';
+      sf = t == DIRT ? 'dirt' : t == STONE ? 'stone' : (t == STREAM && pathDist(x, z) < 0.8) || g < SEA_LV.value + 0.15 ? 'water' : g < 2.7 ? 'sand' : 'grass';
     }
     groundAt.surf = sf;
     return g;
@@ -381,7 +382,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       if (blocked(p.x, p.z)) continue;
       // không đi ra biển quá mức nước nông; không leo vách cao quá 0.6m mỗi bước nhỏ
       const g = groundAt(p.x, p.z);
-      if (g <= SEA || (grounded && g - sup > 0.6)) continue;
+      if (g <= SEA_LV.value + SEA || (grounded && g - sup > 0.6)) continue;
       cam.position.x = p.x;
       cam.position.z = p.z;
       if (grounded) {

@@ -1,6 +1,7 @@
 /* Đảo chính và các đảo xa (hải đăng: lighthouse.js) */
 import * as THREE from 'three';
 import { WIND, fbm } from './util.js';
+import { SEA, WET_TOP } from './sealevel.js';
 import { DIRT, LAND, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
 import * as H0 from './height.js';
 import { hBase } from './height.js';
@@ -351,10 +352,12 @@ export function detailMat(mat) {
     sh.uniforms.tWetN = TERRAIN_DETAIL.wetN;
     sh.uniforms.tRock = TERRAIN_DETAIL.rock;
     sh.uniforms.cT = WIND;
+    sh.uniforms.uSea = SEA;
+    sh.uniforms.uWet = WET_TOP;
     sh.vertexShader =
       'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader =
-      'varying vec3 vWp;uniform float dK,cT;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN,tRock;float sK,wK,dF,stK;\n' +
+      'varying vec3 vWp;uniform float dK,cT,uSea,uWet;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN,tRock;float sK,wK,dF,stK;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -371,13 +374,14 @@ export function detailMat(mat) {
          vec3 w=texture2D(tWet,a*.6).rgb*.7+texture2D(tWet,b*.9).rgb*.3,wa=texture2D(tWet,a,14.).rgb+.03;
          float nz=texture2D(tGrass,vWp.xz*.013,5.).g/(ga.g)-1.;
          sK=1.-smoothstep(1.6,3.8,vWp.y+nz*1.4);
-         wK=(1.-smoothstep(.12,.95,vWp.y+nz*.25))*sK;
+         // cát ướt: dải sóng tràn trên mực triều hiện tại + vùng nước vừa rút (dưới mức cao nhất ~3 giờ qua)
+         wK=max(1.-smoothstep(.12,.95,vWp.y-uSea+nz*.25),1.-smoothstep(-.05,.3,vWp.y-uWet+nz*.12))*sK;
          vec3 sd=mix(s/sa,w/wa,wK),d=mix(g/ga,sd,sK);
          dF=dK*(1.-smoothstep(50.,240.,distance(vWp,cameraPosition)));
          diffuseColor.rgb*=mix(vec3(1.),clamp(d,.35,1.8),dF*.75);
          diffuseColor.rgb*=mix(1.,.74,wK);
          // caustics: lưới vệt sáng nhẹ chạy chậm trên cát dưới nước nông (mờ dần ra chỗ sâu và ở xa)
-         float uw=smoothstep(.05,-.3,vWp.y)*(1.-smoothstep(2.,6.,-vWp.y))*dF;
+         float uw=smoothstep(.05,-.3,vWp.y-uSea)*(1.-smoothstep(2.,6.,uSea-vWp.y))*dF;
          if(uw>.01){vec2 q=vWp.xz*1.25,q2=vWp.xz*2.1+vec2(3.1,-1.7);
           float c1=sin(q.x+sin(q.y*.83+cT*.9)*1.4)*sin(q.y*1.13+sin(q.x*.71-cT*.8)*1.4);
           float c2=sin(q2.x+sin(q2.y*.9-cT*1.1)*1.3)*sin(q2.y*1.07+sin(q2.x*.77+cT*.7)*1.3);
