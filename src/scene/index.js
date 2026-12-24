@@ -36,6 +36,7 @@ import { addGiants } from './giants.js';
 import { addHarbor } from './harbor.js';
 import { addBeachSets } from './beachset.js';
 import { addCar } from './car.js';
+import { addDive } from './dive.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -153,6 +154,8 @@ export function createScene(stage, { onFrame } = {}) {
 
   const path = createSunPath(scene);
   const { composer, bloom, grade, ao } = createComposer(renderer, scene, cam);
+  // bơi + lặn ở điểm lặn (Hòn Ngọc, nam đảo chính): rạn san hô, cá, xác tàu, hậu kỳ dưới nước
+  const dive = addDive(scene, { cam, walker, composer, water, stage });
 
   /* Máy quay */
   cam.position.copy(CAM0);
@@ -439,6 +442,7 @@ export function createScene(stage, { onFrame } = {}) {
     giants.setLevel(q);
     rebuildExtras(q);
     lake.setQuality(q);
+    dive.setQuality(q);
     walker.setTrees(trunks(q));
     scene.add(veg.group);
     stats = {
@@ -527,6 +531,7 @@ export function createScene(stage, { onFrame } = {}) {
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
       lighthouse.update(dt / 1000, lhNight);
+      dive.update(dt / 1000, nightK, scene.fog.color);
       birds.update(WIND.value);
       stream.update(WIND.value);
       harbor.update(WIND.value);
@@ -617,6 +622,7 @@ export function createScene(stage, { onFrame } = {}) {
       lake: lake.audio(cam.position),
       car: car.audio(),
       camp: camp.audio,
+      dive: dive.audio(),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -683,6 +689,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.giants = giants;
   debug.watchtower = watchtower;
   debug.camp = camp;
+  debug.dive = dive;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

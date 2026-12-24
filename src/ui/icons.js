@@ -49,6 +49,7 @@ import helicopterLanding from '@tabler/icons/outline/helicopter-landing.svg?raw'
 import tree from '@tabler/icons/outline/tree.svg?raw';
 import ship from '@tabler/icons/outline/ship.svg?raw';
 import beach from '@tabler/icons/outline/beach.svg?raw';
+import scubaMask from '@tabler/icons/outline/scuba-mask.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -101,6 +102,7 @@ const RAW = {
   'tree': tree,
   'ship': ship,
   'beach': beach,
+  'scuba-mask': scubaMask,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

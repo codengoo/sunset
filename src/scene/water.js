@@ -205,7 +205,7 @@ const GW = WAVES.map(([deg, L, A, Q]) => {
     k = (2 * Math.PI) / L;
   return new THREE.Vector4(Math.cos(a), Math.sin(a), k, A).toArray().concat([Q, Math.sqrt(9.81 / k)]);
 });
-const GERST = `#define NW ${WAVES.length}
+export const GERST = `#define NW ${WAVES.length}
 uniform vec4 gW[NW];uniform vec2 gQ[NW];uniform float gT,gCount,gAmp;uniform vec3 gCam;
 ${DEP_GLSL}
 float gFade(vec2 p){vec2 dd=gDep2(p);

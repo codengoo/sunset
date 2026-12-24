@@ -22,6 +22,7 @@ import { GIANTS } from './giantsite.js';
 import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
 import { BEACH_C, BEACH_SETS } from './beachset.js';
 import { TOWER, towerL, towerW } from './towersite.js';
+import { DIVE_SITES } from './divesite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -73,6 +74,7 @@ export const LANDMARKS = [
   ...GIANTS.map((g) => ({ x: g.x, z: g.z, ic: 'tree', name: g.name })),
   { x: harborW(-6, -4)[0], z: harborW(-6, -4)[1], ic: 'ship', name: 'Bến cảng' },
   { x: BEACH_C.x, z: BEACH_C.z, ic: 'beach', name: 'Bãi tắm' },
+  ...DIVE_SITES.map((s) => ({ x: s.mark.x, z: s.mark.z, ic: 'scuba-mask', name: 'Điểm lặn — ' + s.name })),
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {

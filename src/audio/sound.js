@@ -10,6 +10,7 @@ import { createMillSound } from './millSound.js';
 import { createLakeSound } from './lakeSound.js';
 import { createCarSound } from './carSound.js';
 import { createCampfireSound } from './campfireSound.js';
+import { createDiveSound } from './diveSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -24,7 +25,7 @@ export function createSound() {
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -18;
   comp.ratio.value = 3;
-  master.connect(comp).connect(ctx.destination);
+  comp.connect(ctx.destination);
   let volume = 0.7;
 
   /* Nhiễu hồng 6s lặp (Paul Kellet) */
@@ -59,6 +60,13 @@ export function createSound() {
     s.start(0, Math.random() * 5);
     return s;
   };
+
+  // bơi / lặn: lọc nghẹt chèn giữa bus chính và bộ nén; tiếng thở bình khí, ù ù dưới nước
+  const dvol = ctx.createGain(); // âm lặn (không qua lọc nghẹt) theo cùng âm lượng
+  dvol.gain.value = 0;
+  dvol.connect(comp);
+  const diveSnd = createDiveSound(ctx, master, dvol, noise);
+  master.connect(diveSnd.muffle).connect(comp);
 
   /* Sóng: hai lớp (rì rào xa + đợt vỗ gần) */
   const waveFar = ctx.createBiquadFilter();
@@ -517,6 +525,7 @@ export function createSound() {
       ccLfo.frequency.setTargetAtTime(6 + 6 * Math.min(2, sp), now, 0.2);
     }
     if (s.car) carSnd.update(s.car);
+    diveSnd.update(s.dive);
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);
       nextGull = now + 6 + Math.random() * 14;
@@ -532,14 +541,17 @@ export function createSound() {
       if (ctx.state != 'running') await ctx.resume();
       on = true;
       master.gain.setTargetAtTime(volume, ctx.currentTime, 0.4);
+      dvol.gain.setTargetAtTime(volume, ctx.currentTime, 0.4);
     },
     stop() {
       on = false;
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+      dvol.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
     },
     setVolume(v) {
       volume = clamp(v, 0, 1);
       if (on) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
+      if (on) dvol.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
     },
     click: (k) => on && click(k),
     step: (run, ground, k) => on && step(run, ground, k),

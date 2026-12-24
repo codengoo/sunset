@@ -36,6 +36,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
   /** độ cao chân dùng để chọn tầng (bậc xoắn, hầm dưới núi, sàn cầu): đứng -> mặt đỡ thật, đang bay -> chân */
   let ffo = null; // độ cao chân đặt tạm khi truy vấn cho vật khác (xe)
   const qf = () => (ffo != null ? ffo : grounded ? sup : feet);
+  let swim = null; // bơi / lặn (dive.js): ra nước sâu trong vùng lặn thì giao máy quay cho bộ bơi
   const off = new THREE.Vector3(), // độ lệch nhún đầu đã cộng vào máy quay (trừ ra trước mỗi khung)
     eul = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -275,6 +276,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     cam.updateProjectionMatrix();
   }
   function exit() {
+    if (swim && swim.active) swim.stop();
     active = false;
     cam.position.sub(off);
     off.set(0, 0, 0);
@@ -370,6 +372,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     if (!active) return;
     // bỏ phần nhún đầu của khung trước để vị trí/hướng gốc không bị trôi
     cam.position.sub(off);
+    off.set(0, 0, 0);
+    if (swim && swim.active) return; // đang bơi: dive.js điều khiển
     const k = (c) => keys.has(c);
     const f = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0),
       s = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
@@ -389,6 +393,12 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
       if (blocked(p.x, p.z)) continue;
       // không đi ra biển quá mức nước nông; không leo vách cao quá 0.6m mỗi bước nhỏ
       const g = groundAt(p.x, p.z);
+      if (g <= SEA_LV.value + SEA && swim && swim.tryEnter(p.x, p.z)) {
+        eul.setFromQuaternion(cam.quaternion);
+        eul.z = 0;
+        cam.quaternion.setFromEuler(eul);
+        return;
+      }
       if (g <= SEA_LV.value + SEA || (grounded && g - sup > 0.6)) continue;
       cam.position.x = p.x;
       cam.position.z = p.z;
@@ -524,6 +534,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     setTrees,
     setProps,
     addStatic,
+    /** bộ bơi: { tryEnter(x,z) -> bool, stop(), active } */
+    setSwim: (s) => (swim = s),
     /** (kiểm thử) dịch chuyển tới (x,z); y: độ cao chân gần đúng (để chọn tầng: trong hầm / trên mặt núi) */
     teleport(x, z, y = 1e9) {
       grounded = false;
