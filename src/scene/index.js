@@ -57,6 +57,7 @@ import { addTunnelPortals } from './portals.js';
 import { createLightPool } from './lightpool.js';
 import { PERF, createPerf } from './perf.js';
 import { createLoader } from './loader.js';
+import { addPower } from './power.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -204,6 +205,8 @@ export function createScene(stage, { onFrame } = {}) {
   // Thác Mây: hồ Núi Mây tràn xuống vách đá, hồ chân thác, suối ra biển, bậc đá, hốc sau màn nước
   const falls = addFalls(scene, { level: 'mid' });
   walker.addStatic({ zones: [falls.zone] });
+  // nhà máy điện hạt nhân Hòn Tây + đường dây 220 kV + TBA các đảo (power.js tự đăng ký va chạm + vùng)
+  const power = addPower(scene, { walker });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -371,6 +374,7 @@ export function createScene(stage, { onFrame } = {}) {
     boats.setNight(nightK);
     pagoda.setNight(nightK);
     village.setNight(nightK);
+    power.setNight(nightK);
     fauna.setSun(alt, v.x);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
@@ -824,6 +828,7 @@ export function createScene(stage, { onFrame } = {}) {
       village: village.audio,
       falls: falls.audio(cam.position),
       fauna: fauna.audio(p),
+      power: power.audio(cam),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
