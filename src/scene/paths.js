@@ -6,6 +6,7 @@ import { meshH } from './terrain.js';
 import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
 import { WEATHERED, matte, pbr, pbrMat } from './props.js';
+import { natStoneMat, placeGeo, roughRock, roughSlab, stepSlabs, stoneTint } from './natstone.js';
 // chỗ trống trừ đường mòn (rãnh hầm, nhà guồng...) — cọc không cắm vào đó
 const isClearX = (x, z) => isClear(x, z, -0.2) && pathDist(x, z) > 1.5;
 
@@ -19,7 +20,7 @@ tw=instanceMatrix*tw;tn=mat3(instanceMatrix)*tn;
 #endif
 tw=modelMatrix*tw;vTW=tw.xyz;vTN=normalize(mat3(modelMatrix)*tn);}`;
 /** Đá: màu / pháp tuyến / AO + độ nhám chiếu ba mặt; rêu đất đọng ở khe (chỗ tối của texture, mặt hướng lên) */
-export function stoneLook(mat, size, scale, moss, id = 'grey_stone_path') {
+export function stoneLook(mat, size, scale, moss, id = 'grey_stone_path', nrm = 0.9) {
   const t = pbr(id, size);
   const f = (v) => v.toFixed(3);
   mat.onBeforeCompile = (sh) => {
@@ -49,12 +50,12 @@ diffuseColor.rgb*=mix(tc,vec3(.05,.065,.03),jm);}`,
           '#include <normal_fragment_maps>',
           `{vec3 wn=normalize(vTN);
 vec3 nX=texture2D(tNor,tuX).xyz*2.-1.,nY=texture2D(tNor,tuY).xyz*2.-1.,nZ=texture2D(tNor,tuZ).xyz*2.-1.;
-nX=vec3(nX.xy*.9+wn.zy,abs(nX.z)*wn.x);nY=vec3(nY.xy*.9+wn.xz,abs(nY.z)*wn.y);nZ=vec3(nZ.xy*.9+wn.xy,abs(nZ.z)*wn.z);
+nX=vec3(nX.xy*${f(nrm)}+wn.zy,abs(nX.z)*wn.x);nY=vec3(nY.xy*${f(nrm)}+wn.xz,abs(nY.z)*wn.y);nZ=vec3(nZ.xy*${f(nrm)}+wn.xy,abs(nZ.z)*wn.z);
 vec3 wN=normalize(nX.zyx*tbw.x+nY.xzy*tbw.y+nZ.xyz*tbw.z);normal=normalize((viewMatrix*vec4(wN,0.)).xyz);}`,
         )
         .replace('#include <aomap_fragment>', '{float ao=mix(1.,tArmV.r,.85);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao;}');
   };
-  mat.customProgramCacheKey = () => 'stone' + id + size + scale + moss;
+  mat.customProgramCacheKey = () => 'stone' + id + size + scale + moss + nrm;
   return mat;
 }
 /** Mặt đường: nhân thêm chi tiết Stony Dirt Path (tỉ lệ so với màu trung bình -> giữ màu cũ, chỉ thêm sỏi / vân) */
@@ -104,16 +105,17 @@ function groundTex(kind) {
           img.data[o + 2] = 56 * b;
         } else {
           const b = 0.7 + 0.45 * n;
-          img.data[o] = 92 * b;
-          img.data[o + 1] = 86 * b;
-          img.data[o + 2] = 76 * b;
+          // nền dưới đá lát: đất sẫm lẫn sỏi (lộ ra ở khe giữa các phiến)
+          img.data[o] = 82 * b;
+          img.data[o + 1] = 70 * b;
+          img.data[o + 2] = 54 * b;
         }
         img.data[o + 3] = a;
       }
     g.putImageData(img, 0, 0);
     // vệt bánh/chân, sỏi to
     for (let i = 0; i < 260; i++) {
-      g.fillStyle = kind == DIRT ? `rgba(60,42,26,${K.r(0.1, 0.35)})` : `rgba(${K.r(100, 140)},${K.r(95, 132)},${K.r(85, 120)},${K.r(0.4, 0.9)})`;
+      g.fillStyle = kind == DIRT ? `rgba(60,42,26,${K.r(0.1, 0.35)})` : `rgba(${K.r(92, 122)},${K.r(84, 110)},${K.r(68, 92)},${K.r(0.4, 0.9)})`;
       g.globalCompositeOperation = 'source-atop';
       g.beginPath();
       g.ellipse(K.r(20, 108), K.r(0, 256), K.r(1, 4), K.r(1, 3), K.r(0, 3), 0, 6.283);
@@ -155,23 +157,6 @@ function ribbon(R, width, lift) {
   return g;
 }
 
-/** Hòn đá dẹt không đều (lăng trụ 7 cạnh, đỉnh rung) */
-function flagGeo(seed) {
-  const K = rngKit(mulberry32(seed));
-  const g = new THREE.CylinderGeometry(0.5, 0.52, 1, 7, 1);
-  const p = g.attributes.position;
-  const jit = Array.from({ length: 8 }, () => K.r(0.72, 1.12));
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      a = Math.atan2(z, x),
-      k = jit[Math.round(((a + Math.PI) / 6.283) * 7) % 7];
-    p.setXYZ(i, x * k, p.getY(i) + (p.getY(i) > 0 ? K.r(-0.06, 0.06) : 0), z * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 export function addPaths(scene, texSize = 1024) {
   const group = new THREE.Group();
   scene.add(group);
@@ -205,44 +190,56 @@ export function addPaths(scene, texSize = 1024) {
     group.add(m);
   }
 
-  /* --- Đường đá: đá lát chỗ thoải, bậc đá chỗ dốc --- */
+  /* --- Đường đá: đá lát chỗ thoải, bậc đá chỗ dốc (phiến đá tự nhiên natstone.js, gộp thành vài mesh) --- */
   // các tuyến đá trên đảo chính (tuyến đầu: đường đá lên đỉnh; sau: lối đá cửa hầm ra suối -> nhà guồng nước)
   const STONES = ROUTES.filter((r) => r.type == STONE && !r.far),
     flags = [],
     steps = [],
     edges = [];
+  // bậc: cổ bậc tối đa RISE + LIFT = 0.2m (va chạm: mặt phẳng s.y, xem walk.js)
+  const RISE = 0.16,
+    LIFT = 0.04;
   for (const S of STONES) {
     let lastS = -99,
       lastStepH = null,
       lastStepS = 0;
-    const hs = S.pts.map((p) => meshH(p.x, p.z));
+    const hs = S.pts.map((p) => meshH(p.x, p.z)),
+      ds = S.len / (S.pts.length - 1),
+      hAtS = (sv) => {
+        const f = Math.min(S.pts.length - 1, Math.max(0, sv / ds)),
+          a = Math.floor(f),
+          b = Math.min(S.pts.length - 1, a + 1);
+        return hs[a] + (hs[b] - hs[a]) * (f - a);
+      },
+      ptAtS = (sv) => S.pts[Math.min(S.pts.length - 1, Math.max(0, Math.round(sv / ds)))];
     for (let i = 4; i < S.pts.length - 4; i++) {
       const p = S.pts[i],
         grade = Math.abs(hs[i + 4] - hs[i - 4]) / 2;
       const yaw = Math.atan2(p.tx, p.tz);
       if (grade > 0.28) {
-        // bậc: mỗi khi đường lên thêm ~0.24m thì đặt một bậc, mặt bậc ngang bằng đất ở mép trên
+        // bậc: dò mịn (5cm) tới chỗ đường lên / xuống thêm RISE thì đặt một bậc; mặt bậc ngang bằng đất ở mép trên
         if (lastStepH == null) {
           lastStepH = hs[i];
           lastStepS = p.s;
         }
-        const rise = hs[i] - lastStepH;
-        if (Math.abs(rise) >= 0.24 || p.s - lastStepS > 1.4) {
-          const depth = p.s - lastStepS + 0.15,
-            back = S.pts[Math.max(0, i - Math.round((depth / 0.25) * 0.5))];
-          const top = Math.max(hs[i], lastStepH) + 0.06;
-          steps.push({
-            x: back.x,
-            z: back.z,
-            y: top,
-            yaw,
-            depth,
-            w: S.width * K.r(0.95, 1.05),
-            c: K.r(0, 1),
-            warm: !!S.paved,
-          });
-          lastStepH = hs[i];
-          lastStepS = p.s;
+        for (let sv = S.pts[i - 1].s + 0.05; sv <= p.s + 1e-6; sv += 0.05) {
+          const hv = hAtS(sv);
+          if (Math.abs(hv - lastStepH) >= RISE || sv - lastStepS > 1.4) {
+            const depth = sv - lastStepS,
+              mid = ptAtS(lastStepS + depth / 2);
+            steps.push({
+              x: mid.x,
+              z: mid.z,
+              y: Math.max(hv, lastStepH) + LIFT,
+              yaw: Math.atan2(mid.tx, mid.tz),
+              depth: depth + 0.1,
+              rise: Math.abs(hv - lastStepH),
+              w: S.width * K.r(0.95, 1.05),
+              warm: !!S.paved,
+            });
+            lastStepH = hv;
+            lastStepS = sv;
+          }
         }
         lastS = p.s;
       } else {
@@ -255,17 +252,7 @@ export function addPaths(scene, texSize = 1024) {
               const o = u * S.width + K.r(-0.04, 0.04),
                 x = p.x - p.tz * o,
                 z = p.z + p.tx * o;
-              flags.push({
-                x,
-                z,
-                y: meshH(x, z),
-                yaw: yaw + K.r(-0.25, 0.25),
-                sx: S.width * K.r(0.36, 0.42),
-                sz: K.r(0.5, 0.6),
-                c: K.r(0, 1),
-                tilt: K.r(-0.02, 0.02),
-                warm: true,
-              });
+              flags.push({ x, z, yaw: yaw + K.r(-0.15, 0.15), sx: S.width * K.r(0.33, 0.38), sz: K.r(0.46, 0.56), mid: 1 - Math.abs(u) * 2, irr: 0.06 });
             }
           }
         } else if (p.s - lastS > 0.72) {
@@ -274,53 +261,34 @@ export function addPaths(scene, texSize = 1024) {
             sz = K.r(0.55, 0.8),
             x = p.x - p.tz * side,
             z = p.z + p.tx * side;
-          flags.push({
-            x,
-            z,
-            y: meshH(x, z),
-            yaw: yaw + K.r(-0.4, 0.4),
-            sx: sz * K.r(1, 1.4),
-            sz,
-            c: K.r(0, 1),
-            tilt: K.r(-0.04, 0.04),
-          });
+          flags.push({ x, z, yaw: yaw + K.r(-0.4, 0.4), sx: sz * K.r(1, 1.4), sz, mid: 1 - Math.abs(side) * 2, irr: 0.15 });
           // thỉnh thoảng thêm phiến nhỏ hai bên
           if (K.rng() < 0.6) {
             const o = (K.rng() < 0.5 ? -1 : 1) * K.r(0.65, 0.85),
               x2 = p.x - p.tz * o,
               z2 = p.z + p.tx * o,
               s2 = K.r(0.3, 0.45);
-            flags.push({
-              x: x2,
-              z: z2,
-              y: meshH(x2, z2),
-              yaw: K.r(0, 6),
-              sx: s2 * 1.2,
-              sz: s2,
-              c: K.r(0, 1),
-              tilt: 0,
-            });
+            flags.push({ x: x2, z: z2, yaw: K.r(0, 6), sx: s2 * 1.2, sz: s2, mid: 0, irr: 0.18 });
           }
         }
       }
-      // đá viền hai bên
-      if (i % 5 == 0)
+      // đá viền hai bên (dày hơn chỗ bậc: che chỗ đất cắt hai bên bậc)
+      if (i % (grade > 0.28 ? 3 : 5) == 0)
         for (const sd of [-1, 1]) {
-          if (K.rng() < 0.25) continue;
-          const o = sd * (S.width * 0.5 + K.r(0.15, 0.35)),
+          if (K.rng() < 0.3) continue;
+          const o = sd * (S.width * 0.5 + K.r(0.12, 0.4)),
             x = p.x - p.tz * o,
             z = p.z + p.tx * o;
-          edges.push({
-            x,
-            z,
-            y: meshH(x, z),
-            s: K.r(0.18, 0.34),
-            r: K.r(0, 6),
-            c: K.r(0, 1),
-          });
+          edges.push({ x, z, s: K.r(0.16, 0.34) });
+          // thỉnh thoảng một viên đá rời nhỏ xa hơn
+          if (K.rng() < 0.15) {
+            const o2 = o + sd * K.r(0.35, 0.9);
+            edges.push({ x: p.x - p.tz * o2, z: p.z + p.tx * o2, s: K.r(0.07, 0.14) });
+          }
         }
     }
   }
+  // vật liệu: lanterns dùng stoneMat (không màu đỉnh); phiến / bậc / đá viền dùng natM (màu đỉnh: rêu, bùn, mòn)
   const stoneMat = stoneLook(
     new THREE.MeshStandardMaterial({
       roughness: 1,
@@ -331,42 +299,33 @@ export function addPaths(scene, texSize = 1024) {
     0.55,
     0.8,
   );
-  const fg = flagGeo(3);
-  const flagM = new THREE.InstancedMesh(fg, stoneMat, flags.length);
-  flags.forEach((f, i) => {
-    _q.setFromEuler(_e.set(f.tilt, f.yaw, -f.tilt, 'YXZ'));
-    _m.compose(_p.set(f.x, f.y + 0.01, f.z), _q, _s.set(f.sx, 0.16, f.sz));
-    flagM.setMatrixAt(i, _m);
-    // tuyến lát kín: xám ấm như sân lát ngoài cửa hầm (streamexit.js)
-    if (f.warm) _c.setHSL(0.08 + f.c * 0.04, 0.06 + f.c * 0.06, 0.62 + f.c * 0.16, THREE.SRGBColorSpace);
-    else _c.setHSL(0.09 + f.c * 0.04, 0.05 + f.c * 0.06, 0.72 + f.c * 0.2, THREE.SRGBColorSpace);
-    flagM.setColorAt(i, _c);
-  });
-  const stepGeo = new THREE.BoxGeometry(1, 1, 1);
-  stepGeo.translate(0, -0.5, 0);
-  const stepM = new THREE.InstancedMesh(stepGeo, stoneMat, steps.length);
-  steps.forEach((s, i) => {
-    _q.setFromEuler(_e.set(0, s.yaw, 0));
-    _m.compose(_p.set(s.x, s.y, s.z), _q, _s.set(s.w, 0.7, s.depth));
-    stepM.setMatrixAt(i, _m);
-    stepM.setColorAt(
-      i,
-      s.warm ? _c.setHSL(0.08 + s.c * 0.04, 0.06 + s.c * 0.06, 0.62 + s.c * 0.16, THREE.SRGBColorSpace) : _c.setHSL(0.08 + s.c * 0.04, 0.04 + s.c * 0.05, 0.7 + s.c * 0.2, THREE.SRGBColorSpace),
-    );
-  });
-  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
-  const edgeM = new THREE.InstancedMesh(rockGeo, stoneMat, edges.length);
-  edges.forEach((r, i) => {
-    _q.setFromEuler(_e.set(r.r, r.r * 2, 0));
-    _m.compose(_p.set(r.x, r.y + r.s * 0.2, r.z), _q, _s.set(r.s * 1.3, r.s * 0.7, r.s));
-    edgeM.setMatrixAt(i, _m);
-    edgeM.setColorAt(i, _c.setHSL(0.1, 0.06, 0.6 + r.c * 0.25, THREE.SRGBColorSpace));
-  });
-  for (const m of [flagM, stepM, edgeM]) {
-    m.castShadow = m.receiveShadow = true;
-    m.computeBoundingSphere();
-    group.add(m);
+  const natM = natStoneMat(texSize);
+  const KS = rngKit(mulberry32(4242));
+  const slabG = [];
+  // phiến lát: nghiêng theo mặt đất, mặt trên cao hơn đất 3-4cm, phần dưới chìm
+  for (const f of flags) {
+    const sn = Math.sin(f.yaw),
+      cs = Math.cos(f.yaw),
+      e = 0.3,
+      ga = (meshH(f.x + sn * e, f.z + cs * e) - meshH(f.x - sn * e, f.z - cs * e)) / (2 * e),
+      gc = (meshH(f.x + cs * e, f.z - sn * e) - meshH(f.x - cs * e, f.z + sn * e)) / (2 * e);
+    const t = stoneTint(KS, 0.64, 0.78);
+    const g = roughSlab(f.sx, 0.18, f.sz, KS, { tint: t, irr: f.irr, moss: 0.7, wear: 0.15 + 0.2 * Math.max(0, f.mid), bump: 0.02 });
+    placeGeo(g, f.x, meshH(f.x, f.z) + KS.r(0.015, 0.045), f.z, f.yaw, -Math.atan(ga) + KS.r(-0.02, 0.02), Math.atan(gc) + KS.r(-0.02, 0.02));
+    slabG.push(g);
   }
+  // bậc: mỗi bậc vài phiến không đều, dày xuống dưới đất
+  for (const s of steps) slabG.push(...stepSlabs(KS, { x: s.x, z: s.z, yaw: s.yaw, w: s.w, dep: s.depth, top: s.y, th: 0.42 + s.rise, moss: 0.65, wear: 0.25, ground: meshH }));
+  // đá viền: tròn mòn, rêu mặt trên, chìm ~1/3 vào đất
+  for (const r of edges) {
+    const g = roughRock(r.s, KS, { tint: stoneTint(KS, 0.6, 0.74), moss: 0.85 });
+    placeGeo(g, r.x, meshH(r.x, r.z) - r.s * 0.12, r.z, KS.r(0, 6.28), KS.r(-0.15, 0.15), KS.r(-0.15, 0.15));
+    slabG.push(g);
+  }
+  const natMesh = new THREE.Mesh(mergeGeometries(slabG), natM);
+  natMesh.castShadow = natMesh.receiveShadow = true;
+  group.add(natMesh);
+  for (const g of slabG) g.dispose();
 
   /* --- Đèn đá dọc đường đá, cọc gỗ dọc đường đất --- */
   const lanternParts = [];

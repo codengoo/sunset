@@ -15,6 +15,7 @@ import { EXIT_SJ } from './exitroute.js';
 import { buildStreamExit } from './streamexit.js';
 import { CJ_T } from './cableroute.js';
 import { buildCableTunnel } from './cabletunnel.js';
+import { natStoneMat, roughSlab, stepSlabs, stoneTint } from './natstone.js';
 
 const X0 = SUMMIT.x,
   Z0 = SUMMIT.z,
@@ -277,20 +278,21 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     ),
   );
   const nAll = Math.ceil((T.sStair - T.s0) / T.run);
+  // phiến đá tự nhiên (natstone.js): bậc + sàn rãnh hở ngoài cửa; va chạm vẫn theo tunnelFloor (mặt phẳng)
+  const natM = tunnelLight(natStoneMat(texSize)),
+    KN = rngKit(mulberry32(7311)),
+    natP = [];
   {
-    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0.5, -0.5, 0),
-      steps = new THREE.InstancedMesh(geo, stoneM, nAll),
-      _m = new THREE.Matrix4(),
-      _c = new THREE.Color();
+    // mỗi bậc ghép 4 phiến không đều; ngoài trời (rãnh trên) rêu nhiều hơn trong hầm
     for (let i = 1; i <= nAll; i++) {
       const sA = T.s0 + (i - 1) * T.run,
-        top = PLAT - i * T.rise;
-      _m.makeScale(T.run + 0.02, T.rise + 0.45, T.W + 0.1).setPosition(sx(sA - 0.01), top, Z0);
-      steps.setMatrixAt(i - 1, _m);
-      steps.setColorAt(i - 1, _c.setHSL(0.08, 0.05, 0.68 + K.r(0, 0.2), THREE.SRGBColorSpace));
+        top = PLAT - i * T.rise,
+        outside = sA < T.sP1;
+      K.r(0, 0.2); // giữ chuỗi số ngẫu nhiên K như cũ (bố cục phần sau không đổi)
+      natP.push(
+        ...stepSlabs(KN, { x: sx(sA + T.run / 2), z: Z0, yaw: Math.PI / 2, w: T.W + 0.06, dep: T.run + 0.05, top, th: T.rise + 0.45, n: 4, moss: outside ? 0.6 : 0.2, wear: 0.25, tint: stoneTint(KN, 0.64, 0.78) }),
+      );
     }
-    steps.receiveShadow = steps.castShadow = true;
-    group.add(steps);
     // sàn hành lang + rãnh dưới: phiến đá lát (dải hộp mỏng theo độ dốc)
     const s0 = T.s0 + nAll * T.run,
       s1 = T.sEnd + 0.4,
@@ -304,15 +306,30 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
           g = s > T.sEnd - 3 ? Math.min(hAt(sx(sc - w / 2), Z0 + l), hAt(sx(sc + w / 2), Z0 + l)) : F,
           top = Math.min(F, g + 0.04),
           th = 0.16 + Math.max(0, F - g) + 0.1;
+        const ry = K.r(-0.03, 0.03),
+          dy = K.r(-0.01, 0.01),
+          dz = K.r(-0.02, 0.02);
+        if (s > T.sP2 - 1) {
+          // rãnh hở ngoài cửa dưới: phiến tự nhiên
+          const g = roughSlab(w - KN.r(0.01, 0.04), th, 0.87 - KN.r(0, 0.03), KN, { tint: stoneTint(KN, 0.66, 0.8), moss: 0.55, wear: 0.12 + (1 - Math.abs(l) / 1.3) * 0.15, bump: 0.01, irr: 0.04 });
+          g.rotateY(ry);
+          g.translate(sx(sc), top + dy, Z0 + l + dz);
+          natP.push(g);
+          continue;
+        }
         const b = new THREE.BoxGeometry(w - 0.04, th, 0.87);
-        b.rotateY(K.r(-0.03, 0.03));
-        b.translate(sx(sc), top - th / 2 + K.r(-0.01, 0.01), Z0 + l + K.r(-0.02, 0.02));
+        b.rotateY(ry);
+        b.translate(sx(sc), top - th / 2 + dy, Z0 + l + dz);
         parts.push(b.toNonIndexed());
       }
     }
     const fl = new THREE.Mesh(mergeGeometries(parts), stoneM);
     fl.receiveShadow = true;
     group.add(fl);
+    const nm = new THREE.Mesh(mergeGeometries(natP), natM);
+    nm.receiveShadow = nm.castShadow = true;
+    group.add(nm);
+    for (const g of natP) g.dispose();
     // lớp lót liền dưới sàn + bậc trong lòng núi (rãnh hở hai đầu đã có đất bên dưới)
     const U = [];
     for (let sv = T.sP1 - 1; sv <= T.sP2 + 1; sv += 0.25) U.push({ x: sx(sv), z: Z0, y: Math.min(tunnelFloor(sv - 0.25, PLAT), tunnelFloor(sv + 0.25, PLAT)) - 0.1, nx: 0, nz: 1 });

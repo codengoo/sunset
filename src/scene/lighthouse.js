@@ -9,6 +9,8 @@ import { hAt } from './terrain.js';
 import { stoneLook } from './paths.js';
 import { WEATHERED, matte, pbrMat } from './props.js';
 import { tunnelLight } from './tunnel.js';
+import { natStoneMat, stepSlabs, stoneTint } from './natstone.js';
+import { mulberry32, rngKit } from './rng.js';
 
 const TAU = Math.PI * 2;
 const { x: CX, z: CZ, yb, yt, yD, RI, RC, R0, R1, RG, RB, rise, dA, a0, N } = LH;
@@ -282,15 +284,19 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   {
     const len = R0 - RI + 0.9,
       mid = (RI + R0 + 0.9) / 2 - 0.05;
-    const g = [
-      atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.3, len).translate(0, -0.15, 0), aDoor, mid, yD),
-      // ba bậc đá ngoài cửa (mỗi bậc thấp 0.12m) xuống mặt đường mòn
-      ...[1, 2, 3].map((k) => atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.45, 0.5).translate(0, -0.225, 0), aDoor, R0 + 0.62 + 0.45 * k, yD - 0.12 * k)),
-      tunFloor,
-    ];
+    const g = [atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.3, len).translate(0, -0.15, 0), aDoor, mid, yD), tunFloor];
     const m = new THREE.Mesh(mergeGeometries(g), stoneM);
     m.receiveShadow = true;
     group.add(m);
+    // ba bậc đá ngoài cửa (mỗi bậc thấp 0.12m) xuống mặt đường mòn: mỗi bậc 2-3 phiến đá tự nhiên (natstone.js)
+    const KN = rngKit(mulberry32(6061)),
+      st = [];
+    for (const k of [1, 2, 3])
+      for (const sg of stepSlabs(KN, { x: 0, z: 0, yaw: 0, w: doorW + 0.9, dep: 0.5, top: 0, th: 0.45, moss: 0.6, wear: 0.25, tint: stoneTint(KN, 0.64, 0.78) }))
+        st.push(atAngle(sg, aDoor, R0 + 0.62 + 0.45 * k, yD - 0.12 * k));
+    const sm = new THREE.Mesh(mergeGeometries(st), natStoneMat(texSize));
+    sm.receiveShadow = sm.castShadow = true;
+    group.add(sm);
   }
 
   /* ---- sắt gỉ: sàn phòng đèn + ban công, lan can, khung kính, mái, khung cửa sổ ---- */

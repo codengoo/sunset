@@ -12,6 +12,7 @@ import { stoneLook } from './paths.js';
 import { matte, pbrMat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm } from './util.js';
+import { natStoneMat, roughSlab, stepSlabs, stoneTint } from './natstone.js';
 
 const WALL_H = 2.2,
   ARCH_TOP = WALL_H + HW;
@@ -33,29 +34,9 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
     insExpr = `smoothstep(-0.5,7.,dot(vTL.xz-vec2(${f(Pp.x)},${f(Pp.z)}),vec2(${f(-Pp.tx)},${f(-Pp.tz)})))`;
   const rockM = tunnelLight(matte(pbrMat('rock_face_03', texSize, 1, { side: THREE.DoubleSide }), { sat: 0.45, k: 0.9, moss: 0.15, rough: 0.85, env: 0.2 }), insExpr);
   const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.5), insExpr);
-  // đá lát ngoài trời (rãnh hở, sân, bậc): tông xám ấm như Grey Stone Path trên đường đá, mỗi phiến đậm nhạt / bám rêu bẩn khác nhau (màu đỉnh)
-  const outM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.3, vertexColors: true }), texSize, 0.55, 0.9), insExpr);
-  const _tc = new THREE.Color(),
-    _moss = new THREE.Color(0.3, 0.36, 0.22),
-    _mud = new THREE.Color(0.36, 0.3, 0.22);
-  /** tô màu cả khối: xám ấm sáng 0.56..0.72 (sRGB), ngẫu nhiên ngả rêu / bùn; mặt dưới + chân tối hơn */
-  const grime = (g, wet = 0) => {
-    _tc.setHSL(0.08 + K.r(0, 0.04), 0.05 + K.r(0, 0.06), K.r(0.56, 0.72) - wet * 0.08, THREE.SRGBColorSpace);
-    const r = K.rng();
-    if (r < 0.3) _tc.lerp(_moss, K.r(0.15, 0.35));
-    else if (r < 0.5) _tc.lerp(_mud, K.r(0.1, 0.25));
-    const P = g.attributes.position,
-      c = [];
-    let y0 = 1e9,
-      y1 = -1e9;
-    for (let i = 0; i < P.count; i++) (y0 = Math.min(y0, P.getY(i))), (y1 = Math.max(y1, P.getY(i)));
-    for (let i = 0; i < P.count; i++) {
-      const k = 0.62 + 0.38 * Math.min(1, Math.max(0, 1 - (y1 - P.getY(i)) / 0.25));
-      c.push(_tc.r * k, _tc.g * k, _tc.b * k);
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-    return g;
-  };
+  // đá lát ngoài trời (rãnh hở, sân, bậc): phiến đá tự nhiên (natstone.js) xám ấm, mỗi phiến đậm nhạt, rêu khe / mép dưới, bùn chân
+  const outM = tunnelLight(natStoneMat(texSize, { env: 0.3 }), insExpr),
+    KN = rngKit(mulberry32(5150));
   const blockM = tunnelLight(
     stoneLook(new THREE.MeshStandardMaterial({ color: 0xa29d94, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }), texSize, 0.5, 0.45, 'medieval_blocks_02'),
     insExpr,
@@ -125,8 +106,15 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
       b.rotateX(-Math.atan(slope));
       b.rotateY(yaw + K.r(-0.03, 0.03));
       b.translate(x + K.r(-0.015, 0.015), y - th / 2 + K.r(-0.008, 0.008), z + K.r(-0.015, 0.015));
-      if (out) outP.push(grime(b.toNonIndexed()));
-      else parts.push(b.toNonIndexed());
+      if (out) {
+        // phiến tự nhiên cùng chỗ / cỡ: bo mép, sứt, mặt lồi lõm vài mm..cm, dày xuống đất
+        b.dispose();
+        const g = roughSlab(w - KN.r(0, 0.03), th, d - KN.r(0, 0.03), KN, { tint: stoneTint(KN, 0.66, 0.8), moss: 0.55, wear: 0.15, bump: 0.01, irr: 0.04 });
+        g.rotateX(-Math.atan(slope));
+        g.rotateY(yaw + KN.r(-0.03, 0.03));
+        g.translate(x, y + KN.r(-0.012, 0.006), z);
+        outP.push(g);
+      } else parts.push(b.toNonIndexed());
     };
     for (let t = 0.1; t < EXIT.L - 0.05; t += 0.9) {
       const d = Math.min(0.9, EXIT.L - t),
@@ -288,11 +276,12 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
       const a = STAIR_A0 - (k + 0.5) * STAIR.run,
         top = stairTop(k),
         q = stairXZ(a, 0),
-        th = Math.max(0.5, top - Math.min(hAt(q.x, q.z), stairTop(STAIR.n - 1) - 0.4) + 0.3),
-        b = new THREE.BoxGeometry(STAIR.w * K.r(0.97, 1.03), th, STAIR.run + 0.06);
-      b.rotateY(yaw + K.r(-0.03, 0.03));
-      b.translate(q.x, top - th / 2, q.z);
-      parts.push(grime(b.toNonIndexed(), k / STAIR.n)); // bậc gần nước ẩm, sẫm hơn
+        th = Math.max(0.5, top - Math.min(hAt(q.x, q.z), stairTop(STAIR.n - 1) - 0.4) + 0.3);
+      // mỗi bậc hai phiến không đều; bậc gần nước ẩm, sẫm + rêu hơn
+      const wet = k / STAIR.n;
+      parts.push(
+        ...stepSlabs(KN, { x: q.x, z: q.z, yaw: yaw + KN.r(-0.03, 0.03), w: STAIR.w * KN.r(0.97, 1.03), dep: STAIR.run + 0.06, top, th, n: 2, moss: 0.55 + wet * 0.3, wear: 0.2, tint: stoneTint(KN, 0.64 - wet * 0.08, 0.76 - wet * 0.08) }),
+      );
     }
     const m = new THREE.Mesh(mergeGeometries(parts), outM);
     m.castShadow = m.receiveShadow = true;
