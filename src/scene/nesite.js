@@ -654,7 +654,7 @@ export function inCut(x, z) {
 export const NE_MARKS = [
   { x: BRG.A.x + BRG.ux * (BRG.L / 2), z: BRG.A.z + BRG.uz * (BRG.L / 2), ic: 'building-bridge-2', name: 'Cầu treo' },
   ...Object.entries(PORTALS).map(([k, P]) => ({ x: P.x, z: P.z, ic: 'building-tunnel', name: 'Cửa hầm' + { W1: ' tây (dưới)', W2: ' tây (đầu cầu treo)', E1: ' đông (đầu cầu treo)', E2: ' đông (dưới)' }[k] })),
-  { x: HELI.x, z: HELI.z, ic: 'map-pin', name: 'Mỏm phẳng (bãi trực thăng)' },
+  { x: HELI.x, z: HELI.z, ic: 'helicopter-landing', name: 'Bãi đáp trực thăng' },
 ];
 /** vẽ lên canvas theo mét thế giới (ctx đã đặt transform: 1 đơn vị = 1 m); k: hệ số nét (bản đồ toàn cảnh to hơn tỉ lệ) */
 export function drawNeMap(c, k = 1) {
@@ -700,6 +700,24 @@ export function drawNeMap(c, k = 1) {
   c.beginPath();
   c.arc(HELI.x, HELI.z, HELI.r, 0, Math.PI * 2);
   c.fill();
+  // bãi đáp trực thăng (helipad.js): sàn bê tông, viền vàng, chữ H
+  c.beginPath();
+  c.arc(HELI.x, HELI.z, 12.5, 0, Math.PI * 2);
+  c.fillStyle = '#9d9a94';
+  c.fill();
+  c.strokeStyle = '#e2b21c';
+  c.lineWidth = 1.2 * k;
+  c.stroke();
+  c.strokeStyle = '#f4f2ea';
+  c.lineWidth = 1.1 * k;
+  c.beginPath();
+  c.moveTo(HELI.x - 2.6, HELI.z - 1.4);
+  c.lineTo(HELI.x + 2.6, HELI.z - 1.4);
+  c.moveTo(HELI.x - 2.6, HELI.z + 1.4);
+  c.lineTo(HELI.x + 2.6, HELI.z + 1.4);
+  c.moveTo(HELI.x, HELI.z - 1.4);
+  c.lineTo(HELI.x, HELI.z + 1.4);
+  c.stroke();
   // cầu treo: ván gỗ + cáp hai bên + tháp
   const a = BRG.at(0),
     b = BRG.at(BRG.L);
@@ -723,7 +741,7 @@ export function neArea(x, z, feet) {
   if (q && Math.abs(q.lat) < HW_T + 0.4 && q.t > 0 && q.t < q.T.L && feet < q.T.F(q.t) + 2.6) return q.T.name;
   const c = canyonQ(x, z);
   if (c) for (const S of SHELF) if (Math.sign(c.lat) == S.sd && Math.abs(c.lat) > S.a0 - 1 && Math.abs(c.lat) < S.a1 + 1 && c.t > S.t0 - 1 && c.t < S.t1 + 1 && Math.abs(feet - S.Y) < 3) return 'Đầu cầu treo';
-  if (Math.hypot(x - HELI.x, z - HELI.z) < HELI.r + 2) return 'Mỏm phẳng nửa đông';
+  if (Math.hypot(x - HELI.x, z - HELI.z) < HELI.r + 2) return 'Bãi đáp trực thăng Vọng Hải';
   const t = neTrailQ(x, z);
   if (t && t.d < TRAIL_W / 2 + 1.2) return 'Đường mòn đá';
   return null;

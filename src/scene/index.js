@@ -49,6 +49,7 @@ import { addTerraces } from './terraces.js';
 import { VILLAGE_MODELS, addVillage } from './village.js';
 import { addFalls } from './falls.js';
 import { addFauna } from './fauna/index.js';
+import { addHelipad } from './helipad.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -169,6 +170,9 @@ export function createScene(stage, { onFrame } = {}) {
   // Đảo Vọng Hải bổ đôi: hẻm vực + eo biển, cầu treo, 2 hầm, đường mòn đá (nesplit.js) — va chạm + sàn cầu / hầm / bậc
   const ne = addNeSplit(scene, { level: 'mid' });
   walker.addStatic({ segs: ne.colliders.segs, circles: ne.colliders.circles, zones: ne.zones });
+  // bãi đáp trực thăng trên mỏm phẳng nửa đông Đảo Vọng Hải: sàn bê tông, vạch sơn, đèn viền, ống gió, lan can, trực thăng đỗ
+  const heli = addHelipad(scene, { level: 'mid' });
+  walker.addStatic({ segs: heli.colliders.segs, circles: heli.colliders.circles, zones: [heli.zone] });
   // Hòn Ngọc: quán cà phê ngắm hoàng hôn trên cọc + bungalow + lối đá, võng, ghế bố — va chạm + sàn đi bộ
   const honNgoc = addHonNgoc(scene);
   walker.addStatic({ segs: honNgoc.colliders.segs, circles: honNgoc.colliders.circles, zones: honNgoc.zones });
@@ -274,6 +278,7 @@ export function createScene(stage, { onFrame } = {}) {
       sunL.position.copy(moonDir).multiplyScalar(600).add(sunL.target.position);
     }
     lake.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, 1 - ss(alt, -6, 1));
+    heli.setNight(1 - ss(alt, -6, 1));
     falls.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, scene.fog && scene.fog.color);
     twi.material.uniforms.mw.value = 1 - ss(alt, -16, -10);
     // bloom: ban ngày trời rất sáng (HDR) -> nâng ngưỡng để chỉ đĩa mặt trời/vệt nắng tỏa sáng, không làm mờ đục cả cảnh
@@ -590,6 +595,7 @@ export function createScene(stage, { onFrame } = {}) {
       terraces.update(cam.position);
       village.update(t / 1000, cam.position);
       falls.update(WIND.value, cam);
+      heli.update(WIND.value, cam.position);
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));

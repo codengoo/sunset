@@ -266,3 +266,7 @@ Tự làm: bậc ruộng theo đồng mức, bờ, nước ruộng phản chiế
 Sinh vật (src/scene/fauna/, âm thanh src/audio/faunaSound.js) — tự làm, không dùng tài nguyên tải về: không tìm được model cá heo / cua / chim sẻ / bướm có rig + hoạt cảnh CC0 hợp với cảnh trên Poly Haven, ambientCG; Kenney / Quaternius chỉ có bản low-poly hoạt hình. Mọi loài dựng bằng code (thân tiện theo mặt cắt, vây / cánh đùn), màu đỉnh hoặc atlas vẽ canvas, chuyển động trong vertex shader:
 - Cá heo mũi chai (thân, vây lưng, vây ngực, vây đuôi; quẫy đuôi), cá nhảy (cá đối bạc), cua ma (mai, 8 chân 2 đốt, càng, mắt cuống; lỗ cua vẽ canvas), chim rừng (chào mào, sẻ, chích chòe than, vành khuyên — màu từng phần theo loài), bướm (bướm hổ, bướm vàng chanh, bướm cải trắng, bướm mắt công xanh — cánh vẽ canvas), đom đóm (điểm sáng HDR, chớp trong shader), tia nước / vòng gợn / bọt (shader).
 - Âm thanh: tổng hợp WebAudio, định vị 3D (PannerNode HRTF): tóe nước, cá heo phụt hơi + huýt, chim hót theo loài + vỗ cánh khi vụt bay, ếch nhái + dế ban đêm, cua chạy trên cát.
+
+## Bãi đáp trực thăng Vọng Hải (helipad.js)
+- Concrete Floor Worn 001 (mặt bãi đáp bê tông, nâng sáng) — Rob Tuytel — https://polyhaven.com/a/concrete_floor_worn_001 — CC0 1.0
+Tự làm: vạch sơn (vòng vàng, vòng trắng, chữ H, ô tải trọng, mạch nối, vết dầu) vẽ canvas; đèn viền xanh nhấp nháy, ống gió cam biến dạng theo gió, lan can mép vực, trực thăng (thân loft siêu elip, cánh quạt quay chậm) dựng bằng code. Icon bản đồ helicopter-landing: Tabler Icons (MIT).

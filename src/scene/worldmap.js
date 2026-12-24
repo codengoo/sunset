@@ -225,7 +225,7 @@ export async function worldMap({ px = 1600 } = {}) {
   pin(SUMMIT.x + 74, SUMMIT.z, 'Cửa hầm', '#444', 0, 'center');
   pin((BIG.A.x + BIG.B.x) / 2, (BIG.A.z + BIG.B.z) / 2, 'Cầu đá vòm', '#a08050', 8);
   pin(BRG.A.x + BRG.ux * BRG.L * 0.5, BRG.A.z + BRG.uz * BRG.L * 0.5, 'Cầu treo', '#5c6268', 8);
-  pin(HELI.x, HELI.z, 'Mỏm phẳng', '#7a7266', 8);
+  pin(HELI.x, HELI.z, 'Bãi trực thăng', '#3f8f4e', 8);
   for (const [B, n] of [
     [BRIDGES[0], 'Cầu gỗ (' + ISLE_NAMES.sw + ')'],
   ])

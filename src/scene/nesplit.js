@@ -1065,6 +1065,8 @@ function addTrails(group, ts) {
   for (const T of NE_TRAILS) {
     let last = -9;
     T.pts.forEach((p, i) => {
+      // đoạn đường mòn chạy trên sàn bê tông bãi đáp trực thăng (helipad.js, bán kính 12.5 m): không lát phiến / đá viền
+      if (Math.hypot(p.x - HELI.x, p.z - HELI.z) < 13.4) return;
       const yaw = Math.atan2(p.tx, p.tz);
       if (p.t - last > 0.7 && !stepped(p.x, p.z)) {
         last = p.t;
