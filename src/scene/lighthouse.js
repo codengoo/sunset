@@ -1,0 +1,447 @@
+/* Hải đăng leo được: thân bê tông rỗng sơn trắng / đỏ (Concrete Layers 02), lòng tháp trát vữa lộ đá (Plaster Stone Wall 01),
+ * cầu thang xoắn bậc đá (Grey Stone Path) quanh cột giữa từ tầng hầm (nối hầm nhánh) lên phòng đèn, vài ô cửa sổ hắt sáng,
+ * phòng đèn kính + ban công lan can sắt gỉ (Rusty Metal 02), đèn quay về đêm.
+ * Kích thước / góc dùng chung trong route.js (LH) để va chạm, đường hầm và đường mòn khớp nhau. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LH, lhStep } from './route.js';
+import { hAt } from './terrain.js';
+import { stoneLook } from './paths.js';
+import { WEATHERED, matte, pbrMat } from './props.js';
+import { tunnelLight } from './tunnel.js';
+
+const TAU = Math.PI * 2;
+const { x: CX, z: CZ, yb, yt, yD, RI, RC, R0, R1, RG, RB, rise, dA, a0, N } = LH;
+const wrap = (a) => ((a % TAU) + TAU) % TAU;
+/** bán kính ngoài theo độ cao (thon dần lên đỉnh) */
+const rOut = (y) => R0 + (R1 - R0) * THREE.MathUtils.clamp((y - yD) / (yt - yD), 0, 1);
+/** khoảng cách ngang (theo tiếp tuyến) từ tia góc c tới điểm ở góc a bán kính r; âm/dương không quan trọng */
+const tang = (a, c, r) => r * Math.sin(a - c);
+const ahead = (a, c) => Math.cos(a - c) > 0;
+
+/** Mặt trụ (không chỉ mục) qua danh sách góc `as` và độ cao `ys`; bỏ ô có tâm nằm trong lỗ `skip(a,y)`. */
+function shell(rFn, as, ys, inward, skip, colFn, uvK) {
+  const pos = [],
+    uv = [],
+    col = [],
+    nor = [];
+  const P = (a, y) => {
+    const r = rFn(y);
+    return [CX + Math.cos(a) * r, y, CZ + Math.sin(a) * r];
+  };
+  for (let j = 0; j < ys.length - 1; j++)
+    for (let i = 0; i < as.length - 1; i++) {
+      const a1 = as[i],
+        a2 = as[i + 1],
+        y1 = ys[j],
+        y2 = ys[j + 1];
+      if (skip && skip((a1 + a2) / 2, (y1 + y2) / 2)) continue;
+      const q = [P(a1, y1), P(a2, y1), P(a2, y2), P(a1, y2)],
+        u = [a1, a2, a2, a1].map((a) => (a * rFn((y1 + y2) / 2)) / uvK),
+        v = [y1, y1, y2, y2].map((y) => y / uvK);
+      const tri = inward ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+      const c = colFn ? colFn((y1 + y2) / 2) : [1, 1, 1];
+      const aa = [a1, a2, a2, a1],
+        sg = inward ? -1 : 1;
+      for (const t of tri) {
+        pos.push(...q[t]);
+        uv.push(u[t], v[t]);
+        col.push(...c);
+        nor.push(sg * Math.cos(aa[t]), 0, sg * Math.sin(aa[t]));
+      }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+/** Hình vành khuyên (mặt ngang hướng lên) từ góc aS dài aL */
+function annulus(r0, r1, aS, aL, y, n, down = false) {
+  const pos = [],
+    uv = [];
+  for (let i = 0; i < n; i++) {
+    const b1 = aS + (aL * i) / n,
+      b2 = aS + (aL * (i + 1)) / n;
+    const q = [
+      [r0, b1],
+      [r1, b1],
+      [r1, b2],
+      [r0, b2],
+    ].map(([r, a]) => [CX + Math.cos(a) * r, y, CZ + Math.sin(a) * r]);
+    const tri = down ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    for (const t of tri) {
+      pos.push(...q[t]);
+      uv.push(q[t][0] / 1.5, q[t][2] / 1.5);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+const fix = (g) => (g.index ? g.toNonIndexed() : g);
+/** đặt hình học cục bộ (x ngang, y lên, z hướng ra ngoài tâm) tại góc a, bán kính r, độ cao y */
+function atAngle(g, a, r, y) {
+  g.rotateY(Math.PI / 2 - a);
+  g.translate(CX + Math.cos(a) * r, y, CZ + Math.sin(a) * r);
+  return fix(g);
+}
+
+export function addLighthouse(scene, { level = 'mid' } = {}) {
+  const group = new THREE.Group(),
+    texSize = level == 'low' ? 512 : 1024;
+  const segs = [],
+    circles = [];
+
+  /* ---- mặt ngoài: bê tông sơn trắng, 2 vành đỏ; lỗ cửa ra vào ---- */
+  let yBase = 1e9;
+  for (let a = 0; a < TAU; a += 0.2) yBase = Math.min(yBase, hAt(CX + Math.cos(a) * (R0 + 0.3), CZ + Math.sin(a) * (R0 + 0.3)));
+  yBase -= 0.5;
+  const { aDoor, doorW, doorH, aTun, aBal } = LH;
+  const H = yt - yD;
+  const bands = [
+    [yD + H * 0.34, yD + H * 0.51],
+    [yD + H * 0.71, yD + H * 0.82],
+  ];
+  // góc: lưới đều + mép cửa chính xác
+  const angles = (r, edges) => {
+    const as = [];
+    for (let i = 0; i <= 64; i++) as.push((i / 64) * TAU);
+    for (const [c, w] of edges) {
+      const d = Math.asin(Math.min(0.99, w / r));
+      as.push(wrap(c - d), wrap(c + d));
+    }
+    return [...new Set(as.map((a) => +a.toFixed(5)))].sort((p, q) => p - q);
+  };
+  const rows = (y0, y1, step, extra) => {
+    const ys = [];
+    for (let y = y0; y < y1; y += step) ys.push(y);
+    ys.push(y1, ...extra.filter((y) => y > y0 && y < y1));
+    return [...new Set(ys.map((y) => +y.toFixed(4)))].sort((p, q) => p - q);
+  };
+  const paint = { sat: 0.12, k: 1, moss: 0.05, rough: 0.8, env: 0.35 };
+  const outerMat = matte(pbrMat('concrete_layers_02', texSize, 1, { vertexColors: true }), paint);
+  outerMat.color.setRGB(3.2, 3.15, 3.0);
+  const RED = [2.2 / 3.2, 0.2 / 3.15, 0.13 / 3.0];
+  const doorSkip = (r) => (a, y) => y > yD - 0.01 && y < yD + doorH && Math.abs(tang(a, aDoor, r)) < doorW / 2 && ahead(a, aDoor);
+  const outer = shell(
+    rOut,
+    angles(R0, [[aDoor, doorW / 2]]),
+    rows(yBase, yt, 0.6, [yD, yD + doorH, ...bands.flat()]),
+    false,
+    doorSkip(R0),
+    (y) => (bands.some(([p, q]) => y > p && y < q) ? RED : [1, 1, 1]),
+    2,
+  );
+  const outerM = new THREE.Mesh(outer, outerMat);
+  outerM.castShadow = outerM.receiveShadow = true;
+  group.add(outerM);
+
+  /* ---- lòng tháp: vữa trát lộ đá; lỗ cửa ra vào + lỗ hầm vòm ở tầng hầm ---- */
+  const HW = 1.6,
+    WALL_H = 2.2;
+  const plaster = tunnelLight(
+    matte(pbrMat('plaster_stone_wall_01', texSize, 1, { side: THREE.DoubleSide, color: 0xdfe3e6 }), { sat: 0.3, k: 1.2, rough: 0.9, env: 0.3 }),
+    0.72,
+  );
+  const tunSkip = (a, y) => {
+    if (!ahead(a, aTun)) return false;
+    const l = tang(a, aTun, RI);
+    if (Math.abs(l) > HW + 0.02) return false;
+    return y < yb + WALL_H + Math.sqrt(Math.max(0, HW * HW - l * l)) + 0.05;
+  };
+  const inner = shell(
+    () => RI,
+    angles(RI, [
+      [aDoor, doorW / 2],
+      [aTun, HW],
+    ]),
+    rows(yb - 0.5, yt, 0.4, [yD, yD + doorH, yb + WALL_H]),
+    true,
+    (a, y) => doorSkip(RI)(a, y) || tunSkip(a, y),
+    null,
+    1.6,
+  );
+  inner.deleteAttribute('color');
+  const innerM = new THREE.Mesh(inner, plaster);
+  innerM.receiveShadow = true;
+  group.add(innerM);
+
+  /* ---- lối cửa xuyên tường: hai má, lanh tô (vữa), sàn đá + bậc ngoài; cánh cửa gỗ mở vào trong ---- */
+  const passage = [];
+  {
+    const len = R0 - RI + 0.25,
+      mid = (RI + R0 + 0.25) / 2;
+    for (const sd of [-1, 1]) passage.push(atAngle(new THREE.BoxGeometry(0.08, doorH + 0.1, len).translate(sd * (doorW / 2 + 0.04), doorH / 2, 0), aDoor, mid, yD));
+    passage.push(atAngle(new THREE.BoxGeometry(doorW + 0.2, 0.12, len).translate(0, doorH + 0.06, 0), aDoor, mid, yD));
+  }
+  const pm = new THREE.Mesh(mergeGeometries(passage), plaster);
+  group.add(pm);
+
+  /* ---- bậc thang xoắn + sàn hầm + cột giữa: đá ---- */
+  const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.45), 0.72);
+  {
+    // một bậc: lăng trụ hình quạt từ cột tới tường, dày 0.26m, góc dA (+ chồng 1.5°)
+    const wedge = (() => {
+      const r0 = RC - 0.02,
+        r1 = RI + 0.02,
+        d = dA + 0.026,
+        n = 4,
+        th = 0.26,
+        pos = [];
+      const pt = (r, a, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+      const quad = (p, q, s, t) => pos.push(...p, ...q, ...s, ...p, ...s, ...t);
+      for (let i = 0; i < n; i++) {
+        const b1 = (d * i) / n,
+          b2 = (d * (i + 1)) / n;
+        quad(pt(r0, b1, 0), pt(r0, b2, 0), pt(r1, b2, 0), pt(r1, b1, 0)); // mặt trên
+        quad(pt(r0, b1, -th), pt(r1, b1, -th), pt(r1, b2, -th), pt(r0, b2, -th)); // mặt dưới
+        quad(pt(r1, b1, 0), pt(r1, b2, 0), pt(r1, b2, -th), pt(r1, b1, -th)); // sát tường
+      }
+      // mặt đứng (cổ bậc) ở đầu bậc
+      quad(pt(r0, 0, 0), pt(r1, 0, 0), pt(r1, 0, -th), pt(r0, 0, -th));
+      quad(pt(r0, d, -th), pt(r1, d, -th), pt(r1, d, 0), pt(r0, d, 0));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      return g;
+    })();
+    const steps = new THREE.InstancedMesh(wedge, stoneM, N),
+      _m = new THREE.Matrix4(),
+      _c = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      const a = a0 + i * dA;
+      // hình quạt dựng theo góc +a (x=cos, z=sin) -> quay quanh Y một góc -a
+      _m.makeRotationY(-a).setPosition(CX, lhStep(i), CZ);
+      steps.setMatrixAt(i, _m);
+      steps.setColorAt(i, _c.setHSL(0.08, 0.05, 0.66 + ((i * 37) % 10) / 50, THREE.SRGBColorSpace));
+    }
+    steps.castShadow = steps.receiveShadow = true;
+    group.add(steps);
+    const parts = [
+      new THREE.CylinderGeometry(RC, RC + 0.05, yt + 1.0 - (yb - 0.3), 14).translate(CX, (yt + 1.0 + yb - 0.3) / 2, CZ),
+      annulus(0, RI + 0.05, 0, TAU, yb, 24),
+    ].map(fix);
+    const sm = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.deleteAttribute('uv'), g.deleteAttribute('normal'), g.computeVertexNormals(), g))), stoneM);
+    sm.receiveShadow = sm.castShadow = true;
+    group.add(sm);
+  }
+
+  /* ---- sàn lối cửa + bậc ngoài cửa (đá) ---- */
+  {
+    const len = R0 - RI + 0.9,
+      mid = (RI + R0 + 0.9) / 2 - 0.05;
+    const g = [
+      atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.3, len).translate(0, -0.15, 0), aDoor, mid, yD),
+      // ba bậc đá ngoài cửa (mỗi bậc thấp 0.12m) xuống mặt đường mòn
+      ...[1, 2, 3].map((k) => atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.45, 0.5).translate(0, -0.225, 0), aDoor, R0 + 0.62 + 0.45 * k, yD - 0.12 * k)),
+    ];
+    const m = new THREE.Mesh(mergeGeometries(g), stoneM);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+
+  /* ---- sắt gỉ: sàn phòng đèn + ban công, lan can, khung kính, mái, khung cửa sổ ---- */
+  const iron = matte(pbrMat('rusty_metal_02', 512, 1, { side: THREE.DoubleSide }), { sat: 0.3, k: 0.42, rough: 0.6, env: 0.35 });
+  const ironParts = [];
+  const aHoleS = a0 + (N - LH.hole) * dA,
+    aHoleE = a0 + N * dA;
+  {
+    // sàn: phần trong lòng tháp chừa lỗ cầu thang, vành ngoài tới mép ban công
+    ironParts.push(annulus(RC, RI + 0.02, aHoleE, TAU - (aHoleE - aHoleS), yt, 40));
+    ironParts.push(annulus(RI, RB, 0, TAU, yt, 64));
+    ironParts.push(annulus(R1 - 0.05, RB, 0, TAU, yt - 0.2, 64, true));
+    ironParts.push(new THREE.CylinderGeometry(RB, RB, 0.2, 64, 1, true).translate(CX, yt - 0.1, CZ));
+    // lan can ban công: cột + 2 tay vịn
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * TAU;
+      ironParts.push(new THREE.CylinderGeometry(0.03, 0.03, 1.05, 5).translate(CX + Math.cos(a) * (RB - 0.08), yt + 0.52, CZ + Math.sin(a) * (RB - 0.08)));
+    }
+    for (const [y, t] of [
+      [yt + 1.05, 0.045],
+      [yt + 0.55, 0.025],
+    ])
+      ironParts.push(new THREE.TorusGeometry(RB - 0.08, t, 6, 72).rotateX(Math.PI / 2).translate(CX, y, CZ));
+    // giằng đỡ ban công dưới sàn
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      ironParts.push(atAngle(new THREE.BoxGeometry(0.08, 0.08, 1.25).rotateX(-0.7).translate(0, -0.55, 0), a, R1 + 0.4, yt));
+    }
+    // khung kính phòng đèn: cột, vòng trên / dưới, khung cửa ban công
+    for (let i = 0; i < 12; i++) {
+      const a = aBal + (i / 12) * TAU + TAU / 24;
+      ironParts.push(new THREE.BoxGeometry(0.07, 2.4, 0.07).translate(CX + Math.cos(a) * RG, yt + 1.2, CZ + Math.sin(a) * RG));
+    }
+    for (const sd of [-1, 1]) ironParts.push(atAngle(new THREE.BoxGeometry(0.09, 2.4, 0.09).translate(sd * 0.48, 1.2, 0), aBal, RG, yt));
+    for (const y of [yt + 0.05, yt + 2.4]) ironParts.push(new THREE.TorusGeometry(RG, 0.05, 6, 48).rotateX(Math.PI / 2).translate(CX, y, CZ));
+    ironParts.push(new THREE.ConeGeometry(RG + 0.35, 1.8, 24, 1, true).translate(CX, yt + 2.4 + 0.9, CZ));
+    ironParts.push(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 10).translate(CX, yt + 4.4, CZ));
+    ironParts.push(new THREE.SphereGeometry(0.28, 12, 8).translate(CX, yt + 4.85, CZ));
+  }
+
+  /* ---- cửa sổ: khung sắt; trong: ô sáng (ánh trời), ngoài: kính tối ---- */
+  const winIn = [],
+    winOut = [];
+  const windows = [];
+  for (let t = 1.5; t < N / LH.per - 1; t += 1.5) {
+    const a = a0 + t * TAU,
+      i = Math.round(t * LH.per),
+      y = lhStep(Math.min(N - 1, i)) + 1.45;
+    if (Math.abs(Math.sin((a - aDoor) / 2)) < 0.25) continue;
+    windows.push({ a, y });
+    winIn.push(atAngle(new THREE.PlaneGeometry(0.5, 0.95).rotateY(Math.PI), a, RI - 0.015, y));
+    const ro = rOut(y);
+    winOut.push(atAngle(new THREE.PlaneGeometry(0.55, 1.0), a, ro + 0.02, y));
+    for (const r of [RI - 0.03, ro + 0.04]) {
+      const fr = [
+        new THREE.BoxGeometry(0.06, 1.05, 0.05).translate(-0.29, 0, 0),
+        new THREE.BoxGeometry(0.06, 1.05, 0.05).translate(0.29, 0, 0),
+        new THREE.BoxGeometry(0.64, 0.06, 0.05).translate(0, 0.5, 0),
+        new THREE.BoxGeometry(0.7, 0.08, 0.12).translate(0, -0.52, 0),
+        new THREE.BoxGeometry(0.04, 1.0, 0.04),
+      ];
+      for (const g of fr) ironParts.push(atAngle(g, a, r, y));
+    }
+  }
+  const im = new THREE.Mesh(
+    mergeGeometries(
+      ironParts.map((g) => {
+        g = fix(g);
+        if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        return g;
+      }),
+    ),
+    iron,
+  );
+  im.castShadow = true;
+  im.receiveShadow = true;
+  group.add(im);
+  const winInM = new THREE.Mesh(mergeGeometries(winIn), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.9, 0.95), fog: false }));
+  const winOutMat = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.15, metalness: 0.4, emissive: 0xffc070, emissiveIntensity: 0 });
+  const winOutM = new THREE.Mesh(mergeGeometries(winOut), winOutMat);
+  group.add(winInM, winOutM);
+
+  /* ---- cánh cửa gỗ (Raw Plank Wall) mở hé vào trong + bản lề ---- */
+  {
+    const doorMat = matte(pbrMat('raw_plank_wall', texSize, 1), { ...WEATHERED, sat: 0.45 });
+    doorMat.color.setRGB(0.75, 0.55, 0.4);
+    const dg = new THREE.BoxGeometry(doorW - 0.08, doorH - 0.06, 0.08),
+      duv = dg.attributes.uv;
+    for (let i = 0; i < duv.count; i++) duv.setXY(i, duv.getX(i) * 0.6, duv.getY(i) * 1.1);
+    // bản lề ở mép trái (nhìn từ ngoài), cánh mở 100° áp vào má cửa phía trong
+    dg.translate((doorW - 0.08) / 2, (doorH - 0.06) / 2, 0);
+    dg.rotateY(-1.75);
+    dg.translate(-doorW / 2 + 0.05, 0, 0);
+    const door = new THREE.Mesh(atAngle(dg, aDoor, RI + 0.08, yD), doorMat);
+    door.castShadow = true;
+    group.add(door);
+  }
+
+  /* ---- kính phòng đèn (chừa cửa ra ban công) ---- */
+  {
+    const gap = Math.asin(0.5 / RG);
+    const g = new THREE.CylinderGeometry(RG, RG, 2.35, 48, 1, true, Math.PI / 2 - aBal - TAU + gap, TAU - 2 * gap).translate(CX, yt + 1.2, CZ);
+    const glass = new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    group.add(new THREE.Mesh(g, glass));
+  }
+
+  /* ---- đèn: thân đèn trên cột giữa + cụm thấu kính quay, hai chùm sáng (về đêm) ---- */
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x333, emissive: 0xffd27a, emissiveIntensity: 0 });
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.8, 16).translate(CX, yt + 1.45, CZ), lampMat);
+  group.add(lamp);
+  const rot = new THREE.Group();
+  rot.position.set(CX, yt + 1.45, CZ);
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x8aa0a8, roughness: 0.1, metalness: 0.6, emissive: 0xffe0a0, emissiveIntensity: 0 });
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  for (const sd of [-1, 1]) {
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.62), lensMat);
+    lens.position.x = sd * 0.52;
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 60, 20, 1, true).rotateZ((sd * Math.PI) / 2).translate(sd * 30.5, 0, 0), beamMat);
+    rot.add(lens, beam);
+  }
+  group.add(rot);
+  const beam = new THREE.PointLight(0xffc47a, 0, 140, 1.6);
+  beam.position.set(CX, yt + 1.45, CZ);
+  group.add(beam);
+
+  scene.add(group);
+
+  /* ---- va chạm ---- */
+  const ring = (r, n, fn) => {
+    for (let i = 0; i < n; i++) {
+      const a1 = (i / n) * TAU,
+        a2 = ((i + 1) / n) * TAU,
+        am = (a1 + a2) / 2;
+      for (const o of fn(am))
+        segs.push({ ax: CX + Math.cos(a1) * r, az: CZ + Math.sin(a1) * r, bx: CX + Math.cos(a2) * r, bz: CZ + Math.sin(a2) * r, r: 0.05, ...o });
+    }
+  };
+  const near = (a, c, r, w) => Math.abs(tang(a, c, r)) < w && ahead(a, c);
+  // vách trong: chừa cửa (ở tầng cửa) và hầm (ở tầng hầm); trên cùng mở cho phòng đèn
+  ring(RI + 0.05, 40, (a) =>
+    near(a, aDoor, RI, doorW / 2 + 0.1)
+      ? [{ top: yD - 0.4 }, { bot: yD + 0.4, top: yt - 0.45 }]
+      : near(a, aTun, RI, HW + 0.1)
+        ? [{ bot: yb + 0.4, top: yt - 0.45 }]
+        : [{ top: yt - 0.45 }],
+  );
+  // vách ngoài: chừa cửa ở mặt đất
+  ring(R0 + 0.08, 40, (a) => (near(a, aDoor, R0, doorW / 2 + 0.1) ? [{ top: yD - 0.4 }, { bot: yD + 0.6, top: yt - 1 }] : [{ top: yt - 1 }]));
+  // vách kính phòng đèn (chừa cửa ban công) + lan can ban công
+  ring(RG, 32, (a) => (near(a, aBal, RG, 0.48) ? [] : [{ bot: yt - 0.5, top: yt + 4 }]));
+  ring(RB - 0.08, 48, () => [{ bot: yt - 0.5, top: yt + 4 }]);
+  // hai má lối cửa
+  for (const sd of [-1, 1]) {
+    const px = Math.cos(aDoor),
+      pz = Math.sin(aDoor),
+      qx = -pz * sd * (doorW / 2),
+      qz = px * sd * (doorW / 2);
+    segs.push({ ax: CX + px * RI + qx, az: CZ + pz * RI + qz, bx: CX + px * (R0 + 0.15) + qx, bz: CZ + pz * (R0 + 0.15) + qz, r: 0.05, top: yD + 2.3 });
+  }
+  circles.push({ x: CX, z: CZ, r: RC + 0.04 });
+
+  /* ---- sàn khi đi bộ: bậc xoắn / sàn hầm / phòng đèn / ban công / lối cửa ---- */
+  const zone = {
+    floor(x, z, feet) {
+      const dx = x - CX,
+        dz = z - CZ,
+        r = Math.hypot(dx, dz);
+      if (r > R0 + 2.2) return null;
+      const a = Math.atan2(dz, dx);
+      // lối cửa xuyên tường
+      if (r > RI - 0.1 && r < R0 + 2.1 && Math.abs(tang(a, aDoor, r)) < (r > R0 + 0.3 ? doorW / 2 + 0.45 : doorW / 2 + 0.05) && ahead(a, aDoor) && Math.abs(feet - yD) < 1.2)
+        return yD - 0.12 * THREE.MathUtils.clamp(Math.ceil((r - R0 - 0.84) / 0.45), 0, 3);
+      if (r > RB + 0.1) return null;
+      if (r > RI + 0.05) return feet > yt - 1 ? yt : null; // ban công (trong bề dày tường: va chạm chặn)
+      const lim = feet + 0.4,
+        u = wrap(a - a0) / dA,
+        base = Math.floor(u);
+      let best = yb;
+      for (let i = base; i < N; i += LH.per) {
+        const y = lhStep(i);
+        if (y <= lim && y > best) best = y;
+      }
+      const inHole = wrap(a - aHoleS) < aHoleE - aHoleS;
+      if (!inHole && yt <= lim) best = yt;
+      return best;
+    },
+    ceil() {
+      return 1e9;
+    },
+  };
+
+  let ang = 0;
+  function update(dt, night) {
+    lampMat.emissiveIntensity = night * 6;
+    lensMat.emissiveIntensity = night * 3;
+    beamMat.opacity = night * 0.16;
+    beam.intensity = night * 1800;
+    winOutMat.emissiveIntensity = night * 0.6;
+    ang += dt * 0.55;
+    rot.rotation.y = ang;
+  }
+  return { group, lamp, beam, colliders: { segs, circles }, zone, update, windows };
+}

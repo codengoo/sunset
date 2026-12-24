@@ -6,7 +6,8 @@ import { CL_DAY, CL_NIGHT, CL_ORG, CL_PINK, addClouds } from './clouds.js';
 import { createComposer } from './post.js';
 import { addSky } from './sky.js';
 import { createSunPath } from './sunPath.js';
-import { CAM0, IC, addIslets, addLighthouse, addTerrain, hAt } from './terrain.js';
+import { CAM0, IC, addIslets, addTerrain, hAt } from './terrain.js';
+import { addLighthouse } from './lighthouse.js';
 import { WIND } from './util.js';
 import { addHut } from './hut.js';
 import { addPaths } from './paths.js';
@@ -68,14 +69,16 @@ export function createScene(stage, { onFrame } = {}) {
   addHut(scene);
   // đường hầm: dựng ngay (đèn lồng CC0 thêm khi model tải xong)
   let tunnel = addTunnel(scene, { level: 'mid' });
-  walker.addStatic({ segs: tunnel.colliders.segs, zones: [tunnel.zone] });
+  walker.addStatic({ segs: tunnel.colliders.segs, zones: tunnel.zones });
   // suối + nhà guồng nước (dựng lại theo mức chất lượng cùng vật dựng thêm)
   let stream = addStream(scene, { level: 'mid' });
   let bridges = addBridges(scene, { level: 'mid' });
   const { cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
   const birds = addBirds(scene);
-  const { lamp, beam } = addLighthouse(scene);
+  // hải đăng leo được (cầu thang xoắn, phòng đèn, ban công) — va chạm + sàn đi bộ
+  const lighthouse = addLighthouse(scene, { level: 'mid' });
+  walker.addStatic({ segs: lighthouse.colliders.segs, circles: lighthouse.colliders.circles, zones: [lighthouse.zone] });
   scene.fog = new THREE.FogExp2(0x000000, 0.00032);
   addIslets(scene);
 
@@ -140,7 +143,8 @@ export function createScene(stage, { onFrame } = {}) {
   /* Cập nhật toàn cảnh theo hướng mặt trời */
   const sunCol = new THREE.Color(),
     tmpC = new THREE.Color();
-  let nightK = 0,
+  let lhNight = 0,
+    nightK = 0,
     lastEnvKey = -999,
     envDirty = true;
   let sunNow = new THREE.Vector3(-1, 0, 0);
@@ -214,11 +218,10 @@ export function createScene(stage, { onFrame } = {}) {
     grade.uniforms.warm.value = Math.max(0, 1 - Math.abs(alt - 2) / 10) * 0.8;
     stars.material.opacity = 1 - ss(alt, -12, -3);
     const night = 1 - ss(alt, -8, -1);
-    lamp.material.emissiveIntensity = night * 6;
+    lhNight = night;
     paths.setNight(1 - ss(alt, -6, 1));
     tunnel.setNight(1 - ss(alt, -6, 1));
     nightK = 1 - ss(alt, -6, 1);
-    beam.intensity = night * 1800;
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -405,6 +408,7 @@ export function createScene(stage, { onFrame } = {}) {
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
+      lighthouse.update(dt / 1000, lhNight);
       birds.update(WIND.value);
       stream.update(WIND.value);
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
@@ -541,6 +545,18 @@ export function createScene(stage, { onFrame } = {}) {
   };
   debug.grass = () => veg && [veg.grassCount, veg.clumpCount, flowers && flowers.count];
   debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
+  debug.pick = (nx, ny) => {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(nx, ny), cam);
+    return rc
+      .intersectObjects(scene.children, true)
+      .slice(0, 3)
+      .map((h) => {
+        const o = h.object,
+          m = Array.isArray(o.material) ? o.material[0] : o.material;
+        return [o.type, o.name, o.parent && o.parent.name, m && m.type, m && m.map && m.map.name, m && m.color && m.color.getHexString(), h.point.toArray().map((v) => +v.toFixed(2))];
+      });
+  };
   debug.camDir = () =>
     cam
       .getWorldDirection(new THREE.Vector3())

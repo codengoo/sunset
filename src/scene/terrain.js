@@ -1,11 +1,9 @@
-/* Đảo chính, các đảo xa và ngọn hải đăng */
+/* Đảo chính và các đảo xa (hải đăng: lighthouse.js) */
 import * as THREE from 'three';
 import { fbm } from './util.js';
-import { DIRT, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
+import { DIRT, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
 import * as H0 from './height.js';
 import { hBase } from './height.js';
-import { WEATHERED, matte, pbrMat } from './props.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const IC = new THREE.Vector2(H0.IC.x, H0.IC.y); // tâm đảo chính
 export const PLAT = H0.PLAT;
@@ -42,6 +40,17 @@ function hMain(x, z) {
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);
   if (lat < T.W / 2 + 0.3 && ((s > T.s0 - 0.3 && s < T.sP1 + 0.6) || (s > T.sP2 - 0.6 && s < T.sEnd + 6))) h = Math.min(h, tunnelFloor(s, PLAT) - 0.03);
+  // lòng hải đăng: khoét xuống dưới sàn tầng hầm (mép khoét nằm trong bề dày tường tháp nên không lộ)
+  const dl = Math.hypot(x - LH.x, z - LH.z);
+  if (dl < LH.R0 - 0.15) h = Math.min(h, LH.yb - 0.8 + Math.max(0, dl - LH.RI - 0.3) * 30);
+  // lối cửa + bậc đá ngoài cửa: hạ đất xuống dưới mặt sàn cửa
+  if (dl < LH.R0 + 2.1) {
+    const ux = Math.cos(LH.aDoor),
+      uz = Math.sin(LH.aDoor),
+      along = (x - LH.x) * ux + (z - LH.z) * uz,
+      side = Math.abs(-(x - LH.x) * uz + (z - LH.z) * ux);
+    if (along > 0 && side < LH.doorW / 2 + 0.38) h = Math.min(h, LH.yD - 0.35 - 0.12 * Math.max(0, Math.ceil((dl - LH.R0 - 0.84) / 0.45)));
+  }
   return h;
 }
 /** Độ cao địa hình (đảo chính + hai đảo nối cầu) */
@@ -72,6 +81,7 @@ const PN = 6,
   };
   addRect(SUMMIT.x + TUNNEL.s0 - 1.5, SUMMIT.x + TUNNEL.sP1 + 2.5, SUMMIT.z - TUNNEL.W / 2 - 3, SUMMIT.z + TUNNEL.W / 2 + 3);
   addRect(SUMMIT.x + TUNNEL.sP2 - 2.5, SUMMIT.x + TUNNEL.sEnd + 7, SUMMIT.z - TUNNEL.W / 2 - 3, SUMMIT.z + TUNNEL.W / 2 + 3);
+  addRect(LH.x - 4.5, LH.x + 4.5, LH.z - 4.5, LH.z + 4.5);
   for (const p of STREAM_R.pts) addRect(p.x - 3.2, p.x + 3.2, p.z - 3.2, p.z + 3.2);
 }
 const inPatch = (x, z) => {
@@ -180,6 +190,12 @@ export function addTerrain(scene) {
         for (let a = 0; a < PN; a++) {
           const fi = ci * PN + a,
             fj = cj * PN + b;
+          // trong bề dày tường cửa hầm: bỏ ô (vách đất dựng đứng từ sàn rãnh lên mặt núi lộ qua lỗ vòm); tường cửa + ống hầm che kín
+          {
+            const s = GX0 + ((fi + 0.5) / PN) * STEP - SUMMIT.x,
+              lat = Math.abs(GZ0 + ((fj + 0.5) / PN) * STEP - SUMMIT.z);
+            if (lat < TUNNEL.W / 2 + 0.45 && ((s > TUNNEL.sP2 - 0.85 && s < TUNNEL.sP2 + 0.15) || (s > TUNNEL.sP1 - 0.15 && s < TUNNEL.sP1 + 0.85))) continue;
+          }
           const v00 = vid(fi, fj),
             v10 = vid(fi + 1, fj),
             v01 = vid(fi, fj + 1),
@@ -320,90 +336,4 @@ export function addIslets(scene) {
   for (const I of ISLETS) islet(scene, I);
 }
 
-/** Hải đăng: trả về { lamp, beam } để bật đèn ban đêm */
-export function addLighthouse(scene) {
-  const LH = new THREE.Group(),
-    lhx = 60,
-    lhz = -58,
-    lhy = hAt(lhx, lhz);
-  // thân bê tông đổ khuôn (Concrete Layers 02, CC0): sơn trắng / đỏ đã cũ, vân lớp ván khuôn chạy ngang, mờ
-  // UV theo mét: texture ~2m, quanh thân lặp 5 lần, dọc thân theo chiều cao
-  const cyl = (rt, rb, h) => {
-    const g = new THREE.CylinderGeometry(rt, rb, h, 32),
-      uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 5, (uv.getY(i) * h) / 2);
-    return g;
-  };
-  const paint = { sat: 0.12, k: 1, moss: 0.05, rough: 0.8, env: 0.35 };
-  const white = matte(pbrMat('concrete_layers_02', 1024, 1), paint);
-  white.color.setRGB(3.2, 3.15, 3.0);
-  const tower = new THREE.Mesh(cyl(1.3, 2, 14), white);
-  tower.position.y = 7;
-  // hai vành đỏ (bán kính theo độ thon của tháp + 2cm) + ban công quanh đèn
-  const red = matte(pbrMat('concrete_layers_02', 1024, 1), {
-    ...paint,
-    sat: 0,
-  });
-  red.color.setRGB(2.2, 0.2, 0.13);
-  const rAt = (y) => 2 - (0.7 * y) / 14 + 0.02;
-  const band = new THREE.Mesh(cyl(rAt(7.2), rAt(4.8), 2.4), red);
-  band.position.y = 6;
-  const band2 = new THREE.Mesh(cyl(rAt(11.6), rAt(10), 1.6), red);
-  band2.position.y = 10.8;
-  // ban công + lan can + mũ đèn: sắt sơn xám đen đã gỉ (Rusty Metal 02, CC0); cửa: ván gỗ (Raw Plank Wall, CC0)
-  const iron = matte(pbrMat('rusty_metal_02', 512, 1), {
-    sat: 0.3,
-    k: 0.42,
-    rough: 0.6,
-    env: 0.35,
-  });
-  const ironUV = (g, su, sv) => {
-    const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-    return g;
-  };
-  const deck = new THREE.Mesh(ironUV(new THREE.CylinderGeometry(1.75, 1.75, 0.18, 24), 5, 0.2), iron);
-  deck.position.y = 14;
-  const railParts = [];
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    railParts.push(new THREE.CylinderGeometry(0.025, 0.025, 0.85, 5).translate(Math.cos(a) * 1.68, 14.5, Math.sin(a) * 1.68));
-  }
-  for (const y of [14.92, 14.5]) railParts.push(new THREE.TorusGeometry(1.68, y > 14.8 ? 0.035 : 0.02, 5, 40).rotateX(Math.PI / 2).translate(0, y, 0));
-  const rail = new THREE.Mesh(mergeGeometries(railParts.map((g) => g.toNonIndexed())), iron);
-  const doorMat = matte(pbrMat('raw_plank_wall', 1024, 1), {
-    ...WEATHERED,
-    sat: 0.45,
-  });
-  doorMat.color.setRGB(0.75, 0.55, 0.4);
-  const dg = new THREE.BoxGeometry(0.9, 1.7, 0.2),
-    duv = dg.attributes.uv;
-  for (let i = 0; i < duv.count; i++) duv.setXY(i, duv.getX(i) * 0.48, duv.getY(i) * 0.9);
-  const door = new THREE.Mesh(dg, doorMat);
-  door.position.set(-1.92, 0.85, 0);
-  door.rotation.y = Math.PI / 2;
-  // bản lề / tay nắm sắt
-  const hinge = new THREE.Mesh(mergeGeometries([0.35, 1.35].map((y) => new THREE.BoxGeometry(0.04, 0.06, 0.5).translate(-2.03, y, 0.15).toNonIndexed())), iron);
-  LH.add(band2, deck, rail, door, hinge);
-  const lamp = new THREE.Mesh(
-    new THREE.CylinderGeometry(1, 1, 1.6, 16),
-    new THREE.MeshStandardMaterial({
-      color: 0x222,
-      emissive: 0xffd27a,
-      emissiveIntensity: 0,
-    }),
-  );
-  lamp.position.y = 14.8;
-  const cap = new THREE.Mesh(ironUV(new THREE.ConeGeometry(1.4, 1.4, 16), 4, 1), iron);
-  cap.position.y = 16.3;
-  [tower, band, lamp, cap].forEach((m) => {
-    m.castShadow = true;
-    LH.add(m);
-  });
-  LH.position.set(lhx, lhy - 0.5, lhz);
-  scene.add(LH);
-  const beam = new THREE.PointLight(0xffc47a, 0, 140, 1.6);
-  beam.position.set(lhx, lhy + 14.8, lhz);
-  scene.add(beam);
-  return { lamp, beam };
-}
+

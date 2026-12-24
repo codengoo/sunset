@@ -6,6 +6,62 @@ import { SUMMIT, hBase } from './height.js';
 export { SUMMIT };
 
 export const LIGHTHOUSE = { x: 60, z: -58 };
+/** Hải đăng leo được: thân bê tông rỗng, cầu thang xoắn quanh cột giữa, tầng hầm nối hầm nhánh.
+ * Góc a đo trong mặt x-z: x = cos a, z = sin a. Bậc i chiếm góc [a0 + iΔ, a0 + (i+1)Δ], mặt bậc ở yb + rise*(i+1). */
+export const LH = (() => {
+  const rise = 0.18,
+    per = 16, // bậc mỗi vòng
+    dA = (Math.PI * 2) / per,
+    a0 = (50 * Math.PI) / 180, // bậc đầu tiên ngay sau cửa hầm (cửa hầm ở góc 0 = phía đông)
+    iDoor = 23, // bậc ngang cửa ra vào ở mặt đất
+    yD = 11.7, // sàn cửa ra vào
+    yb = yD - rise * (iDoor + 1), // sàn tầng hầm
+    N = 146,
+    yt = yb + rise * N; // sàn phòng đèn
+  return {
+    ...LIGHTHOUSE,
+    rise,
+    per,
+    dA,
+    a0,
+    N,
+    yb,
+    yt,
+    yD,
+    aDoor: a0 + (iDoor + 0.5) * dA - Math.PI * 2, // ~219°: hướng tây bắc, ra đường mòn vòng thấp
+    aTun: 0,
+    aBal: Math.PI, // cửa ra ban công: hướng tây (nhìn ra biển)
+    R0: 4.0, // bán kính ngoài ở chân
+    R1: 3.0, // bán kính ngoài ở đỉnh thân
+    RI: 2.4, // lòng tháp
+    RC: 0.35, // cột giữa
+    RG: 2.62, // vách kính phòng đèn
+    RB: 3.85, // mép ban công
+    doorW: 1.2,
+    doorH: 2.2,
+    hole: 7, // số bậc cuối có lỗ sàn phòng đèn phía trên
+  };
+})();
+/** Độ cao mặt bậc i (0..N-1) */
+export const lhStep = (i) => LH.yb + LH.rise * (i + 1);
+/** Hầm nhánh: từ hành lang hầm chính (s = 52) rẽ về phía nam rồi chạy ngầm sang tây, vào tầng hầm hải đăng từ phía đông */
+export const BRANCH = {
+  sJ: 52,
+  pts: [
+    [202, -1.45],
+    [202, -8],
+    [200.5, -15],
+    [194, -22.5],
+    [183, -30],
+    [168, -37.5],
+    [150, -44.5],
+    [130, -50],
+    [110, -54],
+    [90, -57.2],
+    [75, -58],
+    [LIGHTHOUSE.x + 2.2, -58],
+  ],
+};
 
 /** 1 = đường đất, 2 = đường lát đá, 3 = suối */
 export const DIRT = 1,
@@ -26,7 +82,17 @@ function ring(H, win, N = 120) {
     for (let k = -win; k <= win; k++) s += R[(i + k + N) % N];
     const r = s / (2 * win + 1),
       a = (i / N) * Math.PI * 2;
-    return [SUMMIT.x + Math.cos(a) * r, SUMMIT.z + Math.sin(a) * r];
+    let x = SUMMIT.x + Math.cos(a) * r,
+      z = SUMMIT.z + Math.sin(a) * r;
+    // tránh chân hải đăng (bán kính 4m) — đường mòn chạy vòng ngoài cách thân ~1.6m
+    const dx = x - LIGHTHOUSE.x,
+      dz = z - LIGHTHOUSE.z,
+      d = Math.hypot(dx, dz);
+    if (d < 6.2) {
+      x = LIGHTHOUSE.x + (dx / d) * 6.2;
+      z = LIGHTHOUSE.z + (dz / d) * 6.2;
+    }
+    return [x, z];
   });
 }
 
@@ -350,7 +416,7 @@ export function isClear(x, z, pad = 0.6, summit = true) {
     if (R && d < R.width * 0.5 + pad + (R.type == STREAM ? 0.8 : 0)) return true;
   }
   if (summit && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < SUMMIT.r + 2 + pad) return true;
-  if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 4 + pad) return true;
+  if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 4.8 + pad) return true;
   for (const r of CLEAR_RECTS) {
     const dx = x - r.x,
       dz = z - r.z,

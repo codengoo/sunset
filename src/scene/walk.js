@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { HUT } from './hut.js';
-import { LIGHTHOUSE, STONE, STREAM, SUMMIT, routeOf, DIRT, pathDist, pathType } from './route.js';
+import { STONE, STREAM, SUMMIT, routeOf, DIRT, pathDist, pathType } from './route.js';
 import { PLAT, hAt } from './terrain.js';
 
 const EYE = 1.7,
@@ -58,7 +58,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     treeC = [];
   const decks = [];
   {
-    addC(LIGHTHOUSE.x, LIGHTHOUSE.z, 2.05);
+    // hải đăng: va chạm thân tháp (vòng tường + cửa) thêm qua addStatic từ lighthouse.js
     for (const l of paths.lanterns) addC(l.x, l.z, 0.3);
     for (const p of paths.posts) addC(p.x, p.z, 0.09);
     const { S } = HUT,
