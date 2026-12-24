@@ -338,6 +338,28 @@ export function createBigMap({ scene, onToggle }) {
       ctx.fillStyle = '#ffe7c4';
       ctx.fillText(I.name, x, y);
     }
+    // thuyền du lịch: thân thuyền theo hướng mũi (thuyền đang lái thay mũi tên người chơi)
+    for (const bt of scene.walk.boats ? scene.walk.boats() : []) {
+      if (bt.driven) continue;
+      const bx = X(bt.x),
+        by = Z(bt.z);
+      if (bx < -20 || by < -20 || bx > W + 20 || by > H + 20) continue;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(Math.PI / 2 - bt.yaw);
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.quadraticCurveTo(5.5, -3, 4.5, 9);
+      ctx.lineTo(-4.5, 9);
+      ctx.quadraticCurveTo(-5.5, -3, 0, -11);
+      ctx.closePath();
+      ctx.fillStyle = bt.mine ? '#ffb27a' : '#f4f1ea';
+      ctx.strokeStyle = 'rgba(12,18,28,.85)';
+      ctx.lineWidth = 1.8;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     // người chơi (đi bộ) / máy quay (quỹ đạo): mũi tên theo hướng nhìn + nón tầm nhìn
     {
       const p = scene.walk.pose(),
@@ -359,10 +381,18 @@ export function createBigMap({ scene, onToggle }) {
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(0, -11);
-      ctx.lineTo(8, 8);
-      ctx.lineTo(0, 4);
-      ctx.lineTo(-8, 8);
+      if (scene.walk.boatDriving) {
+        // đang lái thuyền: mũi tên hình thân thuyền
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(7.5, -4, 6, 11);
+        ctx.lineTo(-6, 11);
+        ctx.quadraticCurveTo(-7.5, -4, 0, -14);
+      } else {
+        ctx.moveTo(0, -11);
+        ctx.lineTo(8, 8);
+        ctx.lineTo(0, 4);
+        ctx.lineTo(-8, 8);
+      }
       ctx.closePath();
       ctx.fillStyle = '#ff7a3d';
       ctx.strokeStyle = '#fff';

@@ -201,3 +201,15 @@ Quán Cà phê Hoàng Hôn + bungalow trên Hòn Ngọc (src/scene/honngoc.js, h
 - Bamboo Wall (vách bungalow, mặt trước quầy bar) — https://polyhaven.com/a/bamboo_wall — CC0 1.0
 Dùng lại tài nguyên đã có ở trên: sàn hiên — Weathered Planks; khung, xà, lan can, bậc, cánh cửa — Raw Plank Wall; vách quán — Weathered Plank Siding; mái lá — Reed Roof 03; cọc quán + cột nhà sàn (chân ẩm, rêu tảo, hà ở mép nước qua module groundgrime) — Bark Willow 02; cột quán, cột dây đèn — Bark Brown 02; sàn trong bungalow — Wood Floor Worn; mặt bàn, mặt quầy, tủ đầu giường — Old Wood Floor; ghế lười — Fabric 061; dây võng, dây xích đu — Rope 001; máy pha cà phê — Metal 027 + Copper Metal 035; móc treo, khung màn, giá kệ — Rusty Metal 02; đá lát lối đi — Rock Face 03; cốc sứ — Surface Imperfections 003; đèn lồng bàn — Wooden Lantern 01. Dừa trồng thêm cạnh võng: cùng cây dừa của đảo chính (Palm Tree Bark).
 Tự làm: bảng menu phấn chữ Việt + biển tên quán vẽ canvas; ghế mây, xích đu trứng, ghế lười, võng, ghế bố, máy pha espresso, cốc, ly, dây đèn bóng tròn dựng bằng code. Nhạc guitar acoustic + tiếng ly tách: tổng hợp WebAudio (src/audio/cafeSound.js). Icon bản đồ (cà phê, giường): Tabler Icons (MIT).
+Thuyền du lịch + bến gỗ bờ đông Đảo núi lớn (src/scene/boats.js, boatmodels.js, boatdata.js, src/audio/boatSound.js — texture WebP 1024+512 từ bản 2k):
+- Wood Floor Deck (boong gỗ teak du thuyền, bậc thang, cầu ván) — Dimitrios Savva — https://polyhaven.com/a/wood_floor_deck — CC0 1.0
+- Planks Brown 10 (ván thân tàu gỗ du lịch vịnh) — Rob Tuytel — https://polyhaven.com/a/planks_brown_10 — CC0 1.0
+- Plastic 013 B (gelcoat trắng thân du thuyền, vạch đáy sơn theo độ cao trong shader) — ambientCG — https://ambientcg.com/view?id=Plastic013B — CC0 1.0
+- Plastic 010 (vách + mái composite trắng phòng khách, boong trên) — ambientCG — https://ambientcg.com/view?id=Plastic010 — CC0 1.0
+- Fabric 032 (vải mái che, đệm nằm, buồm cánh dơi nhuộm nâu cam) — ambientCG — https://ambientcg.com/view?id=Fabric032 — CC0 1.0
+- Plastic 014 A (phao cứu sinh nhựa cam) — ambientCG — https://ambientcg.com/view?id=Plastic014A — CC0 1.0
+- Dùng lại: Metal 027 (lan can, cột, vô lăng inox), Surface Imperfections 003 (kính cabin), Brown Leather (ghế), Rope 001 (dây tay vịn, dây buồm, dây néo),
+  Wood Floor Worn (boong tàu gỗ), Weathered Plank Siding (vách cabin gỗ), Old Wood Floor (khung, lan can, bánh lái gỗ), Raw Plank Wall (cột buồm, cọc bến),
+  Bark Brown 02 (nẹp buồm), Weathered Planks (ván sàn bến)
+- Tự làm: thân tàu (mặt cắt siêu elip), boong, cabin, cầu thang, buồm, đèn hành trình dựng bằng code; cờ + bảng tên vẽ canvas;
+  vệt sóng chữ V / bọt / nước tóe bằng shader; tiếng máy, nước, còi tổng hợp bằng WebAudio. Icon bản đồ (sailboat): Tabler Icons (MIT).

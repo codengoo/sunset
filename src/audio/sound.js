@@ -13,6 +13,7 @@ import { createCampfireSound } from './campfireSound.js';
 import { createDiveSound } from './diveSound.js';
 import { createWeatherSound } from './weatherSound.js';
 import { createCafeSound } from './cafeSound.js';
+import { createBoatSound } from './boatSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -386,6 +387,8 @@ export function createSound() {
   const fireSnd = createCampfireSound(ctx, master, noise);
   // nhạc acoustic + tiếng ly tách ở quán cà phê Hòn Ngọc
   const cafeSnd = createCafeSound(ctx, master, noise);
+  // thuyền du lịch: máy, nước rẽ, vỗ mạn, còi
+  const boatSnd = createBoatSound(ctx, master, noise);
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -534,6 +537,7 @@ export function createSound() {
     }
     if (s.car) carSnd.update(s.car);
     diveSnd.update(s.dive);
+    boatSnd.update(s, s.boat);
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);
       nextGull = now + 6 + Math.random() * 14;

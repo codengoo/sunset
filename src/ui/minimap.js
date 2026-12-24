@@ -82,6 +82,25 @@ export function createMinimap({ root, store, scene, onOpen }) {
   // nướng sẵn ảnh nền vài giây sau khi cảnh chạy (theo lát nhỏ) để vào đi bộ là có bản đồ ngay
   setTimeout(ensure, 4000);
 
+  /** thân thuyền nhỏ (mũi theo góc a, 0 = lên trên) */
+  function boatGlyph(x, y, a, sc, col) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.scale(sc, sc);
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.quadraticCurveTo(5, -3, 4, 8);
+    ctx.lineTo(-4, 8);
+    ctx.quadraticCurveTo(-5, -3, 0, -10);
+    ctx.closePath();
+    ctx.fillStyle = col;
+    ctx.strokeStyle = 'rgba(14,18,30,.85)';
+    ctx.lineWidth = 1.6;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   /** vẽ một khung (gọi mỗi frame khi đang hiện; rẻ: 1 drawImage + vài icon) */
   function frame() {
     if (root.hidden) return;
@@ -166,7 +185,18 @@ export function createMinimap({ root, store, scene, onOpen }) {
         sy = R + wx * sr + wz * cr;
       if (sx > -10 && sy > -10 && sx < S + 10 && sy < S + 10) carIcon(ctx, sx, sy, rot + Math.atan2(Math.cos(p.car.yaw), Math.sin(p.car.yaw)), 0.85);
     }
-    // người đi: mũi tên (bắc lên trên: xoay theo hướng nhìn; xoay bản đồ: luôn chỉ lên); đang lái: hình ô tô
+    // thuyền du lịch: thân thuyền nhỏ theo hướng mũi (thuyền đang lái vẽ thay mũi tên người đi)
+    const driving = scene.walk.boatDriving;
+    for (const bt of scene.walk.boats ? scene.walk.boats() : []) {
+      if (bt.driven) continue;
+      const wx = (bt.x - p.x) * k,
+        wz = (bt.z - p.z) * k,
+        sx = R + wx * cr - wz * sr,
+        sy = R + wx * sr + wz * cr;
+      if (sx < -10 || sy < -10 || sx > S + 10 || sy > S + 10) continue;
+      boatGlyph(sx, sy, Math.PI / 2 - bt.yaw + rot, Math.max(0.55, Math.min(1.4, k * 0.9)), bt.mine ? '#ffb27a' : '#f4f1ea');
+    }
+    // người đi: mũi tên (bắc lên trên: xoay theo hướng nhìn; xoay bản đồ: luôn chỉ lên); đang lái: hình ô tô / thân thuyền
     ctx.save();
     ctx.translate(R, R);
     ctx.rotate(northUp ? brg : 0);
@@ -183,10 +213,18 @@ export function createMinimap({ root, store, scene, onOpen }) {
     if (p.driving) carIcon(ctx, 0, 0, 0, 1.1);
     else {
       ctx.beginPath();
-      ctx.moveTo(0, -8);
-      ctx.lineTo(6, 6);
-      ctx.lineTo(0, 3);
-      ctx.lineTo(-6, 6);
+      if (driving) {
+        // đang lái thuyền: mũi tên hình thân thuyền
+        ctx.moveTo(0, -11);
+        ctx.quadraticCurveTo(6, -4, 5, 9);
+        ctx.lineTo(-5, 9);
+        ctx.quadraticCurveTo(-6, -4, 0, -11);
+      } else {
+        ctx.moveTo(0, -8);
+        ctx.lineTo(6, 6);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(-6, 6);
+      }
       ctx.closePath();
       ctx.fillStyle = '#ff7a3d';
       ctx.strokeStyle = '#fff';

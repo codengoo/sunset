@@ -42,6 +42,7 @@ import { addCar } from './car.js';
 import { addDive } from './dive.js';
 import { addNeSplit } from './nesplit.js';
 import { addHonNgoc } from './honngoc.js';
+import { addBoats } from './boats.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -143,6 +144,9 @@ export function createScene(stage, { onFrame } = {}) {
   // Hòn Ngọc: quán cà phê ngắm hoàng hôn trên cọc + bungalow + lối đá, võng, ghế bố — va chạm + sàn đi bộ
   const honNgoc = addHonNgoc(scene);
   walker.addStatic({ segs: honNgoc.colliders.segs, circles: honNgoc.colliders.circles, zones: honNgoc.zones });
+  // thuyền du lịch (bến gỗ dưới ga cáp treo B): lên tàu, đi lại trên boong, cầm lái quanh các đảo
+  const boats = addBoats(scene, { water, hud: stage });
+  walker.addStatic({ segs: boats.colliders.segs, circles: boats.colliders.circles, zones: boats.zones });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -299,6 +303,7 @@ export function createScene(stage, { onFrame } = {}) {
     camp.setNight(nightK);
     ne.setNight(nightK);
     honNgoc.setSun(alt);
+    boats.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -511,8 +516,9 @@ export function createScene(stage, { onFrame } = {}) {
       // cáp treo chạy + lên / xuống cabin; đang ngồi cabin thì máy quay theo cabin (chuột vẫn nhìn quanh)
       const riding = cable.update(dt / 1000, cam, walker);
       const driving = car.update(dt / 1000, cam, riding);
+      const onBoat = boats.update(dt / 1000, cam, walker, riding || driving);
       if (walker.active) {
-        if (!riding && !driving) walker.update(dt / 1000);
+        if (!riding && !driving && !onBoat) walker.update(dt / 1000);
       } else if (goal) {
         const a = 1 - Math.pow(1 - 0.08, k60);
         cam.position.lerp(goal.pos, a);
@@ -648,6 +654,7 @@ export function createScene(stage, { onFrame } = {}) {
       dive: dive.audio(),
       wx: weather.audio(),
       cafe: honNgoc.audio(p),
+      boat: boats.audio(cam),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -663,6 +670,7 @@ export function createScene(stage, { onFrame } = {}) {
     } else {
       cable.abort();
       car.abort();
+      boats.abort();
       const pose = walker.exit();
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
@@ -689,9 +697,16 @@ export function createScene(stage, { onFrame } = {}) {
     },
     setBob: walker.setBob,
     groundAt: walker.groundAt,
+    /** đang cầm lái thuyền (bản đồ nhỏ vẽ mũi tên thành thuyền) */
+    get boatDriving() {
+      return boats.driving;
+    },
+    boats: () => boats.list(),
     /** vị trí + hướng nhìn (cho bản đồ nhỏ, bản đồ lớn, la bàn) */
     pose() {
       if (car.driving) return { ...car.pose(), driving: true };
+      const bp = boats.pose();
+      if (bp) return bp;
       const d = cam.getWorldDirection(_poseV);
       return { x: cam.position.x, y: cam.position.y, z: cam.position.z, dx: d.x, dy: d.y, dz: d.z, car: car.marker() };
     },
@@ -706,6 +721,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.walker = walker;
   debug.cable = cable;
   debug.car = car;
+  debug.boats = boats;
   debug.mtn = mtn;
   debug.bigSummit = bigSummit;
   debug.lake = lake;

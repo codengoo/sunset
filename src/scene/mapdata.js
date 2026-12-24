@@ -25,6 +25,7 @@ import { TOWER, towerL, towerW } from './towersite.js';
 import { DIVE_SITES } from './divesite.js';
 import { NE_MARKS, drawNeMap, neArea } from './nesite.js';
 import { BUNGALOWS, CAFE, honNgocArea } from './honngocsite.js';
+import { BOAT_PIER } from './boatdata.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -69,6 +70,7 @@ export const LANDMARKS = [
   { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: 'Ga cáp treo ' + ISLE_NAMES.mtn },
   { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: 'Chòi đỉnh ' + ISLE_NAMES.mtn },
   { x: TOWER.x, z: TOWER.z, ic: 'building-castle', name: TOWER.name },
+  { x: BOAT_PIER.x0 + 6, z: BOAT_PIER.z, ic: 'sailboat', name: BOAT_PIER.name },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: CAMP.x, z: CAMP.z, ic: 'tent', name: CAMP.name },
@@ -538,6 +540,10 @@ function placeAt(x, z, feet) {
     const t = (x - CC.A.x) * CC.ux + (z - CC.A.z) * CC.uz,
       l = Math.abs(-(x - CC.A.x) * CC.uz + (z - CC.A.z) * CC.ux);
     if (t > CC.xNose - 2 && t < CC.L - CC.xNose + 2 && l < CC.hs + 2 && feet > hAt(x, z) + 4) return 'Trên cáp treo';
+  }
+  {
+    const P = BOAT_PIER;
+    if ((x > P.x0 - 1 && x < P.x1 + 9 && Math.abs(z - P.z) < 14) && feet > 0.8) return P.name;
   }
   if (x > MTN.x0 && x < MTN.x1 && z > MTN.z0 && z < MTN.z1) {
     const h = hAt(x, z);
