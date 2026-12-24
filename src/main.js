@@ -17,6 +17,10 @@ import { createBigMap } from './ui/bigmap.js';
 import { initCleanView, fadeHint } from './ui/cleanview.js';
 import { createCompass } from './ui/compass.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
+import { preloadMain } from './scene/preload.js';
+
+// tải trước asset đảo chính (song song với JS + dựng cảnh)
+preloadMain();
 
 const $ = (id) => document.getElementById(id);
 // ?debug: đọc ngay lúc tải (URL sẽ được viết lại theo trạng thái)

@@ -13,10 +13,10 @@
  *      let train = null;                                   // mọi chỗ dùng phải chịu được null: train?.update(...)
  *      deferBuild({
  *        name: 'train',
- *        center: { x, z }, radius: 400,                    // máy quay vào trong radius + 600 m -> dựng ngay (ưu tiên hàng đầu)
+ *        center: { x, z }, radius: 400,                    // máy quay vào trong radius + 250 m -> dựng ngay (ưu tiên hàng đầu)
  *        build() { train = addTrain(scene, { level: quality }); walker.addStatic(train.colliders); train.setNight(nightK); },
  *      });
- *    Thứ tự: đảo chính dựng đồng bộ; các deferBuild chạy lần lượt trong requestIdleCallback (mỗi lần một module), gần trước.
+ *    Thứ tự: đảo chính dựng đồng bộ; khi đảo chính đã hiện, các deferBuild chạy lần lượt lúc rảnh (requestIdleCallback, mỗi lần một module), gần máy quay trước; máy quay tới trong radius + 250 m thì dựng ngay.
  *    Trong build(): đặt luôn trạng thái hiện tại (đêm / thời tiết / chất lượng) vì setSun / setQuality có thể đã chạy trước đó.
  *
  * 3) Thêm vật vào nhóm ĐÃ hiện (model tải xong rồi gắn vào): dùng `stageAdd(parent, child)` thay cho `parent.add(child)`
@@ -141,6 +141,40 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
     return this;
   };
 
+  /* gắn thêm vào nhóm đã hiện sau khi chạy (model tải xong, dựng lại theo chất lượng…): con cũng giữ ẩn tới khi shader xong
+   * (nếu shader đã có sẵn thì hiện ngay trong cùng khung, không nháy) */
+  const late = [];
+  const oAdd = THREE.Object3D.prototype.add;
+  THREE.Object3D.prototype.add = function (...objs) {
+    const r = oAdd.apply(this, objs);
+    if (running && this !== scene) for (const o of objs) if (o.parent === this && !o.isLight && !o.isCamera && (o.material || o.children.length)) late.push(o);
+    return r;
+  };
+  function attached(o) {
+    for (let p = o.parent; p; p = p.parent) {
+      if (held.has(p)) return false; // cả nhánh cha đang chờ
+      if (p === scene) return true;
+    }
+    return false;
+  }
+  // một lượt compile cho cả danh sách (compile duyệt đèn của cả cảnh mỗi lần gọi)
+  function compileList(list) {
+    return compileObj({ traverse: (cb) => list.forEach((o) => o.traverse(cb)), traverseVisible() {} });
+  }
+  function tickLate() {
+    if (!late.length) return;
+    const list = late.splice(0).filter((o) => !held.has(o) && attached(o) && !hasHeavyLight(o));
+    if (!list.length) return;
+    compileList(list);
+    for (const o of list) {
+      const mats = [];
+      o.traverse((m) => m.material && mats.push(...(Array.isArray(m.material) ? m.material : [m.material])));
+      if (!parallel || matsReady(mats)) continue;
+      hide(o);
+      items.push({ obj: o, pri: 0, state: 'comp', mats, t0: performance.now(), hid: [o], heavy: false, c: { x: 0, z: 0, r: 0 } });
+    }
+  }
+
   /** biên dịch (khởi động) mọi vật liệu của obj với đúng tham số khi vẽ: vào render target (không tone map), đèn của cảnh */
   function compileObj(obj) {
     const prev = renderer.getRenderTarget();
@@ -170,6 +204,7 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
   /** mỗi khung (trước khi vẽ): khởi động biên dịch trong ngân sách thời gian, hiện nhóm đã xong */
   const BUDGET = 10; // ms / khung cho phần CPU của compile (dựng chuỗi shader, gửi driver)
   const MAXC = 48; // số nhóm đang biên dịch song song tối đa
+  const MAXC_BG = 2; // … khi đảo chính đã hiện, với nhóm ở xa (> 400 m)
   function tick() {
     if (!items.length) return;
     const t0 = performance.now();
@@ -202,7 +237,9 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
         items.splice(i--, 1);
         continue;
       }
-      if (it.state == 'wait' && performance.now() - t0 < BUDGET && nComp < MAXC) {
+      // sau khi đảo chính đã hiện: việc nền (đảo khác) gửi ít một để còn khung hình cho người đang đi (GPU process dịch shader tuần tự)
+      const maxc = marks.main && it.pri > 400 ? MAXC_BG : MAXC;
+      if (it.state == 'wait' && performance.now() - t0 < BUDGET && nComp < maxc) {
         // nhóm có đèn nặng: biên dịch từng nhánh bị che (compile(nhóm) sẽ đếm đèn của nhóm hai lần -> sai khoá chương trình)
         it.mats = it.heavy ? [].concat(...it.hid.map(compileObj)) : compileObj(it.obj);
         it.state = 'comp';
@@ -215,7 +252,7 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
         nReady++;
       }
     }
-    if (!items.length) mark('compiled');
+    if (!items.length && deferred.every((d) => d.done)) mark('compiled');
   }
 
   /* dựng trễ: lúc rảnh, gần máy quay trước; máy quay tới gần -> dựng ngay */
@@ -254,7 +291,8 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
         idleQ = false;
         // chờ hàng biên dịch vơi bớt rồi mới dựng tiếp (giữ khung hình mượt)
         const busy = items.filter((i) => i.state == 'comp').length;
-        const d = busy < 8 ? nextDeferred() : null;
+        // đảo chính hiện xong rồi mới dựng đảo khác (dựng chiếm luồng chính, làm chậm việc gửi biên dịch)
+        const d = marks.main && busy == 0 ? nextDeferred() : null;
         if (d) _run(d);
         if (deferred.some((x) => !x.done)) _kick();
       },
@@ -263,9 +301,10 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
   }
   /** mỗi khung: vùng có máy quay ở gần -> dựng ngay, không chờ rảnh */
   function near() {
+    if (!marks.main) return;
     const p = cam.position;
     for (const d of deferred)
-      if (!d.done && d.center && Math.hypot(d.center.x - p.x, d.center.z - p.z) < d.radius + 600) {
+      if (!d.done && d.center && Math.hypot(d.center.x - p.x, d.center.z - p.z) < d.radius + 250) {
         _run(d);
         break;
       }
@@ -274,6 +313,7 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
   const api = {
     tick() {
       near();
+      tickLate();
       tick();
     },
     /** bắt đầu: khung hình đầu tiên đã sẵn sàng vẽ */
@@ -293,7 +333,7 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
     },
     /** còn nhóm nào trong bán kính r quanh điểm p chưa hiện */
     pendingNear(p, r) {
-      return items.some((it) => !it.c || Math.hypot(it.c.x - p.x, it.c.z - p.z) - it.c.r < r) || deferred.some((d) => !d.done && d.center && Math.hypot(d.center.x - p.x, d.center.z - p.z) < r + d.radius);
+      return items.some((it) => !it.c || Math.hypot(it.c.x - p.x, it.c.z - p.z) - it.c.r < r);
     },
     stats: () => ({
       parallel,

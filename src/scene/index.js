@@ -59,6 +59,7 @@ import { PERF, createPerf } from './perf.js';
 import { createLoader, deferBuild } from './loader.js';
 import { addPower } from './power.js';
 import { addRoads } from './roads.js';
+import { ISLETS } from './terrain.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -141,40 +142,8 @@ export function createScene(stage, { onFrame } = {}) {
   let peach = null;
   scene.fog = new THREE.FogExp2(0x000000, 0.00032);
   addIslets(scene);
-  // Đảo núi lớn: cả đảo đi bộ được (lưới chia ô, mức chi tiết theo khoảng cách); cáp treo vượt biển (2 ga, cột, cabin) — va chạm + sàn ga
-  const mtn = addMountainPatch(scene);
-  // ruộng bậc thang (sườn đông bắc Đảo núi lớn): mặt ruộng chia ô theo khoảng cách, lúa lay theo gió, suối
-  const terraces = addTerraces(scene);
-  {
-    // lúa không vẽ trong lượt phản chiếu mặt biển (quá nhỏ để thấy, rất nhiều tam giác)
-    const br = water.onBeforeRender;
-    water.onBeforeRender = function (...a) {
-      const v = terraces.rice.visible;
-      terraces.rice.visible = false;
-      br.apply(this, a);
-      terraces.rice.visible = v;
-    };
-  }
-  // Bản Mây dưới chân ruộng bậc thang: nhà sàn (một nhà vào được), cối giã gạo sức nước, gà, trâu, khói bếp
-  const village = addVillage(scene, { level: 'mid' });
   const cable = addCableCar(scene, { level: 'mid', hud: stage });
   walker.addStatic({ segs: cable.colliders.segs, circles: cable.colliders.circles, zones: cable.zones });
-  // chòi ngắm cảnh trên đỉnh Đảo núi lớn + biển chỉ đường gỗ trên các đường mòn
-  const bigSummit = addBigSummit(scene);
-  walker.addStatic({ segs: bigSummit.colliders.segs, circles: bigSummit.colliders.circles, zones: bigSummit.zones });
-  // Hồ Núi Mây trên Đảo núi lớn: mặt nước phản chiếu, bờ sỏi, lau sậy, súng, suối, bến gỗ + thuyền — chặn nước sâu, sàn bến
-  const lake = addLake(scene, { sea: water, level: 'mid' });
-  walker.addStatic({ zones: [lake.zone] });
-  lake.onColliders = () => applyColliders();
-  // tháp canh trên sườn đông Đảo núi lớn (cầu thang trong thân tháp, sàn đua, đường mòn đá)
-  const watchtower = addWatchtower(scene, { level: 'mid' });
-  walker.addStatic({ segs: watchtower.colliders.segs, circles: watchtower.colliders.circles, zones: watchtower.zones });
-  // chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (cổng tam quan, bậc đá, sân, chính điện, tháp chuông: E thỉnh chuông)
-  const pagoda = addPagoda(scene, { hud: stage });
-  walker.addStatic({ segs: pagoda.colliders.segs, circles: pagoda.colliders.circles, zones: pagoda.zones });
-  // zipline từ sàn đua tháp canh xuống bãi biển
-  const zipline = addZipline(scene, { level: 'mid', hud: stage });
-  walker.addStatic({ segs: zipline.colliders.segs, circles: zipline.colliders.circles, zones: zipline.zones });
   // chân tường bẩn / rêu (vá shader trong từng công trình) + dải đất sỏi, cỏ dại ôm chân tường (gộp 2 lượt vẽ)
   initGrime(scene);
   // cây cổ thụ khổng lồ (dựng một lần): thân, rễ trụ, cành rơi + mặt rễ leo được
@@ -185,33 +154,135 @@ export function createScene(stage, { onFrame } = {}) {
   const beach = addBeachSets(scene);
   // ô tô điện VinFast lái được (đỗ trên cầu đá, đầu phía đảo chính)
   const car = addCar(scene, { walker, dom: renderer.domElement, hud: stage });
-  // khu cắm trại ven hồ Núi Mây (lều, lửa trại, ghế, bàn, võng, đèn LED, bến câu, xe bán tải)
-  const camp = addCamp(scene);
-  walker.addStatic({ segs: camp.colliders.segs, circles: camp.colliders.circles, zones: camp.zones });
-  // Đảo Vọng Hải bổ đôi: hẻm vực + eo biển, cầu treo, 2 hầm, đường mòn đá (nesplit.js) — va chạm + sàn cầu / hầm / bậc
-  const ne = addNeSplit(scene, { level: 'mid' });
-  walker.addStatic({ segs: ne.colliders.segs, circles: ne.colliders.circles, zones: ne.zones });
-  // bãi đáp trực thăng trên mỏm phẳng nửa đông Đảo Vọng Hải: sàn bê tông, vạch sơn, đèn viền, ống gió, lan can, trực thăng đỗ
-  const heli = addHelipad(scene, { level: 'mid' });
-  walker.addStatic({ segs: heli.colliders.segs, circles: heli.colliders.circles, zones: [heli.zone] });
-  // Hòn Ngọc: quán cà phê ngắm hoàng hôn trên cọc + bungalow + lối đá, võng, ghế bố — va chạm + sàn đi bộ
-  const honNgoc = addHonNgoc(scene);
-  walker.addStatic({ segs: honNgoc.colliders.segs, circles: honNgoc.colliders.circles, zones: honNgoc.zones });
   // hầm đi bộ dưới đáy biển đảo chính <-> Hòn Ngọc (hnroute.js / hntunnel.js)
   const hnTunnel = addHnTunnel(scene);
   walker.addStatic({ segs: hnTunnel.colliders.segs, zones: hnTunnel.zones });
   // thuyền du lịch (bến gỗ dưới ga cáp treo B): lên tàu, đi lại trên boong, cầm lái quanh các đảo
   const boats = addBoats(scene, { water, hud: stage });
   walker.addStatic({ segs: boats.colliders.segs, circles: boats.colliders.circles, zones: boats.zones });
-  // Thác Mây: hồ Núi Mây tràn xuống vách đá, hồ chân thác, suối ra biển, bậc đá, hốc sau màn nước
-  const falls = addFalls(scene, { level: 'mid' });
-  walker.addStatic({ zones: [falls.zone] });
   // nhà máy điện hạt nhân Hòn Tây + đường dây 220 kV + TBA các đảo (power.js tự đăng ký va chạm + vùng)
   let power = null;
   deferBuild({ name: 'power', center: { x: -2600, z: 150 }, radius: 1100, build() { power = addPower(scene, { walker }); power.setNight(nightK); } });
   // đường ô tô + cầu cạn ô tô + Cầu Hòn Ngọc + làn ô tô trên cầu chung (roads.js, dữ liệu routes-plan.js)
   const roads = addRoads(scene, { walker, level: 'mid' });
 
+  /* Đảo khác: dựng trễ (loader.js deferBuild) — lúc rảnh sau khi đảo chính đã hiện, hoặc ngay khi máy quay tới gần.
+   * Biến = null tới khi dựng xong: mọi chỗ dùng phải chịu được null (?.). afterBuild(): áp lại trạng thái hiện tại (mặt trời, chất lượng, model, va chạm). */
+  let mtn = null,
+    terraces = null,
+    village = null,
+    bigSummit = null,
+    lake = null,
+    watchtower = null,
+    pagoda = null,
+    zipline = null,
+    camp = null,
+    falls = null,
+    ne = null,
+    heli = null,
+    honNgoc = null;
+  const ISLE = (id) => ISLETS.find((q) => q.id == id);
+  const MTN_I = ISLE('mtn'),
+    NE_I = ISLE('ne'),
+    SW_I = ISLE('sw');
+  const near = (I) => ({ center: { x: I.x, z: I.z }, radius: I.r });
+  function afterBuild() {
+    if (lastSun) setSun(lastSun.v, lastSun.day);
+    if (quality) {
+      lake?.setQuality(quality);
+    }
+    if (models) {
+      pagoda?.addModels(models);
+      village?.addModels(models);
+      if (ne && !neProps && quality) neProps = { circles: ne.setModels(models, quality).circles };
+    }
+    applyColliders();
+  }
+  const MTN_PARTS = [
+    () => {
+      // Đảo núi lớn: cả đảo đi bộ được (lưới chia ô, mức chi tiết theo khoảng cách); cáp treo vượt biển (2 ga, cột, cabin) — va chạm + sàn ga
+      mtn = addMountainPatch(scene);
+    },
+    () => {
+      // ruộng bậc thang (sườn đông bắc Đảo núi lớn): mặt ruộng chia ô theo khoảng cách, lúa lay theo gió, suối
+      terraces = addTerraces(scene);
+    },
+    () => {
+      // Bản Mây dưới chân ruộng bậc thang: nhà sàn (một nhà vào được), cối giã gạo sức nước, gà, trâu, khói bếp
+      village = addVillage(scene, { level: 'mid' });
+    },
+    () => {
+      // chòi ngắm cảnh trên đỉnh Đảo núi lớn + biển chỉ đường gỗ trên các đường mòn
+      bigSummit = addBigSummit(scene);
+      walker.addStatic({ segs: bigSummit.colliders.segs, circles: bigSummit.colliders.circles, zones: bigSummit.zones });
+    },
+    () => {
+      // Hồ Núi Mây trên Đảo núi lớn: mặt nước phản chiếu, bờ sỏi, lau sậy, súng, suối, bến gỗ + thuyền — chặn nước sâu, sàn bến
+      lake = addLake(scene, { sea: water, level: 'mid' });
+      walker.addStatic({ zones: [lake.zone] });
+      lake.onColliders = () => applyColliders();
+    },
+    () => {
+      // tháp canh trên sườn đông Đảo núi lớn (cầu thang trong thân tháp, sàn đua, đường mòn đá)
+      watchtower = addWatchtower(scene, { level: 'mid' });
+      walker.addStatic({ segs: watchtower.colliders.segs, circles: watchtower.colliders.circles, zones: watchtower.zones });
+    },
+    () => {
+      // chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (cổng tam quan, bậc đá, sân, chính điện, tháp chuông: E thỉnh chuông)
+      pagoda = addPagoda(scene, { hud: stage });
+      walker.addStatic({ segs: pagoda.colliders.segs, circles: pagoda.colliders.circles, zones: pagoda.zones });
+    },
+    () => {
+      // zipline từ sàn đua tháp canh xuống bãi biển
+      zipline = addZipline(scene, { level: 'mid', hud: stage });
+      walker.addStatic({ segs: zipline.colliders.segs, circles: zipline.colliders.circles, zones: zipline.zones });
+    },
+    () => {
+      // khu cắm trại ven hồ Núi Mây (lều, lửa trại, ghế, bàn, võng, đèn LED, bến câu, xe bán tải)
+      camp = addCamp(scene);
+      walker.addStatic({ segs: camp.colliders.segs, circles: camp.colliders.circles, zones: camp.zones });
+    },
+    () => {
+      // Thác Mây: hồ Núi Mây tràn xuống vách đá, hồ chân thác, suối ra biển, bậc đá, hốc sau màn nước
+      falls = addFalls(scene, { level: 'mid' });
+      walker.addStatic({ zones: [falls.zone] });
+    },
+  ];
+  MTN_PARTS.forEach((build, i) => deferBuild({ name: 'mtn' + i, ...near(MTN_I), pri: i * 30, build: () => (build(), afterBuild()) }));
+  {
+    // lúa không vẽ trong lượt phản chiếu mặt biển (quá nhỏ để thấy, rất nhiều tam giác)
+    const br = water.onBeforeRender;
+    water.onBeforeRender = function (...a) {
+      if (!terraces) return br.apply(this, a);
+      const v = terraces.rice.visible;
+      terraces.rice.visible = false;
+      br.apply(this, a);
+      terraces.rice.visible = v;
+    };
+  }
+  deferBuild({
+    name: 'vongHai',
+    ...near(NE_I),
+    build() {
+      // Đảo Vọng Hải bổ đôi: hẻm vực + eo biển, cầu treo, 2 hầm, đường mòn đá (nesplit.js) — va chạm + sàn cầu / hầm / bậc
+      ne = addNeSplit(scene, { level: 'mid' });
+      walker.addStatic({ segs: ne.colliders.segs, circles: ne.colliders.circles, zones: ne.zones });
+      // bãi đáp trực thăng trên mỏm phẳng nửa đông Đảo Vọng Hải: sàn bê tông, vạch sơn, đèn viền, ống gió, lan can, trực thăng đỗ
+      heli = addHelipad(scene, { level: 'mid' });
+      walker.addStatic({ segs: heli.colliders.segs, circles: heli.colliders.circles, zones: [heli.zone] });
+      afterBuild();
+    },
+  });
+  deferBuild({
+    name: 'honNgoc',
+    ...near(SW_I),
+    build() {
+      // Hòn Ngọc: quán cà phê ngắm hoàng hôn trên cọc + bungalow + lối đá, võng, ghế bố — va chạm + sàn đi bộ
+      honNgoc = addHonNgoc(scene);
+      walker.addStatic({ segs: honNgoc.colliders.segs, circles: honNgoc.colliders.circles, zones: honNgoc.zones });
+      afterBuild();
+    },
+  });
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
   scene.add(hemi);
@@ -287,8 +358,10 @@ export function createScene(stage, { onFrame } = {}) {
     envDirty = true;
   let sunNow = new THREE.Vector3(-1, 0, 0);
   const moonDir = new THREE.Vector3();
+  let lastSun = null;
   function setSun(v, day) {
     v = V3(v);
+    lastSun = { v: v.clone(), day };
     sunNow.copy(v);
     const alt = Math.asin(Math.max(-1, Math.min(1, v.y))) / (Math.PI / 180);
     su.sunPosition.value.copy(v);
@@ -310,9 +383,9 @@ export function createScene(stage, { onFrame } = {}) {
       sunL.intensity = 0.45 * moonK;
       sunL.position.copy(moonDir).multiplyScalar(600).add(sunL.target.position);
     }
-    lake.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, 1 - ss(alt, -6, 1));
-    heli.setNight(1 - ss(alt, -6, 1));
-    falls.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, scene.fog && scene.fog.color);
+    lake?.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, 1 - ss(alt, -6, 1));
+    heli?.setNight(1 - ss(alt, -6, 1));
+    falls?.setSun(alt > -2 ? v : moonDir, sunL.color, sunL.intensity / 3.2, 0.05 + 0.95 * day01, scene.fog && scene.fog.color);
     twi.material.uniforms.mw.value = 1 - ss(alt, -16, -10);
     // bloom: ban ngày trời rất sáng (HDR) -> nâng ngưỡng để chỉ đĩa mặt trời/vệt nắng tỏa sáng, không làm mờ đục cả cảnh
     // ban ngày Preetham quá sáng so với cảnh -> trời trắng bệch sau ACES; hạ độ sáng riêng bầu trời để giữ màu xanh
@@ -367,17 +440,17 @@ export function createScene(stage, { onFrame } = {}) {
     barn.setDay(1 - nightK);
     bridges.setNight(nightK);
     cable.setNight(nightK);
-    bigSummit.setNight(nightK);
+    bigSummit?.setNight(nightK);
     harbor.setNight(nightK);
     car.setNight(nightK);
-    watchtower.setNight(nightK);
-    zipline.setNight(nightK);
-    camp.setNight(nightK);
-    ne.setNight(nightK);
-    honNgoc.setSun(alt);
+    watchtower?.setNight(nightK);
+    zipline?.setNight(nightK);
+    camp?.setNight(nightK);
+    ne?.setNight(nightK);
+    honNgoc?.setSun(alt);
     boats.setNight(nightK);
-    pagoda.setNight(nightK);
-    village.setNight(nightK);
+    pagoda?.setNight(nightK);
+    village?.setNight(nightK);
     power?.setNight(nightK);
     roads.setNight(nightK);
     fauna.setSun(alt, v.x);
@@ -420,7 +493,7 @@ export function createScene(stage, { onFrame } = {}) {
     // thuỷ triều: đá ngầm rêu tảo, hà bám cọc cầu tàu, vũng nước, phao (cần vị trí cọc từ addProps)
     if (tideProps) tideProps.dispose();
     tideProps = addTideScene(scene, models, quality);
-    neProps = { circles: ne.setModels(models, quality).circles };
+    neProps = ne ? { circles: ne.setModels(models, quality).circles } : null;
     // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
     scene.remove(tunnel.group);
     tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
@@ -434,7 +507,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders, neProps || {}, village.colliders, falls.colliders()],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake ? lake.colliders() : {}, tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders, neProps || {}, village ? village.colliders : {}, falls ? falls.colliders() : {}],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -463,8 +536,8 @@ export function createScene(stage, { onFrame } = {}) {
     .then((M) => {
       models = M;
       barn.addModels(M);
-      pagoda.addModels(M);
-      village.addModels(M);
+      pagoda?.addModels(M);
+      village?.addModels(M);
       if (quality) buildProps();
       return true;
     })
@@ -559,7 +632,7 @@ export function createScene(stage, { onFrame } = {}) {
     peach = addPeach(scene, q);
     giants.setLevel(q);
     rebuildExtras(q);
-    lake.setQuality(q);
+    lake?.setQuality(q);
     dive.setQuality(q);
     walker.setTrees(trunks(q));
     scene.add(veg.group);
@@ -621,7 +694,7 @@ export function createScene(stage, { onFrame } = {}) {
       const riding = cable.update(dt / 1000, cam, walker);
       PERF.e();
       PERF.b('zipline');
-      const zipping = zipline.update(dt / 1000, cam, walker);
+      const zipping = !!zipline && zipline.update(dt / 1000, cam, walker);
       PERF.e();
       PERF.b('car');
       const driving = car.update(dt / 1000, cam, riding || zipping);
@@ -649,43 +722,44 @@ export function createScene(stage, { onFrame } = {}) {
       if (tideProps) tideProps.update();
       PERF.e();
       PERF.b('mtn');
-      mtn.update(lp);
+      mtn?.update(lp);
       PERF.e();
       PERF.b('lake');
-      lake.update(WIND.value, cam.position);
+      lake?.update(WIND.value, cam.position);
       PERF.e();
       updateGrime();
       PERF.b('ne');
-      ne.update(cam.position, WIND.value, dt / 1000, walker.active);
+      ne?.update(cam.position, WIND.value, dt / 1000, walker.active);
       PERF.e();
       PERF.b('terraces');
-      terraces.update(cam.position);
+      terraces?.update(cam.position);
       PERF.e();
       PERF.b('village');
-      if (REG.step('village', dt / 1000) !== null) village.update(t / 1000, cam.position);
+      if (village && REG.step('village', dt / 1000) !== null) village.update(t / 1000, cam.position);
       PERF.e();
       PERF.b('falls');
-      falls.update(WIND.value, cam);
+      falls?.update(WIND.value, cam);
       PERF.e();
       PERF.b('heli');
-      if (REG.step('helipad', dt / 1000) !== null) heli.update(WIND.value, cam.position);
+      if (heli && REG.step('helipad', dt / 1000) !== null) heli.update(WIND.value, cam.position);
       PERF.e();
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
-      if (mtnProps) mtnProps.group.visible = mtn.near(lp, 1000);
+      const mtnNear = !!mtn && mtn.near(lp, 1000);
+      if (mtnProps) mtnProps.group.visible = mtnNear;
       PERF.b('bigSummit');
-      bigSummit.update(cam, mtn.near(lp, 1000));
+      bigSummit?.update(cam, mtnNear);
       PERF.e();
       PERF.b('watchtower');
-      if ((sd = REG.step('watchtower', dt / 1000)) !== null) watchtower.update(sd, cam);
+      if (watchtower && (sd = REG.step('watchtower', dt / 1000)) !== null) watchtower.update(sd, cam);
       PERF.e();
       PERF.b('camp');
-      if (REG.step('camp', dt / 1000) !== null) camp.update(WIND.value, cam, renderer.domElement.height);
+      if (camp && REG.step('camp', dt / 1000) !== null) camp.update(WIND.value, cam, renderer.domElement.height);
       PERF.e();
       PERF.b('honNgoc');
-      if ((sd = REG.step('honngoc', dt / 1000)) !== null) honNgoc.update(cam, sd);
+      if (honNgoc && (sd = REG.step('honngoc', dt / 1000)) !== null) honNgoc.update(cam, sd);
       PERF.e();
       PERF.b('pagoda');
-      pagoda.update(cam, mtn.near(lp, 1000), walker);
+      pagoda?.update(cam, mtnNear, walker);
       PERF.e();
       PERF.b('grass');
       if (veg) veg.updateGrass(lp);
@@ -821,17 +895,17 @@ export function createScene(stage, { onFrame } = {}) {
       wheelA: stream.wheelAngle,
       mill: mill.audio,
       cable: cable.audio(cam),
-      lake: lake.audio(cam.position),
+      lake: lake?.audio(cam.position),
       car: car.audio(),
-      zip: zipline.audio(),
-      camp: camp.audio,
+      zip: zipline?.audio(),
+      camp: camp?.audio,
       dive: dive.audio(),
       wx: weather.audio(),
-      cafe: honNgoc.audio(p),
+      cafe: honNgoc?.audio(p),
       boat: boats.audio(cam),
-      pagoda: pagoda.audio(cam),
-      village: village.audio,
-      falls: falls.audio(cam.position),
+      pagoda: pagoda?.audio(cam),
+      village: village?.audio,
+      falls: falls?.audio(cam.position),
       fauna: fauna.audio(p),
       power: power?.audio(cam),
     };
@@ -851,7 +925,7 @@ export function createScene(stage, { onFrame } = {}) {
       cable.abort();
       car.abort();
       boats.abort();
-      zipline.abort();
+      zipline?.abort();
       const pose = walker.exit();
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
@@ -902,27 +976,32 @@ export function createScene(stage, { onFrame } = {}) {
     pr: renderer.getPixelRatio(),
   });
   debug.walk = walk;
+  // module dựng trễ: đọc qua getter (null tới khi dựng xong)
+  Object.defineProperties(debug, {
+    mtn: { get: () => mtn, enumerable: true },
+    terraces: { get: () => terraces, enumerable: true },
+    village: { get: () => village, enumerable: true },
+    bigSummit: { get: () => bigSummit, enumerable: true },
+    lake: { get: () => lake, enumerable: true },
+    watchtower: { get: () => watchtower, enumerable: true },
+    zipline: { get: () => zipline, enumerable: true },
+    camp: { get: () => camp, enumerable: true },
+    ne: { get: () => ne, enumerable: true },
+    honNgoc: { get: () => honNgoc, enumerable: true },
+    pagoda: { get: () => pagoda, enumerable: true },
+    heli: { get: () => heli, enumerable: true },
+    falls: { get: () => falls, enumerable: true },
+  });
   debug.walker = walker;
   debug.cable = cable;
   debug.car = car;
   debug.boats = boats;
-  debug.mtn = mtn;
-  debug.terraces = terraces;
-  debug.village = village;
-  debug.bigSummit = bigSummit;
-  debug.lake = lake;
   debug.grime = grimeStats;
   debug.grimeAt = grimeGroundAt;
   debug.giants = giants;
-  debug.watchtower = watchtower;
-  debug.zipline = zipline;
-  debug.camp = camp;
   debug.dive = dive;
-  debug.ne = ne;
-  debug.honNgoc = honNgoc;
   debug.hnTunnel = hnTunnel;
   debug.roads = roads;
-  debug.pagoda = pagoda;
   debug.fauna = fauna;
   debug.ctl = ctl;
   debug.camera = cam;
