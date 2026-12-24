@@ -12,6 +12,7 @@ import { tunnelLight } from './tunnel.js';
 import { natStoneMat, stepSlabs, stoneTint } from './natstone.js';
 import { mulberry32, rngKit } from './rng.js';
 import { addGrime, skirtCircle } from './groundgrime.js';
+import { addLighthouseBeam } from './lhbeam.js';
 
 const TAU = Math.PI * 2;
 const { x: CX, z: CZ, yb, yt, yD, RI, RC, R0, R1, RG, RB, rise, dA, a0, N } = LH;
@@ -427,14 +428,14 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   const rot = new THREE.Group();
   rot.position.set(CX, yt + 1.45, CZ);
   const lensMat = new THREE.MeshStandardMaterial({ color: 0x8aa0a8, roughness: 0.1, metalness: 0.6, emissive: 0xffe0a0, emissiveIntensity: 0 });
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (const sd of [-1, 1]) {
     const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.62), lensMat);
     lens.position.x = sd * 0.52;
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 60, 20, 1, true).rotateZ((sd * Math.PI) / 2).translate(sd * 30.5, 0, 0), beamMat);
-    rot.add(lens, beam);
+    rot.add(lens);
   }
   group.add(rot);
+  // chùm sáng thể tích + vệt trên biển + loé (lhbeam.js)
+  const beamFx = addLighthouseBeam(rot, group, { tower: { x: CX, z: CZ, r: R0 + 0.3, yTop: yt }, level });
   const beam = new THREE.PointLight(0xffc47a, 0, 140, 1.6);
   beam.position.set(CX, yt + 1.45, CZ);
   group.add(beam);
@@ -539,14 +540,15 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   };
 
   let ang = 0;
-  function update(dt, night) {
-    lampMat.emissiveIntensity = night * 6;
-    lensMat.emissiveIntensity = night * 3;
-    beamMat.opacity = night * 0.16;
-    beam.intensity = night * 1800;
-    winOutMat.emissiveIntensity = night * 0.6;
+  /** cam, wx (weather.params) không bắt buộc: thiếu cam thì bỏ qua chùm thể tích */
+  function update(dt, night, cam, wx) {
     ang += dt * 0.55;
     rot.rotation.y = ang;
+    const face = cam ? beamFx.update(dt, night, cam, wx) : 0;
+    lampMat.emissiveIntensity = night * (6 + 10 * face);
+    lensMat.emissiveIntensity = night * (3 + 6 * face);
+    beam.intensity = night * 1800;
+    winOutMat.emissiveIntensity = night * 0.6;
   }
   return { group, lamp, beam, colliders: { segs, circles }, zone, update, windows };
 }

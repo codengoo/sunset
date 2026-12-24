@@ -603,7 +603,7 @@ export function createScene(stage, { onFrame } = {}) {
       if (flowers) flowers.update(lp);
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
-      lighthouse.update(dt / 1000, lhNight);
+      lighthouse.update(dt / 1000, lhNight, cam, weather.params);
       dive.update(dt / 1000, nightK, scene.fog.color);
       birds.update(WIND.value);
       fauna.update(dt / 1000, WIND.value, cam.position, { px: renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)) });
