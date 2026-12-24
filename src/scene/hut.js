@@ -8,6 +8,7 @@ import { SUMMIT } from './route.js';
 import { PLAT, meshH } from './terrain.js';
 import { mulberry32, rngKit } from './rng.js';
 import { boxUV, matte, pbrMat, timberGeo } from './props.js';
+import { addGrime, skirtRect } from './groundgrime.js';
 
 /** Kích thước chòi (dùng cho va chạm khi đi bộ): nửa cạnh sàn, độ cao sàn */
 export const HUT = { S: 2.6, FL: 0.75 };
@@ -242,5 +243,7 @@ export function addHut(scene) {
   }
   group.position.set(SUMMIT.x, PLAT, SUMMIT.z);
   scene.add(group);
+  addGrime(group);
+  skirtRect('hut', SUMMIT.x, SUMMIT.z, HUT.S, HUT.S);
   return group;
 }

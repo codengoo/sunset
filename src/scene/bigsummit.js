@@ -16,6 +16,7 @@ import { MTN, PEAK, TRAILS, mtnH } from './mtnpatch.js';
 import { mulberry32, rngKit } from './rng.js';
 import { boxUV, matte, pbrMat, timberGeo } from './props.js';
 import { beamBetween, logGeo } from './hut.js';
+import { addGrime, skirtCircle, skirtRect } from './groundgrime.js';
 
 /** Chòi đỉnh: tâm (lệch 1 m về đông so với tâm nền đỉnh để cửa khớp đường mòn), nửa cạnh sàn, độ cao sàn trên nền.
  * Cửa + bậc đá ở phía nam (+z), đường mòn từ ga lên tới đây. */
@@ -638,6 +639,8 @@ export function addBigSummit(scene) {
   light.position.set(0, LC.y - 0.1, 0);
   group.add(light);
   scene.add(group);
+  addGrime(group);
+  skirtRect('bigsummit', HUT2.x, HUT2.z, HUT2.S + 0.06, HUT2.S + 0.06);
 
   // biển chỉ đường (toạ độ thế giới)
   const signs = buildSigns(K, { board: M.board, log: M.log, stone: M.stone });
@@ -648,6 +651,8 @@ export function addBigSummit(scene) {
   }
   for (const m of signs.texts) signGroup.add(m);
   scene.add(signGroup);
+  addGrime(signGroup);
+  SIGNS.forEach((s, i) => skirtCircle(`sign${i}`, s.x, s.z, 0.12, { w: 0.5, tufts: 2.5 }));
 
   /* ---- va chạm (toạ độ thế giới). cục bộ (lx, lz) -> thế giới: x = cx - lz, z = cz + lx ---- */
   const W = (lx, lz) => [HUT2.x - lz, HUT2.z + lx];

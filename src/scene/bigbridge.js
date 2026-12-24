@@ -10,6 +10,8 @@ import { hAt } from './terrain.js';
 import { matte, pbrMat } from './props.js';
 import { stoneLook } from './paths.js';
 import { addBridgeLamps } from './bridgelamps.js';
+import { DRESS_SPOTS } from './dressing.js';
+import { addGrime } from './groundgrime.js';
 
 /** Hình học cầu (mặt bằng + cao độ mặt cầu); s = khoảng cách dọc cầu tính từ đầu A (đảo chính) */
 export const BIG = (() => {
@@ -312,6 +314,7 @@ export function addBigBridge(scene, { level = 'mid' } = {}) {
     surf: 'stone',
   });
   scene.add(group);
+  addGrime(group, { k: 1.2 });
   return {
     group,
     colliders: { circles: [], segs, decks },

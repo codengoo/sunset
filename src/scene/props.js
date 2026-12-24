@@ -9,6 +9,7 @@ import { SUMMIT, isClear, landPt, noTree, pathDist } from './route.js';
 import { PLAT, hAt, meshH, slope } from './terrain.js';
 import { windy } from './util.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { addGrime } from './groundgrime.js';
 
 const BASE = (import.meta.env ? import.meta.env.BASE_URL : '/') + 'assets/'; // node (script) không có import.meta.env
 const _m = new THREE.Matrix4(),
@@ -412,6 +413,7 @@ export function addProps(scene, M, level) {
       po = new THREE.Mesh(mergeGeometries(posts), postMat);
     pm.castShadow = pm.receiveShadow = po.castShadow = po.receiveShadow = true;
     group.add(pm, po);
+    addGrime(po);
   }
 
   /* cây gãy cạnh chòi (phía +x, không chắn lối vào phía -x) */

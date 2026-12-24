@@ -16,6 +16,7 @@ import { buildStreamExit } from './streamexit.js';
 import { CJ_T } from './cableroute.js';
 import { buildCableTunnel } from './cabletunnel.js';
 import { natStoneMat, roughSlab, stepSlabs, stoneTint } from './natstone.js';
+import { addGrime } from './groundgrime.js';
 
 const X0 = SUMMIT.x,
   Z0 = SUMMIT.z,
@@ -647,6 +648,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
   }
 
   scene.add(group);
+  addGrime(group);
   /** Vùng trong lòng hầm (phần có trần) cho chế độ đi bộ */
   const zone = {
     /** sàn hầm nếu (x,z) trong hầm và chân đang ở dưới mặt núi; null nếu không */

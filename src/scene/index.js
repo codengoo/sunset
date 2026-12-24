@@ -11,6 +11,7 @@ import { addLighthouse } from './lighthouse.js';
 import { WIND } from './util.js';
 import { addHut } from './hut.js';
 import { addBigSummit } from './bigsummit.js';
+import { grimeGroundAt, grimeStats, initGrime, updateGrime } from './groundgrime.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
@@ -107,6 +108,8 @@ export function createScene(stage, { onFrame } = {}) {
   const lake = addLake(scene, { sea: water, level: 'mid' });
   walker.addStatic({ zones: [lake.zone] });
   lake.onColliders = () => applyColliders();
+  // chân tường bẩn / rêu (vá shader trong từng công trình) + dải đất sỏi, cỏ dại ôm chân tường (gộp 2 lượt vẽ)
+  initGrime(scene);
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -480,6 +483,7 @@ export function createScene(stage, { onFrame } = {}) {
       water.position.set(cam.position.x, 0, cam.position.z);
       mtn.update(cam.position);
       lake.update(WIND.value, cam.position);
+      updateGrime();
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));
@@ -633,6 +637,8 @@ export function createScene(stage, { onFrame } = {}) {
   debug.mtn = mtn;
   debug.bigSummit = bigSummit;
   debug.lake = lake;
+  debug.grime = grimeStats;
+  debug.grimeAt = grimeGroundAt;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

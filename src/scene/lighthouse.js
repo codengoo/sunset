@@ -11,6 +11,7 @@ import { WEATHERED, matte, pbrMat } from './props.js';
 import { tunnelLight } from './tunnel.js';
 import { natStoneMat, stepSlabs, stoneTint } from './natstone.js';
 import { mulberry32, rngKit } from './rng.js';
+import { addGrime, skirtCircle } from './groundgrime.js';
 
 const TAU = Math.PI * 2;
 const { x: CX, z: CZ, yb, yt, yD, RI, RC, R0, R1, RG, RB, rise, dA, a0, N } = LH;
@@ -439,6 +440,8 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   group.add(beam);
 
   scene.add(group);
+  addGrime(group);
+  skirtCircle('lighthouse', CX, CZ, R0 + 0.02);
 
   /* ---- va chạm ---- */
   const ring = (r, n, fn) => {

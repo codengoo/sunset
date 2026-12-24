@@ -11,6 +11,7 @@ import { WEATHERED, boxUV, matte, pbrMat, timberBox } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { NOISE_GLSL, WIND, fbm } from './util.js';
 import { waterNormals } from './water.js';
+import { addGrime, skirtRect } from './groundgrime.js';
 
 /** Mẫu suối tại quãng đường s */
 const at = (s) => R.pts[Math.max(0, Math.min(R.pts.length - 1, Math.round((s / R.len) * (R.pts.length - 1))))];
@@ -484,6 +485,8 @@ export function addStream(scene, { level = 'mid' } = {}) {
     for (const m of mists) m(dt);
   };
   scene.add(group);
+  addGrime(group);
+  skirtRect('mill', MILL.x, MILL.z, MILL.w / 2 + 0.15, MILL.l / 2 + 0.15);
   /** Điểm suối gần máy quay nhất (để đặt nguồn âm), khoảng cách */
   const near = new THREE.Vector3();
   function nearest(p) {

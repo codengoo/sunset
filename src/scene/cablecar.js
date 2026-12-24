@@ -15,6 +15,7 @@ import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
 import { hAt } from './terrain.js';
 import { pbr } from './props.js';
 import { ISLE_NAMES } from './islenames.js';
+import { addGrime, skirtRect } from './groundgrime.js';
 
 /* ---------------- Bố cục ---------------- */
 const SA = { x: 43.5, z: 82.0 }; // dưới nhà kho + cụm đào (barnsite.js), sườn tây nam
@@ -1202,6 +1203,9 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
   }
 
   scene.add(group);
+  addGrime(group);
+  for (const S of [CC.A, CC.B]) skirtRect(S.name, ...stW(S, (xBack + xEdge) / 2, 0), (xEdge - xBack) / 2, W, Math.atan2(-S.uz, S.ux));
+  towers.forEach((t, i) => t.foot == 'islet' && t.legs.forEach((p, j) => skirtRect(`cct${i}-${j}`, p.x, p.z, 0.8, 0.8, Math.atan2(-U.z, U.x))));
 
   /* va chạm + vùng sàn đi bộ cho walker */
   const segs = [...stA.segs, ...stB.segs],

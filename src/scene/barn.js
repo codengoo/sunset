@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BARN } from './barnsite.js';
 import { mulberry32, rngKit } from './rng.js';
 import { boxUV, matte, pbrMat, timberGeo } from './props.js';
+import { addGrime, skirtRect } from './groundgrime.js';
 
 export { BARN };
 /** Model CC0 dùng trong kho (nạp cùng loadModels ở index.js) */
@@ -545,6 +546,8 @@ export function addBarn(scene) {
   FILL.uBarnO.value.copy(group.position);
   FILL.uBulbP.value.copy(BULB).add(group.position);
   scene.add(group);
+  addGrime(group);
+  skirtRect('barn', BARN.x, BARN.z, BARN.L / 2, BARN.W / 2);
 
   /* va chạm (tọa độ thế giới) */
   const bx = BARN.x,

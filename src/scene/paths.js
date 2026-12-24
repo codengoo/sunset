@@ -7,6 +7,7 @@ import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
 import { WEATHERED, matte, pbr, pbrMat } from './props.js';
 import { natStoneMat, placeGeo, roughRock, roughSlab, stepSlabs, stoneTint } from './natstone.js';
+import { addGrime } from './groundgrime.js';
 // chỗ trống trừ đường mòn (rãnh hầm, nhà guồng...) — cọc không cắm vào đó
 const isClearX = (x, z) => isClear(x, z, -0.2) && pathDist(x, z) > 1.5;
 
@@ -370,6 +371,7 @@ export function addPaths(scene, texSize = 1024) {
   });
   lanM.castShadow = true;
   group.add(lanM, lampM);
+  addGrime(lanM);
 
   // cọc gỗ cũ dọc các đường đất (đường chính dày hơn, đường vòng / nhánh thưa hơn); bỏ chỗ gần suối / đường khác
   const posts = [];
@@ -428,6 +430,7 @@ export function addPaths(scene, texSize = 1024) {
   postM.receiveShadow = true;
   postM.castShadow = true;
   group.add(postM);
+  addGrime(postM);
 
   return {
     group,

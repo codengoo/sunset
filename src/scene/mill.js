@@ -15,6 +15,7 @@ import { MILL } from './stream.js';
 import { WEATHERED, boxUV, instanced, matte, pbr, pbrMat, timberBox } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
+import { addGrime } from './groundgrime.js';
 
 const BASE = import.meta.env.BASE_URL + 'assets/';
 /** lớp riêng cho bóng đổ của đèn trong nhà: chỉ vật bật lớp này mới đổ bóng vào shadow map của đèn */
@@ -591,6 +592,7 @@ export function addMillInterior(scene, { level = 'mid' } = {}) {
     o.layers.enable(SH_LAYER);
   });
   scene.add(group);
+  addGrime(group);
 
   /* va chạm thêm: bàn, thùng, can */
   const CRATE = { x: R.x0 + 0.38, z: R.z1 - 0.26 },

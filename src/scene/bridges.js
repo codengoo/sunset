@@ -8,6 +8,7 @@ import { ISLETS, hAt } from './terrain.js';
 import { WEATHERED, matte, pbrMat, timberBox } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { addBigBridge } from './bigbridge.js';
+import { addGrime } from './groundgrime.js';
 
 /** Tìm hai đầu cầu: từ đầu đường mòn (sx,sz) hướng về tâm đảo I */
 function span(sx, sz, I) {
@@ -178,6 +179,7 @@ export function addBridges(scene, { level = 'mid' } = {}) {
   segs.push(...big.colliders.segs);
   decks.push(...big.colliders.decks);
   scene.add(group);
+  addGrime(group);
   return { group, colliders: { circles: [], segs, decks }, setNight: big.setNight };
 }
 
