@@ -1,7 +1,7 @@
-/* Bản đồ lớn toàn màn hình (Tab / bấm bản đồ nhỏ / nút "Bản đồ"): lớp phủ kính mờ, không render 3D.
+/* Bản đồ lớn toàn màn hình (giữ Tab / bấm bản đồ nhỏ / nút "Bản đồ"): lớp phủ kính mờ, không render 3D.
  * Nền = ảnh nướng một lần (mapdata.js): ảnh thô toàn thế giới (mọi đảo) + ảnh chi tiết đảo chính và Núi Mây vẽ đè.
  * Mỗi khung khi mở chỉ vài drawImage + vector (cầu, hầm nét đứt, cáp treo), mốc icon Tabler + tên, tên đảo,
- * người chơi, thước tỷ lệ, hướng Bắc. Kéo để di chuyển, lăn chuột để phóng to/thu nhỏ; Tab, Esc hoặc X để đóng. */
+ * người chơi, thước tỷ lệ, hướng Bắc. Kéo để di chuyển, lăn chuột để phóng to/thu nhỏ; thả Tab (khi mở bằng giữ Tab), Esc hoặc X để đóng. */
 import { icon, iconImage } from './icons.js';
 
 const K_MAX = 8; // px CSS mỗi mét (phóng to tối đa)
@@ -20,13 +20,13 @@ export function createBigMap({ scene, onToggle, onIsle }) {
     <div class="bm-head">
       <span class="bm-t">${icon('map')}<b>Bản đồ</b></span>
       <span class="bm-area" aria-live="polite"></span>
-      <span class="bm-help">Kéo để di chuyển · lăn chuột để phóng to · bấm tên đảo để bay tới · Tab / Esc đóng</span>
+      <span class="bm-help">Kéo để di chuyển · lăn chuột để phóng to · bấm tên đảo để bay tới · thả Tab / Esc đóng</span>
       <span class="bm-btns">
         <button class="mm-b" data-bm="fit" title="Toàn cảnh mọi đảo" aria-label="Toàn cảnh">${icon('world')}</button>
         <button class="mm-b" data-bm="me" title="Về vị trí của bạn" aria-label="Về vị trí của bạn">${icon('current-location')}</button>
         <button class="mm-b" data-bm="out" title="Thu nhỏ" aria-label="Thu nhỏ">${icon('minus')}</button>
         <button class="mm-b" data-bm="in" title="Phóng to" aria-label="Phóng to">${icon('plus')}</button>
-        <button class="mm-b bm-x" data-bm="close" title="Đóng (Tab / Esc)" aria-label="Đóng bản đồ">${icon('x')}</button>
+        <button class="mm-b bm-x" data-bm="close" title="Đóng (thả Tab / Esc)" aria-label="Đóng bản đồ">${icon('x')}</button>
       </span>
     </div>
     <div class="bm-wrap"><canvas></canvas></div>
@@ -179,21 +179,31 @@ export function createBigMap({ scene, onToggle, onIsle }) {
   // bấm ra ngoài khung bản đồ (vùng kính mờ) cũng đóng
   root.addEventListener('pointerdown', (e) => e.target == root && setOpen(false));
 
-  /* ---- bàn phím: Tab bật/tắt; khi mở: Esc đóng, chặn phím đi bộ (WASD...) ---- */
+  /* ---- bàn phím: GIỮ Tab để mở, thả Tab là đóng ngay; khi mở: Esc đóng, chặn phím đi bộ (WASD...) ----
+   * Bấm bản đồ nhỏ / nút "Bản đồ" mở kiểu bấm (đóng bằng X, Esc, bấm ra ngoài hoặc bấm lại nút). */
+  let tabHeld = false;
+  const releaseTab = () => {
+    if (!tabHeld) return;
+    tabHeld = false;
+    setOpen(false);
+  };
   addEventListener(
     'keydown',
     (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target,
-        typing = t && t.closest && t.closest('input,select,textarea,[contenteditable]');
       if (e.code == 'Tab') {
-        // đang ở ô nhập / nút giao diện (không đi bộ): giữ Tab chuyển focus như thường cho người dùng bàn phím
-        if (!open && (typing || (t && t.closest && t.closest('button,a,.panel'))) && !(scene.walk && scene.walk.active)) return;
-        e.preventDefault();
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target;
+        // đang gõ trong ô nhập chữ / danh sách chọn (không đi bộ): để Tab chuyển focus như thường
+        if (!open && !tabHeld && t && t.closest && t.closest('input:not([type=range]),select,textarea,[contenteditable]') && !(scene.walk && scene.walk.active)) return;
+        e.preventDefault(); // chặn focus nhảy trong suốt lúc giữ (kể cả phím lặp)
         e.stopPropagation();
-        if (!e.repeat) setOpen(!open);
+        if (!tabHeld) {
+          tabHeld = true;
+          setOpen(true);
+        }
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!open) return;
       if (e.code == 'Escape') {
         e.preventDefault();
@@ -204,6 +214,19 @@ export function createBigMap({ scene, onToggle, onIsle }) {
     },
     true
   );
+  addEventListener(
+    'keyup',
+    (e) => {
+      if (e.code != 'Tab' || !tabHeld) return;
+      e.preventDefault();
+      e.stopPropagation();
+      releaseTab();
+    },
+    true
+  );
+  // mất focus cửa sổ (Alt+Tab...) khi đang giữ: không nhận được keyup -> đóng luôn
+  addEventListener('blur', releaseTab);
+  document.addEventListener('visibilitychange', () => document.hidden && releaseTab());
 
   function setOpen(v) {
     if (v == open) return open;

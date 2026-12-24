@@ -14,6 +14,7 @@ import { initQuality } from './ui/quality.js';
 import { initWeatherUI } from './ui/weather.js';
 import { createMinimap } from './ui/minimap.js';
 import { createBigMap } from './ui/bigmap.js';
+import { initCleanView, fadeHint } from './ui/cleanview.js';
 import { createCompass } from './ui/compass.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
 
@@ -148,22 +149,24 @@ function walkHint() {
     w = scene && scene.walk;
   if (w && !w.active) {
     h.hidden = performance.now() > orbitHintUntil || (bigmap && bigmap.open);
-    if (h.hidden) return;
+    if (h.hidden) return void (h.dataset.hk = '');
     const c = $('hudCmp');
     h.style.top = c && !c.hidden && c.offsetParent ? Math.round(c.getBoundingClientRect().bottom + 10) + 'px' : '';
     h.innerHTML =
       icon('orbit') +
-      '<span>Kéo xoay · chuột phải / Shift + kéo, WASD / mũi tên hoặc kéo hai ngón để di chuyển · lăn chuột phóng to / thu xa · 1–5 bay tới đảo · 0 toàn cảnh · Tab bản đồ (bấm tên đảo để bay tới) · F đi bộ</span>';
+      '<span>Kéo xoay · chuột phải / Shift + kéo, WASD / mũi tên hoặc kéo hai ngón để di chuyển · lăn chuột phóng to / thu xa · 1–5 bay tới đảo · 0 toàn cảnh · Giữ Tab: bản đồ · H bảng thông tin · F đi bộ</span>';
+    fadeHint(h, 'orbit');
     return;
   }
   h.hidden = !(w && w.active);
-  if (h.hidden) return;
+  if (h.hidden) return void (h.dataset.hk = '');
   // ngay dưới la bàn (không che dòng giờ / la bàn)
   const c = $('hudCmp');
   h.style.top = c && !c.hidden && c.offsetParent ? Math.round(c.getBoundingClientRect().bottom + 10) + 'px' : '';
   h.innerHTML = w.locked
-    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · M bản đồ nhỏ · Tab bản đồ lớn · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
-    : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · Tab bản đồ lớn · F về góc nhìn quỹ đạo</span>';
+    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · M bản đồ nhỏ · Giữ Tab: bản đồ · H bảng thông tin · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
+    : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · Giữ Tab: bản đồ · H bảng thông tin · F về góc nhìn quỹ đạo</span>';
+  fadeHint(h, w.locked ? 'walk' : 'walk-free');
 }
 function toggleWalk() {
   if (!scene) return;
@@ -270,7 +273,7 @@ addEventListener('keydown', (e) => {
   else if (e.code == 'Minus' || e.code == 'NumpadSubtract') nudgeSpeed(-0.1);
 });
 $('bWalk').onclick = toggleWalk;
-/* nút Bản đồ (thanh dưới) / phím Tab: bản đồ lớn, dùng được cả ở góc nhìn quỹ đạo */
+/* nút Bản đồ (thanh dưới, bấm bật/tắt) / giữ phím Tab: bản đồ lớn, dùng được cả ở góc nhìn quỹ đạo */
 $('bMap').onclick = (e) => {
   e.stopPropagation();
   if (bigmap) bigmap.toggle();
@@ -404,7 +407,9 @@ initControls({
   },
   openPanel,
 });
-openPanel(store.get('sunset.panel', innerWidth >= 1100 ? '1' : '0') == '1', false);
+/* màn hình sạch: mọi bảng ẩn khi tải trang; nút góc trên phải / phím H để hiện (ẩn thì đóng cả bảng biểu đồ) */
+const cleanView = initCleanView({ stage, onChange: (v) => !v && !$('panel').hidden && openPanel(false, false) });
+openPanel(false, false);
 emit('all');
 
 /* Cập nhật giờ hiện tại mỗi 30 giây (như bản gốc) */
@@ -473,6 +478,7 @@ requestAnimationFrame(() =>
     } catch (e) {
       console.error(e);
       $('load').textContent = 'Không khởi tạo được WebGL — vẫn dùng được bảng biểu đồ.';
+      cleanView.set(true);
       openPanel(true, false);
     }
   }, 30)

@@ -76,7 +76,7 @@ export function createMinimap({ root, store, scene, onOpen }) {
   root.addEventListener('click', (e) => e.stopPropagation());
   // bấm vào bản đồ nhỏ: mở bản đồ lớn
   cv.style.cursor = 'zoom-in';
-  cv.title = 'Mở bản đồ lớn (Tab)';
+  cv.title = 'Mở bản đồ lớn (hoặc giữ Tab)';
   cv.addEventListener('click', () => onOpen && onOpen());
   addEventListener('resize', sizeCanvas);
   // nướng sẵn ảnh nền vài giây sau khi cảnh chạy (theo lát nhỏ) để vào đi bộ là có bản đồ ngay

@@ -58,6 +58,8 @@ import bed from '@tabler/icons/outline/bed.svg?raw';
 import sailboat from '@tabler/icons/outline/sailboat.svg?raw';
 import wheat from '@tabler/icons/outline/wheat.svg?raw';
 import buildingCottage from '@tabler/icons/outline/building-cottage.svg?raw';
+import layoutDashboard from '@tabler/icons/outline/layout-dashboard.svg?raw';
+import layoutOff from '@tabler/icons/outline/layout-off.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -119,6 +121,8 @@ const RAW = {
   'sailboat': sailboat,
   'wheat': wheat,
   'building-cottage': buildingCottage,
+  'layout-dashboard': layoutDashboard,
+  'layout-off': layoutOff,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

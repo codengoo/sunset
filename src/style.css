@@ -199,3 +199,15 @@ select.tg option{background:#141a2e;color:#fff}
 .wxo.on{border-color:rgba(255,138,77,.55);background:rgba(255,122,61,.16)}
 .wxo[data-v=auto]{grid-column:1/3}
 .wxhint{font-size:11px;opacity:.6;padding:4px 4px 0}
+/* màn hình sạch: mặc định chỉ cảnh 3D + la bàn độ (+ bản đồ nhỏ khi đi bộ); nút góc / phím H hiện các bảng */
+.sx.clean .chips,.sx.clean .hero,.sx.clean .clock,.sx.clean .bot,.sx.clean .panel{display:none!important}
+.sx.clean .mid{position:absolute;left:50%;top:0;transform:translateX(-50%)}
+.uitg{position:absolute;top:16px;right:16px;z-index:25;width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:12px;color:rgba(255,255,255,.85);cursor:pointer;font-size:17px;transition:background .2s,color .2s,opacity .2s;opacity:.75}
+.uitg:hover,.uitg:focus-visible{opacity:1;color:#fff;background:rgba(255,255,255,.14)}
+.uitg[aria-expanded=true]{opacity:1;background:rgba(255,122,61,.25);border-color:#ff8a4d}
+.uitg .ic{width:1.15em;height:1.15em}
+.sx:not(.clean):not(.has-panel) .top{right:64px}
+@media (max-width:1100px){.sx:not(.clean).has-panel .top{right:64px}}
+@media (min-width:1101px){.sx:not(.clean) .panel{top:64px}}
+.walkhint{transition:opacity .8s}
+.walkhint.fade{opacity:0!important}
