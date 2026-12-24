@@ -21,6 +21,8 @@ import { addTrains } from './train.js';
 import { CLEAR_FNS } from './route.js';
 import { EXTRA_LINES, EXTRA_MARKS } from './mapextra.js';
 import { railClear } from './railsite.js';
+import { roadSurf } from './roadkeep.js';
+import { pathDist } from './route.js';
 
 // chừa cây trong hành lang tuyến; mốc ga + nét ray trên bản đồ
 CLEAR_FNS.push(railClear);
@@ -432,6 +434,8 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
   return {
     group: root,
     trains,
+    /** điểm trồng hoa ven ray (kiểm tra tự động: scripts/flowers-check.mjs) */
+    flowerSpots: flowers.spots,
     /** mỗi khung: tàu chạy + lên/xuống tàu; trả true khi người đang ở trên tàu (máy quay theo tàu) */
     update(dt, cam, busy) {
       flowers.update(cam);
@@ -499,9 +503,15 @@ function addTrackFlowers(R, root, stations) {
       // cụm: 2..5 cây sát nhau (một loài / cụm: chung số a)
       const n = 2 + Math.floor(rnd() * 4),
         a = rnd();
-      for (let k = 0; k < n; k++) spots[reg].push([x + (rnd() - 0.5) * 1.1, y, z + (rnd() - 0.5) * 1.1, rnd() * 6.28, rnd(), k < 2 ? a : rnd(), rnd()]);
+      for (let k = 0; k < n; k++) {
+        const v = [x + (rnd() - 0.5) * 1.1, y, z + (rnd() - 0.5) * 1.1, rnd() * 6.28, rnd(), k < 2 ? a : rnd(), rnd()];
+        // từng cây (không chỉ tâm cụm): không mọc trên mặt đường ô tô / nút / bãi đỗ / vỉa hè (+0.5 m), sân ga, lối đi
+        if (keepOut(v[0], v[2], y)) continue;
+        spots[reg].push(v);
+      }
     }
   };
+  const keepOut = (x, z, y) => roadSurf(x, z, y) || stations.busy(x, z) || pathDist(x, z) < 1.3;
   const loopBusy = (x, z) => {
     const q = TRK.loop.near(x, z);
     return q && q.ad < 2.6;
@@ -604,6 +614,7 @@ function addTrackFlowers(R, root, stations) {
         layout(s, lx, lz);
       }
     },
+    spots,
     get season() {
       return curSeason && curSeason[1];
     },

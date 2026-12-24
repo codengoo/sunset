@@ -40,7 +40,7 @@ function summitBusy(x, z) {
   return Math.hypot(dx, dz) < 5.4 || Math.hypot(dx - 8.2, dz - 4.5) < 3.2;
 }
 const CHUNKS = new Map();
-function chunk(ci, cj) {
+export function chunk(ci, cj) {
   const key = ci + ',' + cj;
   let C = CHUNKS.get(key);
   if (C) return C;

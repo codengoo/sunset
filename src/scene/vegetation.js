@@ -601,7 +601,7 @@ export function trunks(level) {
 const CH = 16,
   CHUNKS = new Map(),
   GCAM = { value: new THREE.Vector3() };
-function chunkData(ci, cj) {
+export function chunkData(ci, cj) {
   const key = ci + ',' + cj;
   let C = CHUNKS.get(key);
   if (C) return C;
