@@ -28,6 +28,10 @@
  * 5) Vật liệu: hằng số trong shader (màu, ngưỡng, hệ số) phải là uniform, không nối chuỗi vào GLSL — mỗi giá trị khác nhau là một
  *    chương trình biên dịch riêng. customProgramCacheKey trả về chuỗi CỐ ĐỊNH cho cùng một đoạn vá (xem props.js tintPBR).
  *
+ * 6) Texture ảnh: dùng loadTex(url, onLoad) của texload.js (hoặc pbr / pbrMat của props.js) thay cho new TextureLoader()
+ *    -> tự dùng bản KTX2 nén GPU nếu có. Thêm ảnh mới vào public/assets/textures rồi chạy `node scripts/ktx2-textures.mjs`.
+ *    Model .glb: nén meshopt (`npx gltf-transform meshopt in.glb out.glb`), tải bằng GLTFLoader có setMeshoptDecoder (props.js gltf).
+ *
  * Gỡ lỗi: __sx.loader.stats() -> { pending, compiling, ready, lazy } — `lazy` là số chương trình bị biên dịch đồng bộ lúc vẽ
  *   (nên ~0; xem __sx.loader.lazyList() để biết vật liệu nào).
  * ======================================================================================================================================== */

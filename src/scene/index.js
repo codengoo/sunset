@@ -60,6 +60,7 @@ import { PERF, createPerf } from './perf.js';
 import { createLoader, deferBuild } from './loader.js';
 import { addPower } from './power.js';
 import { addRoads } from './roads.js';
+import { initTexLoad, loadTex } from './texload.js';
 import { ISLETS } from './terrain.js';
 
 const ss = THREE.MathUtils.smoothstep;
@@ -85,6 +86,8 @@ export function createScene(stage, { onFrame } = {}) {
   renderer.info.autoReset = false; // đếm draw call/tam giác cho cả khung hình (nhiều pass)
   // bản build: không đọc log biên dịch / kiểm tra lỗi shader (mỗi lần đọc chặn tới khi driver biên dịch xong)
   renderer.debug.checkShaderErrors = !!import.meta.env.DEV;
+  // texture KTX2 / Basis (texload.js): chọn định dạng nén theo GPU — trước khi module nào tạo texture
+  initTexLoad(renderer);
   // tên GPU thật (để chọn chất lượng tự động)
   const gpu = (() => {
     const gl = renderer.getContext(),
@@ -553,7 +556,6 @@ export function createScene(stage, { onFrame } = {}) {
     });
   // texture chi tiết cho mặt đất (cỏ lá / cát), bật khi cả hai đã tải
   {
-    const tl = new THREE.TextureLoader();
     let n = 0;
     const L = [
       ['grass', 'leafy_grass', 'diffuse'],
@@ -565,7 +567,7 @@ export function createScene(stage, { onFrame } = {}) {
     ];
     const done = () => ++n == L.length && (TERRAIN_DETAIL.k.value = 1);
     for (const [k, id, map] of L) {
-      const t = tl.load(import.meta.env.BASE_URL + 'assets/textures/' + id + '_' + map + '_1024.webp', done);
+      const t = loadTex(import.meta.env.BASE_URL + 'assets/textures/' + id + '_' + map + '_1024.webp', done);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       if (map == 'diffuse') t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;

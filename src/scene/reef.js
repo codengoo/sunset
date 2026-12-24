@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DIVE_SITES, REEF_GRID, WRECK, floorAt, inCover, reefMeshH } from './divesite.js';
 import { mulberry32, rngKit } from './rng.js';
 import { WIND, fbm } from './util.js';
+import { loadTex } from './texload.js';
 
 const BASE = import.meta.env.BASE_URL + 'assets/';
 const _m = new THREE.Matrix4(),
@@ -877,7 +878,7 @@ function buildFloor(quality) {
   const sz = quality == 'low' ? 512 : 1024,
     tl = new THREE.TextureLoader(),
     T = (id, m) => {
-      const t = tl.load(`${BASE}textures/${id}_${m}_${sz}.webp`);
+      const t = loadTex(`${BASE}textures/${id}_${m}_${sz}.webp`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
       if (m == 'diffuse') t.colorSpace = THREE.SRGBColorSpace;

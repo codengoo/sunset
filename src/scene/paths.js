@@ -8,6 +8,7 @@ import { tex } from './util.js';
 import { WEATHERED, matte, pbr, pbrMat } from './props.js';
 import { natStoneMat, placeGeo, roughRock, roughSlab, stepSlabs, stoneTint } from './natstone.js';
 import { addGrime } from './groundgrime.js';
+import { loadTex } from './texload.js';
 // chỗ trống trừ đường mòn (rãnh hầm, nhà guồng...) — cọc không cắm vào đó
 const isClearX = (x, z) => isClear(x, z, -0.2) && pathDist(x, z) > 1.5;
 
@@ -65,7 +66,7 @@ vec3 wN=normalize(nX.zyx*tbw.x+nY.xzy*tbw.y+nZ.xyz*tbw.z);normal=normalize((view
 function dirtLook(mat, size, k) {
   // chỉ cần ảnh màu (không tải normal / arm)
   const t = {
-    map: new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/stony_dirt_path_diffuse_' + size + '.webp'),
+    map: loadTex(import.meta.env.BASE_URL + 'assets/textures/stony_dirt_path_diffuse_' + size + '.webp'),
   };
   t.map.wrapS = t.map.wrapT = THREE.RepeatWrapping;
   t.map.colorSpace = THREE.SRGBColorSpace;

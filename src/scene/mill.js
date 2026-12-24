@@ -16,6 +16,7 @@ import { WEATHERED, boxUV, instanced, matte, pbr, pbrMat, timberBox } from './pr
 import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
 import { addGrime } from './groundgrime.js';
+import { loadTex } from './texload.js';
 
 const BASE = import.meta.env.BASE_URL + 'assets/';
 /** lớp riêng cho bóng đổ của đèn trong nhà: chỉ vật bật lớp này mới đổ bóng vào shadow map của đèn */
@@ -51,10 +52,9 @@ const R = MILL_ROOM,
   RAILX = P.x1 + 0.08;
 
 /* ---- vật liệu ---- */
-const texLoader = new THREE.TextureLoader();
 /** texture riêng (không dùng bộ đệm chung) để cuộn UV dây đai mà không ảnh hưởng vật khác */
 function ownTex(id, kind, size, srgb) {
-  const t = texLoader.load(`${BASE}textures/${id}_${kind}_${size}.webp`);
+  const t = loadTex(`${BASE}textures/${id}_${kind}_${size}.webp`);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;

@@ -13,6 +13,7 @@ import { seaHeight } from './water.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addGrime } from './groundgrime.js';
 import { discSeal, hullSeal } from './boatseal.js';
+import { loadTex, syncTex } from './texload.js';
 
 const BASE = (import.meta.env ? import.meta.env.BASE_URL : '/') + 'assets/'; // node (script) không có import.meta.env
 const _m = new THREE.Matrix4(),
@@ -22,8 +23,7 @@ const _m = new THREE.Matrix4(),
   _e = new THREE.Euler(),
   _c = new THREE.Color();
 
-/* ---- texture PBR (WebP 1024 / 512) ---- */
-const texLoader = new THREE.TextureLoader();
+/* ---- texture PBR (KTX2 / WebP 1024 / 512, texload.js) ---- */
 const TEX = {};
 /* ảnh dùng chung theo URL: cùng ảnh khác repeat -> bản sao Texture chung Source (GPU chỉ nạp một lần, không tốn thêm bộ nhớ) */
 const SRC = {};
@@ -31,9 +31,12 @@ function loadShared(url) {
   let e = SRC[url];
   if (!e) {
     e = SRC[url] = { users: [], loaded: false };
-    e.base = texLoader.load(url, () => {
+    e.base = loadTex(url, () => {
       e.loaded = true;
-      for (const u of e.users) u.needsUpdate = true;
+      for (const u of e.users) {
+        syncTex(u, e.base);
+        u.needsUpdate = true;
+      }
     });
     return e.base;
   }
