@@ -44,42 +44,87 @@ export const MILL = (() => {
 function waterMat() {
   const nor = waterNormals(128);
   const mat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0.035, 0.06, 0.05),
-    roughness: 0.08,
+    color: new THREE.Color(0.05, 0.085, 0.075),
+    roughness: 0.04,
     metalness: 0,
-    envMapIntensity: 0.75,
+    envMapIntensity: 1.0,
     transparent: true,
-    opacity: 0.8,
+    opacity: 1,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
+  /* uv.y tăng theo chiều xuôi dòng -> trừ thời gian để vân / bọt trôi xuôi; tốc độ theo độ dốc (aF.x).
+   * Trong suốt ở giữa dòng (thấy sỏi lòng suối), Fresnel: nhìn xiên thì phản chiếu trời và đục hơn; bọt trắng ở chỗ dốc / quanh đá */
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uT = WIND;
     sh.uniforms.tN = { value: nor };
     sh.vertexShader =
       'attribute vec2 aF;varying vec2 vF;varying vec2 vUv2;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvF=aF;vUv2=uv;');
     sh.fragmentShader =
-      `uniform float uT;uniform sampler2D tN;varying vec2 vF;varying vec2 vUv2;${NOISE_GLSL}\n` +
+      `uniform float uT;uniform sampler2D tN;varying vec2 vF;varying vec2 vUv2;${NOISE_GLSL}
+float fo,eA;
+` +
       sh.fragmentShader
-        .replace(
-          '#include <normal_fragment_maps>',
-          `#include <normal_fragment_maps>
-{float sp=.9+vF.x*1.6;vec2 a=vUv2*vec2(1.,.55)+vec2(0.,uT*sp*.55),b=vUv2*vec2(1.7,.9)+vec2(.37,uT*sp*.8);
-vec3 n1=texture2D(tN,a).xyz*2.-1.,n2=texture2D(tN,b).xyz*2.-1.;vec2 d=(n1.xy+n2.xy)*(.35+vF.x*.5);
-vec3 wn=normalize(vec3(d.x,1.,d.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`,
-        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-float fo;{float sp=.9+vF.x*1.6;float n=fb(vUv2*vec2(3.,1.1)+vec2(0.,uT*sp*1.1))*.65+fb(vUv2*vec2(7.,2.6)+vec2(1.3,uT*sp*1.7))*.45;
-float edge=smoothstep(.2,.0,min(vUv2.x,1.-vUv2.x)*1.0);
-float st=max(0.,vF.x-.3);fo=smoothstep(.7,.98,n+vF.y*.5+st*.45+edge*.15)*(.12+vF.y*.8+st*.9);fo=clamp(fo,0.,.9);
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.82),fo);diffuseColor.a=mix(diffuseColor.a,.92,fo)*smoothstep(0.,.28,min(vUv2.x,1.-vUv2.x));}`,
+{float sp=.7+vF.x*2.4;float n=fb(vUv2*vec2(3.,1.1)-vec2(0.,uT*sp*1.1))*.65+fb(vUv2*vec2(7.,2.6)+vec2(1.3,-uT*sp*1.7))*.45;
+float side=min(vUv2.x,1.-vUv2.x);float edge=smoothstep(.22,.0,side);
+float st=max(0.,vF.x-.25);fo=smoothstep(.68,.97,n+vF.y*.55+st*.5+edge*.12)*(.1+vF.y*.9+st*1.1);fo=clamp(fo,0.,.92);
+eA=smoothstep(0.,.3,side);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.9),fo);}`,
         )
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.7,fo);');
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+{float sp=.7+vF.x*2.4;vec2 a=vUv2*vec2(1.,.55)-vec2(0.,uT*sp*.55),b=vUv2*vec2(1.7,.9)+vec2(.37,-uT*sp*.8);
+vec3 n1=texture2D(tN,a).xyz*2.-1.,n2=texture2D(tN,b).xyz*2.-1.;vec2 d=(n1.xy+n2.xy)*(.3+vF.x*.6);
+vec3 wn=normalize(vec3(d.x,1.,d.y));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);
+float fr=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),4.);
+diffuseColor.a=clamp(mix(.3,.97,fr)+fo*.9,0.,1.)*eA;}`,
+        )
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.75,fo);');
   };
-  mat.customProgramCacheKey = () => 'streamWater';
+  mat.customProgramCacheKey = () => 'streamWater2';
   return mat;
+}
+
+/** Hơi nước / bụi nước: các đốm mờ mềm bốc lên rồi tan (thác, guồng) */
+function mistPuffs(group, at0, n, spread, rise) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d'),
+    gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,.55)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c),
+    geo = new THREE.BufferGeometry(),
+    P = new Float32Array(n * 3),
+    life = Array.from({ length: n }, (_, i) => ({ t: i / n, o: new THREE.Vector3() }));
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  const pts = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({ map: tex, size: 1.5, transparent: true, opacity: 0.09, depthWrite: false, color: 0xeef4f6, sizeAttenuation: true }),
+  );
+  pts.frustumCulled = false;
+  pts.renderOrder = 4;
+  group.add(pts);
+  return (dt) => {
+    for (let i = 0; i < n; i++) {
+      const L = life[i];
+      L.t += dt * 0.35;
+      if (L.t > 1) {
+        L.t -= 1;
+        L.o.set(at0.x + (Math.random() - 0.5) * spread, at0.y, at0.z + (Math.random() - 0.5) * spread);
+      }
+      P[i * 3] = L.o.x + Math.sin(L.t * 3 + i) * 0.15;
+      P[i * 3 + 1] = L.o.y + L.t * rise;
+      P[i * 3 + 2] = L.o.z + Math.cos(L.t * 2.5 + i) * 0.15;
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
 }
 
 export function addStream(scene, { level = 'mid' } = {}) {
@@ -193,7 +238,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
       ob(sh, r);
       sh.fragmentShader = sh.fragmentShader.replace(
         '#include <alphamap_fragment>',
-        '#include <alphamap_fragment>\ndiffuseColor.a*=smoothstep(1.2,.55,abs(vMapUv.x));',
+        '#include <alphamap_fragment>\ndiffuseColor.a*=smoothstep(.75,.3,abs(vMapUv.x));',
       );
     })(bedMat.onBeforeCompile);
     const m = new THREE.Mesh(g, bedMat);
@@ -257,6 +302,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
   }
 
   /* --- mạch nước: vách đá nhỏ phía trên đầu suối, nước rỉ / chảy thành dải xuống vũng --- */
+  const mists = [];
   const sp0 = at(0.4);
   const spring = { x: SPRING.x + sp0.tx * -0.5, z: SPRING.z + sp0.tz * -0.5 };
   {
@@ -328,6 +374,8 @@ export function addStream(scene, { level = 'mid' } = {}) {
     fm.material.side = THREE.DoubleSide;
     fm.renderOrder = 3;
     group.add(fm);
+    // hơi nước ở chân thác
+    mists.push(mistPuffs(group, new THREE.Vector3(spring.x + ux * (0.15 - 0.55), base, spring.z + uz * (0.15 - 0.55)), 16, 0.9, 1.1));
   }
 
   /* --- cầu ván nhỏ chỗ đường mòn cắt ngang suối --- */
@@ -395,6 +443,15 @@ export function addStream(scene, { level = 'mid' } = {}) {
     decks,
   });
 
+  // bụi nước quanh guồng
+  mists.push(mistPuffs(group, new THREE.Vector3(MILL.wheel.x, waterY(72) + 0.1, MILL.wheel.z), 12, 1.4, 1.3));
+  let lastT = null;
+  const update = (t) => {
+    const dt = lastT == null ? 0 : Math.min(0.1, t - lastT);
+    lastT = t;
+    mill.update(t);
+    for (const m of mists) m(dt);
+  };
   scene.add(group);
   /** Điểm suối gần máy quay nhất (để đặt nguồn âm), khoảng cách */
   const near = new THREE.Vector3();
@@ -416,7 +473,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
   return {
     group,
     colliders: { circles, segs, decks },
-    update: mill.update,
+    update,
     nearest,
     spring: new THREE.Vector3(spring.x, WS[0] + 0.8, spring.z),
     wheel: new THREE.Vector3(MILL.wheel.x, MILL.wheel.y, MILL.wheel.z),
@@ -653,7 +710,9 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
   );
   pts.frustumCulled = false;
   group.add(pts);
-  const wy = waterY(72);
+  const wy = waterY(72),
+    // chiều dòng chảy dọc trục z tại guồng: đáy guồng (cánh gạt chìm) phải đi cùng chiều nước
+    fz = Math.sign(at(72).tz) || -1;
 
   let angle = 0,
     last = null;
@@ -661,16 +720,17 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
     const dt = last == null ? 0 : Math.min(0.1, t - last);
     last = t;
     angle += dt * 0.55; // ~5 vòng/phút
-    wheel.rotation.x = -angle; // đáy guồng đi xuôi dòng (-z)
+    // quay quanh +x một góc θ: điểm đáy (0,-r,0) đi theo -z khi θ tăng -> θ = -fz·angle cho đáy đi xuôi dòng
+    wheel.rotation.x = -fz * angle;
     for (let i = 0; i < NP; i++) {
       const L = life[i];
       L.t += dt * 1.4;
       if (L.t > 1) {
         L.t -= 1;
         const side = (Math.random() - 0.5) * W.w,
-          zz = W.z + (Math.random() - 0.3) * 0.9;
+          zz = W.z - fz * (Math.random() - 0.3) * 0.9; // cánh gạt đập nước phía thượng nguồn
         L.o.set(W.x + side, wy + 0.05, zz);
-        L.v.set((Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 1.2, -0.4 - Math.random() * 0.9);
+        L.v.set((Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 1.2, fz * (0.4 + Math.random() * 0.9)); // bắn xuôi dòng
       }
       const tt = L.t * 0.7;
       pp[i * 3] = L.o.x + L.v.x * tt;

@@ -162,6 +162,24 @@ function profile() {
   return P;
 }
 
+/** Lớp lót liền dưới sàn lát (vữa tối): kín khe giữa các phiến, không lộ trời / mặt biển bên dưới.
+ *  pts: [{x,z,y,nx,nz}] theo đường tâm; rộng ±(HW+0.05) */
+function underlay(pts) {
+  const pos = [],
+    idx = [],
+    w = HW + 0.05;
+  pts.forEach((p, k) => {
+    pos.push(p.x - p.nx * w, p.y, p.z - p.nz * w, p.x + p.nx * w, p.y, p.z + p.nz * w);
+    if (k) idx.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k - 1, 2 * k, 2 * k + 1);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const mortarM = new THREE.MeshStandardMaterial({ color: 0x2a2520, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+
 export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
   const group = new THREE.Group(),
     K = rngKit(mulberry32(4711)),
@@ -288,6 +306,10 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     const fl = new THREE.Mesh(mergeGeometries(parts), stoneM);
     fl.receiveShadow = true;
     group.add(fl);
+    // lớp lót liền dưới sàn + bậc trong lòng núi (rãnh hở hai đầu đã có đất bên dưới)
+    const U = [];
+    for (let sv = T.sP1 - 1; sv <= T.sP2 + 1; sv += 0.25) U.push({ x: sx(sv), z: Z0, y: Math.min(tunnelFloor(sv - 0.25, PLAT), tunnelFloor(sv + 0.25, PLAT)) - 0.1, nx: 0, nz: 1 });
+    group.add(new THREE.Mesh(underlay(U), mortarM));
   }
 
   /* --- tường chắn hai bên rãnh hở (đỉnh theo mặt đất tự nhiên) + lan can đá --- */
@@ -490,6 +512,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     const fl = new THREE.Mesh(mergeGeometries(parts), stoneB);
     fl.receiveShadow = true;
     group.add(fl);
+    group.add(new THREE.Mesh(underlay(BP.map((p) => ({ x: p.x, z: p.z, y: p.F - 0.1, nx: p.nx, nz: p.nz }))), mortarM));
     // vòng đá cuốn ở ngã ba (trên vách hầm chính) và ở chỗ hầm nhánh vào tầng hầm hải đăng
     const ringM = [];
     {

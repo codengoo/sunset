@@ -42,6 +42,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
   function rebuildGrid() {
     grid = new Map();
     for (const c of circles) {
+      // cao độ chân vật cản (mặc định = mặt đất tại tâm): dưới hầm sâu hơn 2.5m thì không bị chặn bởi đá / cây trên mặt đất
+      if (c.y == null) c.y = hAt(c.x, c.z);
       const i0 = Math.floor((c.x - c.r) / CELL),
         i1 = Math.floor((c.x + c.r) / CELL),
         j0 = Math.floor((c.z - c.r) / CELL),
@@ -198,7 +200,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
             dz = p.z - c.z,
             d = Math.hypot(dx, dz),
             m = c.r + BODY;
-          if (d < m && d > 1e-4) {
+          if (d < m && d > 1e-4 && feet > c.y - 2.5) {
             p.x = c.x + (dx / d) * m;
             p.z = c.z + (dz / d) * m;
           }
