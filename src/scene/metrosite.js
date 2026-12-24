@@ -8,7 +8,8 @@
  *   ray −28 · sân ga P = −26.9 (cao 1.1 m trên đỉnh ray, ngang sàn tàu) · trần sảnh ray P + 4.6
  *   sảnh trên (concourse) C = P + 7 · trần C + 3.4 · thang bộ 2 đợt 40 bậc 0.175 m từ sân ga lên sảnh
  *   cửa lên: giếng thang máy từ C lên kiốt kính trên mặt đất.  */
-import { METRO, ROADS, STATIONS, STD, nearest } from './routes-plan.js';
+import { METRO, STATIONS, STD } from './routes-plan.js';
+import { roadQ } from './roadnet.js';
 import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
 import { ISLETS, hAt, isletH } from './terrain.js';
 
@@ -157,15 +158,6 @@ export const m1Lat = m1Near;
 /* ---------------- ga ---------------- */
 /** Dời cửa lên ra khỏi lòng đường ô tô (tim đường + nửa nền 5.5 m + lề 0.6 m + nửa kiốt): toạ độ quy hoạch nằm trên đường vòng */
 const ROAD_CLEAR = STD.road.formationW / 2 + 0.6 + KIOSK.b + 0.4;
-const ROAD_LIST = Object.values(ROADS);
-function nearRoad(x, z) {
-  let best = null;
-  for (const R of ROAD_LIST) {
-    const q = nearest(R.pts, x, z);
-    if (!best || Math.abs(q.d) < Math.abs(best.d)) best = { ...q, R };
-  }
-  return best;
-}
 /** Dời có chủ đích (ghi trong commit): side = phía đặt kiốt so với tim đường (+1 trái hướng tuyến đường, −1 phải) */
 export const EXIT_FIX = {
   'mb.0': { side: 'sea', why: 'toạ độ quy hoạch (−1470, 478) nằm giữa lòng đường vòng Núi Mây (cách tim 2.3 m): đặt kiốt ra phía biển, sát lề đường' },
@@ -226,40 +218,22 @@ function placeKiosk(st, e, j) {
     key = st.id + '.' + j;
   let x = e.x,
     z = e.z;
-  // dời khỏi lòng đường
-  const r0 = nearRoad(x, z);
+  // dời khỏi lòng đường: theo tim đường ĐÃ DỰNG (roadnet.js — có đoạn dời cục bộ so với quy hoạch, vd. vòng Núi Mây
+  // dời 5 m ra biển ở mũi ga cáp treo), không theo polyline quy hoạch
+  const r0 = roadQ(x, z);
   let road = null;
-  if (r0 && Math.abs(r0.d) < ROAD_CLEAR + 4) {
-    const S = r0.R.pts,
-      p = nearest(S, x, z);
-    // điểm chiếu trên tim đường + pháp tuyến
-    let bi = 1,
-      bd = 1e9,
-      qx = 0,
-      qz = 0,
-      tx = 1,
-      tz = 0;
-    for (let i = 1; i < S.length; i++) {
-      const a = S[i - 1],
-        b = S[i],
-        dx = b[0] - a[0],
-        dz = b[1] - a[1],
-        L2 = dx * dx + dz * dz || 1,
-        t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)),
-        cx = a[0] + dx * t,
-        cz = a[1] + dz * t,
-        d = Math.hypot(x - cx, z - cz);
-      if (d < bd) {
-        bd = d;
-        bi = i;
-        qx = cx;
-        qz = cz;
-        const L = Math.sqrt(L2);
-        tx = dx / L;
-        tz = dz / L;
-      }
-    }
-    void bi;
+  if (r0 && r0.d < ROAD_CLEAR + 4) {
+    const P0 = r0.w.P[r0.i],
+      P1 = r0.w.P[r0.i + 1],
+      dx = P1.x - P0.x,
+      dz = P1.z - P0.z,
+      L = Math.hypot(dx, dz) || 1,
+      tx = dx / L,
+      tz = dz / L,
+      t = Math.max(0, Math.min(1, ((x - P0.x) * dx + (z - P0.z) * dz) / (L * L))),
+      qx = P0.x + dx * t,
+      qz = P0.z + dz * t,
+      p = { d: r0.d, y: r0.y };
     let nx = x - qx,
       nz = z - qz;
     const nl = Math.hypot(nx, nz);

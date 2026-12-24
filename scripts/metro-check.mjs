@@ -25,6 +25,7 @@ const { BED_Y, CAR, CONC_H, CONC_Y, HALL_H, KIOSK, LAT_BACK, LAT_WALL, M1, MST, 
 const { METRO, ROADS, STD, nearest } = await import('../src/scene/routes-plan.js');
 const { HN, hnAt, hnF } = await import('../src/scene/hnroute.js');
 const { BRANCH, LH } = await import('../src/scene/route.js');
+const { roadQ, XS } = await import('../src/scene/roadnet.js');
 
 let bad = 0;
 const fail = (m) => (bad++, console.log('  ✗ ' + m));
@@ -109,9 +110,19 @@ for (const st of MST)
             d = Math.abs(nearest(R.pts, w.x, w.z).d);
           if (d < dr) ((dr = d), (rn = id));
         }
+    // đường đã dựng (roads.js có thể dời cục bộ so với quy hoạch): mép mặt nhựa, tính cả thềm + bậc trước cửa
+    let dq = 1e9;
+    const aEnd = KIOSK.a1 + k.apron + k.steps.length * 0.32;
+    for (let a = KIOSK.a0; a <= aEnd + 1e-6; a += 0.25)
+      for (const b of [-KIOSK.b, 0, KIOSK.b]) {
+        const w = kioskW(k, a, b),
+          q = roadQ(w.x, w.z);
+        if (q) dq = Math.min(dq, q.d - XS.paved);
+      }
     const moved = Math.hypot(k.x - k.plan.x, k.z - k.plan.z);
-    console.log(`  kiốt ${k.key} (${k.x.toFixed(1)}, ${k.z.toFixed(1)}) sàn +${k.fy.toFixed(2)}, dời ${moved.toFixed(1)} m so với quy hoạch, cách tim đường ${dr.toFixed(1)} m (${rn}), bậc ${k.steps.length}, giếng ${(k.fy - CONC_Y).toFixed(1)} m`);
-    if (dr < STD.road.formationW / 2) fail(`kiốt ${k.key} lấn lòng đường`);
+    console.log(`  kiốt ${k.key} (${k.x.toFixed(1)}, ${k.z.toFixed(1)}) sàn +${k.fy.toFixed(2)}, dời ${moved.toFixed(1)} m so với quy hoạch, cách tim đường QH ${dr.toFixed(1)} m (${rn}), cách mép mặt nhựa đã dựng ${dq < 1e8 ? dq.toFixed(1) + ' m' : '> tầm'}, bậc ${k.steps.length}, giếng ${(k.fy - CONC_Y).toFixed(1)} m`);
+    if (dr < STD.road.formationW / 2) fail(`kiốt ${k.key} lấn lòng đường quy hoạch`);
+    if (dq < 0.3) fail(`kiốt ${k.key} lấn mặt nhựa đường đã dựng`);
     for (let i = 1; i < k.steps.length; i++) if (k.steps[i - 1].y - k.steps[i].y > 0.2) fail(`bậc kiốt ${k.key} > 0.2 m`);
   }
 console.log(`thang bộ: ${STAIR.n1 + STAIR.n2} bậc cao ${STAIR.rise.toFixed(3)} m`);
