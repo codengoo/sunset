@@ -260,6 +260,54 @@ function mat(id, size, o = {}) {
   return m;
 }
 
+/** Vệt gỉ chảy từ mối nối: vân + màu gỉ thật (Rusty Metal 02, CC0), độ trong theo mặt nạ dọc (đậm ở mối nối, mảnh dần xuống) */
+let RUST_MASK = null;
+function rustStreakMat(size) {
+  if (!RUST_MASK) {
+    const W = 128,
+      H = 256,
+      c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d'),
+      img = g.createImageData(W, H);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // các dòng chảy: vị trí ngang, bề rộng, chiều dài khác nhau
+    const drips = Array.from({ length: 14 }, () => ({ x: rnd() * W, w: 1.5 + rnd() * 6, l: 0.25 + rnd() * 0.75, a: 0.4 + rnd() * 0.6 }));
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const v = 1 - y / (H - 1); // 1 ở mép trên (mối nối)
+        let a = Math.pow(v, 3) * 0.55; // quầng gỉ ngay dưới mối nối
+        for (const d of drips) {
+          const dx = Math.min(Math.abs(x - d.x), W - Math.abs(x - d.x));
+          if (dx < d.w && 1 - v < d.l) a = Math.max(a, d.a * (1 - dx / d.w) * Math.pow(1 - (1 - v) / d.l, 0.7));
+        }
+        const o = (y * W + x) * 4;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.round(Math.min(1, a) * 255);
+        img.data[o + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+    RUST_MASK = new THREE.CanvasTexture(c);
+    RUST_MASK.wrapS = THREE.RepeatWrapping;
+  }
+  const t = pbr('rusty_metal_02', size);
+  const m = new THREE.MeshStandardMaterial({
+    map: t.map,
+    normalMap: t.normalMap,
+    alphaMap: RUST_MASK,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    roughness: 0.9,
+    metalness: 0,
+    color: 0xb07050,
+  });
+  return m;
+}
+
 /* ---------------- Dựng hình: gom khối theo vật liệu (toạ độ thế giới, UV hộp theo mét) ---------------- */
 class Kit {
   constructor() {
@@ -624,6 +672,57 @@ const xzOf = (S, lx, lz) => {
 };
 
 /* ---------------- Cột thép dàn ---------------- */
+/** Mặt ngoài của thanh hộp p->q (cùng hệ trục với Kit.bar / Matrix4.lookAt): trả các mặt có pháp tuyến hướng ra (out) */
+function barFaces(p, q, a, out) {
+  const z = V3().subVectors(p, q).normalize(),
+    up = Math.abs(z.y) > 0.99 ? _X : _Y,
+    x = V3().crossVectors(up, z).normalize(),
+    y = V3().crossVectors(z, x);
+  const res = [];
+  for (const [n, t] of [
+    [x, y],
+    [x.clone().negate(), y],
+    [y, x],
+    [y.clone().negate(), x],
+  ])
+    if (n.dot(out) > 0.2) res.push({ n, t, off: a / 2 });
+  return res;
+}
+/** Nút chân cột tại điểm P trên thanh chân (dọc d = hướng xuống theo chân): bản mã + 4 bulông mỗi mặt ngoài,
+ *  vệt gỉ chảy xuống từ mối nối (dài ngẫu nhiên) */
+function legNode(kit, P, d, faces, seed, rust = true) {
+  for (const f of faces) {
+    const c = P.clone().addScaledVector(f.n, f.off);
+    // bản mã (tấm thép ốp mặt ngoài)
+    const mP = M4().makeBasis(f.t, d.clone().negate(), f.n).setPosition(c.clone().addScaledVector(f.n, 0.008));
+    kit.add('tower', new THREE.BoxGeometry(0.46, 0.5, 0.016).applyMatrix4(mP));
+    // bulông đầu lục giác
+    for (const [u, v] of [
+      [-0.12, -0.13],
+      [0.12, -0.13],
+      [-0.12, 0.13],
+      [0.12, 0.13],
+    ]) {
+      const b = c.clone().addScaledVector(f.t, u).addScaledVector(d, v).addScaledVector(f.n, 0.016 + 0.014);
+      const mB = M4().makeBasis(f.t, f.n, d).setPosition(b);
+      kit.add('bolt', new THREE.CylinderGeometry(0.026, 0.026, 0.028, 6).applyMatrix4(mB));
+      kit.add('bolt', new THREE.CylinderGeometry(0.012, 0.012, 0.05, 6).applyMatrix4(M4().makeBasis(f.t, f.n, d).setPosition(b.clone().addScaledVector(f.n, 0.02))));
+    }
+    if (!rust) continue;
+    // vệt gỉ: dải dọc theo mặt chân, bắt đầu dưới bản mã, mờ dần xuống dưới
+    const r = Math.abs(Math.sin(seed * 12.9898 + f.off * 78.233 + c.x * 0.37) * 43758.5453) % 1,
+      L = 0.7 + r * 1.6,
+      w = 0.2 + r * 0.08,
+      top = c.clone().addScaledVector(f.n, 0.004).addScaledVector(d, 0.2 + r * 0.1),
+      g = new THREE.PlaneGeometry(w, L);
+    g.translate(0, -L / 2, 0);
+    g.applyMatrix4(M4().makeBasis(f.t, d.clone().negate(), f.n).setPosition(top));
+    // UV: u ngang, v từ 1 (mép mối nối) -> 0 (đầu vệt); lệch u ngẫu nhiên để mỗi vệt khác nhau
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + r * 0.5);
+    kit.add('rust', g);
+  }
+}
 function buildTower(T, kit, sheaves) {
   const yTop = T.y - 0.75, // đỉnh dàn (dưới cụm puly)
     ground = T.foot == 'islet' ? hAt(T.x, T.z) : -4.5;
@@ -673,6 +772,15 @@ function buildTower(T, kit, sheaves) {
       const [ax, az] = C[c],
         [bx, bz] = C[(c + 1) % 4];
       kit.bar('tower', at(ax * ha, ya, az * ha), at(ax * hb, yb, az * hb), 0.3, 0.3);
+      {
+        const pa = at(ax * ha, ya, az * ha),
+          pb = at(ax * hb, yb, az * hb),
+          out = at(ax, 0, az).sub(at(0, 0, 0)).normalize(),
+          d = V3().subVectors(pa, pb).normalize();
+        // nút trên (nơi thanh ngang + giằng chéo gặp chân): bản mã + bulông + vệt gỉ chảy xuống
+        legNode(kit, pb, d, barFaces(pb, pa, 0.3, out), T.t + i * 7 + c * 3, i < levels.length - 2);
+        if (i == 0) legNode(kit, pa.clone().addScaledVector(d, -0.35), d, barFaces(pb, pa, 0.3, out), T.t + c, false);
+      }
       // thanh ngang + chéo X trên mặt
       kit.bar('tower', at(ax * hb, yb, az * hb), at(bx * hb, yb, bz * hb), 0.14, 0.14);
       kit.bar('tower', at(ax * ha, ya, az * ha), at(bx * hb, yb, bz * hb), 0.1, 0.1);
@@ -978,8 +1086,13 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
     paint: mat('concrete_floor_worn_001', ts, { rmin: 0.6, color: 0xe8b320 }),
     steel: mat('metal032', ts, { metal: 0.7, rmin: 0.4, color: 0xd0d3d6, env: 0.9 }),
     green: mat('blue_metal_plate', ts, { metal: 0.3, rmin: 0.45, color: 0xcfd6dc }),
-    tower: mat('metal_plate_02', ts, { metal: 0.55, rmin: 0.48, color: 0xd8dadc, env: 0.85, desat: 0.85 }),
-    grate: mat('metal_plate', ts, { metal: 0.5, rmin: 0.5, color: 0xb0b2b4, desat: 0.8 }),
+    // thép sơn xám nhạt (sơn chống gỉ, không phải kim loại trần: metalness thấp để nhận ánh trời, không đen khi ngược sáng)
+    tower: mat('metal016', ts, { metal: 0.1, rmin: 0.42, color: 0xc2c6ca, env: 1.4, desat: 0.6 }),
+    // bulông, đai ốc, bánh puly: thép mạ kẽm (sáng, hơi bóng)
+    bolt: mat('metal016', ts, { metal: 0.6, rmin: 0.35, color: 0x9ea4aa, env: 1.1, desat: 0.9 }),
+    rust: rustStreakMat(ts),
+    // sàn công tác đỉnh cột: cùng thép sơn xám, tối hơn chút (không đen khi nhìn từ dưới lên)
+    grate: mat('metal016', ts, { metal: 0.12, rmin: 0.5, color: 0x9da2a7, env: 1.3, desat: 0.6 }),
     roof: mat('box_profile_metal_sheet', ts, { metal: 0.4, rmin: 0.45, color: 0xc4ccd2, side: THREE.DoubleSide, desat: 0.75 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xdedad0, emissive: 0xffe2b0, emissiveIntensity: 0, roughness: 0.6 }),
     glassP: glassMat(ts, 0.22),
@@ -990,7 +1103,10 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
     stB = buildStation(CC.B, kit, lights);
   const sheaves = [];
   const towers = CC.towers.map((T) => buildTower(T, kit, sheaves));
-  kit.build(M, { wall: 2.4, floor: 2.2, lane: 2.2, paint: 2, steel: 1.6, green: 1.4, tower: 1.8, grate: 1.5, roof: 2.4, lamp: 1, glassP: 2 }, group, { noShadow: ['glassP', 'paint', 'lamp'] });
+  kit.build(M, { wall: 2.4, floor: 2.2, lane: 2.2, paint: 2, steel: 1.6, green: 1.4, tower: 1.8, grate: 1.5, roof: 2.4, lamp: 1, glassP: 2, bolt: 0.4 }, group, {
+    noShadow: ['glassP', 'paint', 'lamp', 'rust', 'bolt'],
+    keepUV: ['rust'],
+  });
 
   // bánh xe dẫn cáp lớn (quay): vành + vành trong + 10 nan + moay-ơ
   const wheels = [CC.A, CC.B].map((S) => {
@@ -1012,7 +1128,7 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
   });
   // puly cụm đỡ cáp trên cột (quay theo cáp)
   const sheaveG = boxUV(mergeGeometries([new THREE.CylinderGeometry(0.24, 0.24, 0.12, 16).rotateX(Math.PI / 2).toNonIndexed(), new THREE.TorusGeometry(0.21, 0.035, 6, 16).toNonIndexed()]), 0.6);
-  const sheaveM = new THREE.InstancedMesh(sheaveG, M.steel, sheaves.length);
+  const sheaveM = new THREE.InstancedMesh(sheaveG, M.bolt, sheaves.length);
   sheaveM.castShadow = true;
   group.add(sheaveM);
 

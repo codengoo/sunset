@@ -81,7 +81,9 @@ Tự làm (không phải tài nguyên tải về):
 - Nội thất nhà máy phát điện (src/scene/mill.js): bánh răng, máy phát, dây đai, cáp, bảng điện dựng bằng code, phủ texture CC0 ở trên (Old Wood Floor: sàn; Raw Plank Wall: xà, kèo, bánh răng gỗ, ván bảng điện; Weathered Planks: ván lót mái; Green Metal Rust: vỏ gang; Metal 035: cuộn dây đồng, đồng hồ; Rusty Metal 02: trục thép; Fabric 061: dây đai vải bố, vỏ cáp). Bàn, ê-tô, mỏ lết, búa, cưa, bóng đèn, thùng gỗ, can: model Poly Haven ở trên. Âm máy chạy: tổng hợp WebAudio (src/audio/millSound.js).
 
 Cáp treo vượt biển sang Đảo núi lớn (src/scene/cablecar.js, mtnpatch.js — Đảo núi lớn đi bộ toàn đảo dùng lại texture mặt đất, cây, cỏ, hoa, đá CC0 của đảo chính; texture WebP 1024+512, ARM ghép từ Roughness/Metalness cho ambientCG):
-- Metal Plate (bậc / sàn lưới thép sàn công tác cột, sàn thép gân chống trượt trong cabin) — Rob Tuytel — https://polyhaven.com/a/metal_plate — CC0 1.0
+- Metal Plate (sàn thép gân chống trượt trong cabin) — Rob Tuytel — https://polyhaven.com/a/metal_plate — CC0 1.0
+- Metal 016 (thép sơn xám nhạt cột dàn cáp treo: thanh giàn, bản mã, bulông, sàn công tác đỉnh cột, puly) — ambientCG — https://ambientcg.com/view?id=Metal016 — CC0 1.0
+- Vệt gỉ chảy ở mối nối cột cáp treo: mặt nạ alpha vẽ bằng code, màu/normal từ Rusty Metal 02 (ở trên)
 - Metal Plate 02 (cột thép dàn vượt biển) — Rob Tuytel — https://polyhaven.com/a/metal_plate_02 — CC0 1.0
 - Blue Metal Plate (vỏ động cơ / hộp số trong ga) — Rob Tuytel — https://polyhaven.com/a/blue_metal_plate — CC0 1.0
 - Concrete Wall 008 (bệ ga, móng cột, bệ máy) — Rob Tuytel — https://polyhaven.com/a/concrete_wall_008 — CC0 1.0
