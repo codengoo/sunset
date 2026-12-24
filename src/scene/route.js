@@ -301,6 +301,31 @@ const DEFS = [
   },
   // lối nhỏ tới cửa nhà kho (sườn tây nam)
   { type: DIRT, width: 1.2, cut: 0.06, pts: BARN_PATH },
+  // lối ra bờ suối từ hầm (streamexit.js): bờ tây sau phiến đá bước qua suối lên vòng giữa; sân lát ngoài cửa sang lối dọc bờ đông
+  {
+    type: DIRT,
+    width: 1.2,
+    cut: 0.15,
+    pts: [
+      [167.3, -65.3],
+      [163.5, -64.7],
+      [159.5, -62.7],
+      [155.8, -59.7],
+      [152.8, -56.3],
+      [150.6, -53.1],
+      [150.1, -51],
+    ],
+  },
+  {
+    type: DIRT,
+    width: 1.1,
+    cut: 0.12,
+    pts: [
+      [175.3, -64.6],
+      [176.3, -65.1],
+      [177.2, -65.5],
+    ],
+  },
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 

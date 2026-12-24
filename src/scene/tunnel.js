@@ -11,6 +11,8 @@ import { stoneLook } from './paths.js';
 import { matte, pbrMat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm } from './util.js';
+import { EXIT_SJ } from './exitroute.js';
+import { buildStreamExit } from './streamexit.js';
 
 const X0 = SUMMIT.x,
   Z0 = SUMMIT.z,
@@ -29,7 +31,7 @@ export function floorRef(s) {
 const insideK = (s) => THREE.MathUtils.smoothstep(s, T.sP1 - 1, T.sP1 + 6) * (1 - THREE.MathUtils.smoothstep(s, T.sP2 - 6, T.sP2 + 1));
 
 /* ---- vật liệu hầm: tắt dần ánh sáng trời trong lòng núi + ánh đèn lồng (tối đa 12 đèn) ---- */
-const NL = 36;
+const NL = 48;
 export const TUN_U = {
   uLp: {
     value: Array.from({ length: NL }, () => new THREE.Vector3(0, -999, 0)),
@@ -60,7 +62,7 @@ vTL=(modelMatrix*tlw).xyz;}`,
       sh.fragmentShader.replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-{float s=vTL.x-${f(X0)};float ins=${insK != null ? f(insK) + ';//' : ''}smoothstep(${f(T.sP1 - 1)},${f(T.sP1 + 6)},s)*(1.-smoothstep(${f(T.sP2 - 6)},${f(T.sP2 + 1)},s))*(1.-smoothstep(${f(HW + 0.6)},${f(HW + 1.2)},abs(vTL.z-${f(Z0)})));
+{float s=vTL.x-${f(X0)};float ins=${insK != null ? (typeof insK == 'string' ? insK : f(insK)) + ';//' : ''}smoothstep(${f(T.sP1 - 1)},${f(T.sP1 + 6)},s)*(1.-smoothstep(${f(T.sP2 - 6)},${f(T.sP2 + 1)},s))*(1.-smoothstep(${f(HW + 0.6)},${f(HW + 1.2)},abs(vTL.z-${f(Z0)})));
 reflectedLight.indirectDiffuse*=1.-.93*ins;reflectedLight.indirectSpecular*=1.-.95*ins;reflectedLight.directDiffuse*=1.-.8*ins;reflectedLight.directSpecular*=1.-.8*ins;
 vec3 acc=vec3(0.);
 for(int i=0;i<${NL};i++){vec3 d=uLp[i]-vTL;float l2=dot(d,d);vec3 ld=normalize((viewMatrix*vec4(d,0.)).xyz);acc+=(max(dot(ld,normal),0.)*.8+.2)/(1.+l2*.45);}
@@ -194,7 +196,9 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
       s1 = T.sP2 + 0.15,
       jA = BRANCH.sJ - HW,
       jB = BRANCH.sJ + HW,
-      SS = [...new Set([...Array.from({ length: Math.ceil((s1 - s0) / 0.5) + 1 }, (_, k) => Math.min(s1, s0 + k * 0.5)), jA, jB])].sort((a, b) => a - b),
+      eA = EXIT_SJ - HW, // ngã ba lối ra suối
+      eB = EXIT_SJ + HW,
+      SS = [...new Set([...Array.from({ length: Math.ceil((s1 - s0) / 0.5) + 1 }, (_, k) => Math.min(s1, s0 + k * 0.5)), jA, jB, eA, eB])].sort((a, b) => a - b),
       n = SS.length - 1,
       pos = [],
       uv = [],
@@ -216,7 +220,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
       if (k)
         for (let i = 0; i < P.length - 1; i++) {
           // lỗ ngã ba hầm nhánh: bỏ vách bên -z (dưới chân vòm) trong khoảng sJ ± HW
-          if (SS[k - 1] >= jA - 1e-4 && s <= jB + 1e-4 && P[i][0] < 0 && P[i + 1][0] < 0 && P[i][1] <= WALL_H + 1e-4 && P[i + 1][1] <= WALL_H + 1e-4) continue;
+          if (((SS[k - 1] >= jA - 1e-4 && s <= jB + 1e-4) || (SS[k - 1] >= eA - 1e-4 && s <= eB + 1e-4)) && P[i][0] < 0 && P[i + 1][0] < 0 && P[i][1] <= WALL_H + 1e-4 && P[i + 1][1] <= WALL_H + 1e-4) continue;
           const a = (k - 1) * P.length + i,
             b = a + P.length;
           idx.push(a, a + 1, b, a + 1, b + 1, b);
@@ -253,7 +257,8 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     };
     wallSegs(1, s0, s1);
     wallSegs(-1, s0, jA);
-    wallSegs(-1, jB, s1);
+    wallSegs(-1, jB, eA);
+    wallSegs(-1, eB, s1);
   }
 
   /* --- bậc đá (mỗi bậc một khối) + sàn lát hành lang dưới --- */
@@ -537,13 +542,17 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     }
   }
 
+  /* --- lối ra bờ suối (streamexit.js): hầm nhánh, cửa vòm, rãnh, bậc, phiến đá bước qua suối --- */
+  const exit = buildStreamExit(group, { texSize, tunnelLight, profile, archRing, underlay, mortarM });
+  segs.push(...exit.segs);
+
   /* --- đèn lồng: treo trên giá sắt ở vách hầm (so le), hai bên mỗi cửa hầm; hầm nhánh; trong hải đăng --- */
   const lamps = [];
   const mainLamp = (s, sd, y) => lamps.push({ x: sx(s), y, z: Z0 + sd * (HW - 0.32), wx: 0, wz: sd });
   for (let s = T.sP1 + 4, i = 0; s < T.sP2 - 2; s += 9, i++) {
     const sd = i % 2 ? -1 : 1;
     // không treo đèn ngay trên lỗ ngã ba
-    if (sd < 0 && Math.abs(s - BRANCH.sJ) < HW + 0.4) mainLamp(s, 1, floorRef(s) + 2.35);
+    if (sd < 0 && (Math.abs(s - BRANCH.sJ) < HW + 0.4 || Math.abs(s - EXIT_SJ) < HW + 0.4)) mainLamp(s, 1, floorRef(s) + 2.35);
     else mainLamp(s, sd, floorRef(s) + 2.35);
   }
   // hai đèn hai bên rãnh ngay trước mỗi cửa hầm
@@ -552,7 +561,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     [T.sP2, 1],
   ])
     for (const sd of [-1, 1]) mainLamp(sP + d * 1.3, sd, floorRef(sP + d * 1.3) + 2.3);
-  lamps.push(...branchLamps);
+  lamps.push(...branchLamps, ...exit.lamps);
   // trong hải đăng: một đèn ở tầng hầm, rồi mỗi 1.5 vòng một đèn trên vách cạnh cầu thang
   {
     const lh = (a, y) => lamps.push({ x: LH.x + Math.cos(a) * (LH.RI - 0.32), y, z: LH.z + Math.sin(a) * (LH.RI - 0.32), wx: Math.cos(a), wz: Math.sin(a) });
@@ -650,7 +659,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     group,
     colliders: { segs },
     zone,
-    zones: [zone, branchZone],
+    zones: [zone, branchZone, exit.zone],
     setNight,
     lamps,
     insideK,

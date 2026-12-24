@@ -5,6 +5,7 @@ import { DIRT, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType
 import * as H0 from './height.js';
 import { hBase } from './height.js';
 import { barnFlat } from './barnsite.js';
+import { EXIT_PATCH, exitCut, exitSkipCell } from './exitroute.js';
 
 export const IC = new THREE.Vector2(H0.IC.x, H0.IC.y); // tâm đảo chính
 export const PLAT = H0.PLAT;
@@ -41,6 +42,7 @@ function hMain(x, z) {
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);
   if (lat < T.W / 2 + 0.3 && ((s > T.s0 - 0.3 && s < T.sP1 + 0.6) || (s > T.sP2 - 0.6 && s < T.sEnd + 6))) h = Math.min(h, tunnelFloor(s, PLAT) - 0.03);
+  h = exitCut(x, z, h); // rãnh + sân + bậc lối ra bờ suối (exitroute.js)
   // lòng hải đăng: khoét xuống dưới sàn tầng hầm (mép khoét nằm trong bề dày tường tháp nên không lộ)
   const dl = Math.hypot(x - LH.x, z - LH.z);
   if (dl < LH.R0 - 0.15) h = Math.min(h, LH.yb - 0.8 + Math.max(0, dl - LH.RI - 0.3) * 30);
@@ -84,6 +86,7 @@ const PN = 6,
   addRect(SUMMIT.x + TUNNEL.sP2 - 2.5, SUMMIT.x + TUNNEL.sEnd + 7, SUMMIT.z - TUNNEL.W / 2 - 3, SUMMIT.z + TUNNEL.W / 2 + 3);
   addRect(LH.x - 4.5, LH.x + 4.5, LH.z - 4.5, LH.z + 4.5);
   for (const p of STREAM_R.pts) addRect(p.x - 3.2, p.x + 3.2, p.z - 3.2, p.z + 3.2);
+  for (const r of EXIT_PATCH) addRect(r[0], r[1], r[2], r[3]);
 }
 const inPatch = (x, z) => {
   const i = Math.floor((x - GX0) / STEP),
@@ -196,6 +199,7 @@ export function addTerrain(scene) {
             const s = GX0 + ((fi + 0.5) / PN) * STEP - SUMMIT.x,
               lat = Math.abs(GZ0 + ((fj + 0.5) / PN) * STEP - SUMMIT.z);
             if (lat < TUNNEL.W / 2 + 0.45 && ((s > TUNNEL.sP2 - 0.85 && s < TUNNEL.sP2 + 0.15) || (s > TUNNEL.sP1 - 0.15 && s < TUNNEL.sP1 + 0.85))) continue;
+            if (exitSkipCell(s + SUMMIT.x, GZ0 + ((fj + 0.5) / PN) * STEP)) continue;
           }
           const v00 = vid(fi, fj),
             v10 = vid(fi + 1, fj),

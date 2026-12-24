@@ -9,6 +9,7 @@ import { inMill } from './mill.js';
 import { PIER } from './props.js';
 import { branchNear, branchPath } from './tunnel.js';
 import { BARN, PEACH } from './barnsite.js';
+import { EXIT, EXIT_TP, END, SQ_L, exitAt, exitNear } from './exitroute.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -23,6 +24,7 @@ export const LANDMARKS = [
   { x: PIER.x1, z: PIER.z, ic: 'anchor', name: 'Cầu tàu' },
   { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
   { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
+  { x: exitAt(EXIT_TP).x, z: exitAt(EXIT_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ra suối' },
   { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá lớn' },
   { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
 ];
@@ -174,6 +176,18 @@ function paint(hs, W, H) {
   stroke('rgba(20,16,12,.55)', T.W + 0.6);
   poly(branchPath.pts, 4);
   stroke('#f2e6c8', 1.3, [3.2, 2.4]);
+  // lối ra bờ suối: hầm ngầm nét đứt, rãnh hở + sân lát nét liền
+  {
+    const tun = EXIT.pts.filter((p) => p.t <= EXIT_TP),
+      open = EXIT.pts.filter((p) => p.t >= EXIT_TP).concat([{ x: END.x + END.tx * SQ_L, z: END.z + END.tz * SQ_L }]);
+    poly(tun, 4);
+    stroke('rgba(20,16,12,.55)', T.W + 0.6);
+    poly(tun, 4);
+    stroke('#f2e6c8', 1.3, [3.2, 2.4]);
+    poly(open, 2);
+    stroke('rgba(40,30,20,.4)', T.W + 1.4);
+    stroke('#d9d3c6', T.W);
+  }
   // cầu gỗ dài
   for (const B of BRIDGES) {
     line(B.A.x, B.A.z, B.B.x, B.B.z);
@@ -231,6 +245,13 @@ export function areaAt(x, z, feet) {
   }
   const q = branchNear(x, z);
   if (q && Math.abs(q.lat) < HW + 0.4 && feet < g - 1.5) return 'Hầm nhánh tới hải đăng';
+  {
+    const e = exitNear(x, z);
+    if (e && Math.abs(e.lat) < HW + 0.4 && Math.abs(e.along) < 0.6) {
+      if (e.t < EXIT_TP && feet < g - 1.5) return 'Hầm ra suối';
+      if (e.t >= EXIT_TP) return 'Lối ra suối';
+    }
+  }
   for (const B of BRIDGES) {
     const t = (x - B.A.x) * B.ux + (z - B.A.z) * B.uz,
       l = Math.abs((x - B.A.x) * B.uz - (z - B.A.z) * B.ux);
