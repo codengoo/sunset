@@ -61,6 +61,18 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
     for (let i = 1; i < P.length; i++) per.push(per[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const rings = CP.filter((p) => p.t < tEnd).map((p) => ({ ...p, F: cabF(p.t) }));
     rings.push({ ...cabAt(tEnd), t: tEnd, F: cabF(tEnd) });
+    /* vòm giao ở ngã ba: ống bắt đầu trong vách hầm hải đăng (cách trục HW - 0.15), còn phần vòm (cao hơn WALL_H) kéo lùi vào
+     * tới đúng giao tuyến với vòm hầm hải đăng: hai vòm cùng bán kính, cùng chân vòm, nên điểm vòm lệch ngang l gặp vòm kia ở
+     * khoảng cách |l| tính từ trục hầm hải đăng (+6cm chồng mí). Thiếu hàng đỉnh này là khe hở trên đỉnh lỗ rẽ, nhìn xuyên lên
+     * mặt đất (địa hình chỉ có một mặt) thấy trời và cây. Phần vách (≤ WALL_H) giữ nguyên chỗ cũ. */
+    {
+      const r0 = rings[0];
+      P.forEach(([l, h], i) => {
+        const b = h > WALL_H + 1e-4 ? Math.max(0, HW - 0.15 - Math.abs(l) + 0.06) : 0;
+        pos.push(r0.x + r0.nx * l - CAB_J.dx * b, r0.F + CAB_J.sB * l + h, r0.z + r0.nz * l - CAB_J.dz * b);
+        uv.push(-b / 2.2, per[i] / 2.2);
+      });
+    }
     rings.forEach((p, k) => {
       P.forEach(([l, h], i) => {
         const nl = h > WALL_H ? Math.cos(Math.atan2(h - WALL_H, l)) : Math.sign(l),
@@ -71,12 +83,12 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
         pos.push(p.x + p.nx * L, p.F + CAB_J.sB * l * cabRollK(p.t) + h + nh * o, p.z + p.nz * L);
         uv.push(p.t / 2.2, per[i] / 2.2);
       });
-      if (k)
-        for (let i = 0; i < P.length - 1; i++) {
-          const a = (k - 1) * P.length + i,
-            b = a + P.length;
-          idx.push(a, b, a + 1, a + 1, b, b + 1);
-        }
+      // hàng 0 là hàng vòm giao ở ngã ba, ring k nằm ở hàng k + 1
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = k * P.length + i,
+          b = a + P.length;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

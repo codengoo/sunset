@@ -489,7 +489,8 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
         const nl = h > WALL_H ? Math.cos(Math.atan2(h - WALL_H, l)) : Math.sign(l),
           nh = h > WALL_H ? Math.sin(Math.atan2(h - WALL_H, l)) : 0,
           // đầu ống (trong hầm chính) và cuối ống (lọt vào tầng hầm hải đăng) phẳng để khít mép
-          edge = Math.max(0, Math.min(1, p.t / 2, (branchPath.L - p.t) / 1.5)),
+          // quanh lỗ rẽ hầm ga cáp treo cũng phẳng: vòm ống kia (cabletunnel.js) giao đúng vòm danh nghĩa, không hở khe
+          edge = Math.max(0, Math.min(1, p.t / 2, (branchPath.L - p.t) / 1.5, (Math.abs(p.t - CJ_T) - HW - 0.6) / 1.5)),
           o = Math.max(0, fbm(p.t * 0.45 + i * 0.37 + 9, i * 0.61 + p.t * 0.13) - 0.32) * 0.55 * (h < 0 ? 0.3 : 1) * edge,
           L = l + nl * o;
         pos.push(p.x + p.nx * L, p.F + h + nh * o, p.z + p.nz * L);
