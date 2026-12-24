@@ -9,7 +9,7 @@ import { MILL } from './stream.js';
 import { PIER } from './props.js';
 import { MAP, bakeMap, colorH } from './mapdata.js';
 
-export const ISLE_NAMES = ['Đảo nhỏ tây nam', 'Đảo lớn tây bắc', 'Đảo núi lớn (tây nam xa)', 'Đảo xa phía tây', 'Đảo xa đông bắc'];
+export const ISLE_NAMES = ['Đảo nhỏ tây nam', 'Đảo lớn tây bắc', 'Đảo núi lớn (tây nam xa)', 'Đảo xa phía tây', 'Đảo đông bắc'];
 
 /** Độ cao toàn thế giới: đảo chính + mọi đảo (kể cả đảo xa chưa đi bộ được) */
 function worldH(x, z) {
@@ -159,7 +159,7 @@ export async function worldMap({ px = 1600 } = {}) {
   c.strokeStyle = '#33414a';
   c.lineWidth = 1.5;
   c.strokeRect(ix, iy, insW, insH);
-  text('Phóng to: đảo chính + 2 đảo nối cầu', ix + 4, iy - 17, 14, '#13222c', 700, 'left');
+  text('Phóng to: đảo chính, 2 đảo nhỏ, cầu đá sang đảo đông bắc', ix + 4, iy - 17, 14, '#13222c', 700, 'left');
   const mk = (x, z) => [ix + ((x - MAP.x0) / (MAP.x1 - MAP.x0)) * insW, iy + ((z - MAP.z0) / (MAP.z1 - MAP.z0)) * insH];
   const pin = (x, z, label, col, dx = 8, align = 'left') => {
     const [u, v] = mk(x, z);

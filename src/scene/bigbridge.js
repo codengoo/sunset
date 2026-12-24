@@ -1,44 +1,52 @@
-/* Cầu đá vòm lớn nhiều nhịp: từ sườn bắc đảo chính sang "Đảo lớn tây bắc" (đảo này trước chỉ có cầu gỗ nhỏ).
- * Thân cầu đá sa thạch (Large Sandstone Blocks 01) với 8 vòm cung thấp trên mặt nước, trụ có mũi rẽ nước,
+/* Cầu đá vòm lớn nhiều nhịp: từ bãi tây nam đảo chính sang Đảo núi lớn (núi to trên chân trời phía hoàng hôn).
+ * Thân cầu đá sa thạch (Large Sandstone Blocks 01), ~30 vòm cung thấp với trụ đá giữa biển có mũi rẽ nước,
  * vành vòm + lan can + gờ mái bằng đá khối cổ (Medieval Blocks 02), mặt đường nhựa (Asphalt 02) + vỉa hè lát đá,
  * đèn đường (Street Lamp 01) hai bên, ban đêm sáng ấm (quầng sáng giả trên mặt cầu, không thêm nguồn sáng thật).
- * Đi bộ được (mặt sàn + lan can va chạm), đường mòn hai đầu (route.js), vẽ lên bản đồ nhỏ. */
+ * Hai đầu có dốc dẫn thoải xuống bãi; đi bộ được (mặt sàn + lan can va chạm), đường mòn hai đầu (route.js), vẽ lên bản đồ nhỏ. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLEAR_RECTS } from './route.js';
+import { BIG_A, CLEAR_RECTS, landPt } from './route.js';
 import { hAt } from './terrain.js';
 import { matte, pbrMat } from './props.js';
 import { stoneLook } from './paths.js';
 import { DRESS_SPOTS } from './dressing.js';
 
-const P0 = { x: 40, z: -122 },
-  P1 = { x: -122, z: -170 };
 /** Hình học cầu (mặt bằng + cao độ mặt cầu); s = khoảng cách dọc cầu tính từ đầu A (đảo chính) */
 export const BIG = (() => {
-  const L0 = Math.hypot(P1.x - P0.x, P1.z - P0.z),
-    ux = (P1.x - P0.x) / L0,
-    uz = (P1.z - P0.z) / L0,
+  const P0 = BIG_A,
+    [px, pz] = landPt(40, 0),
+    L0 = Math.hypot(px - P0.x, pz - P0.z),
+    ux = (px - P0.x) / L0,
+    uz = (pz - P0.z) / L0,
     at = (t) => [P0.x + ux * t, P0.z + uz * t],
     h = (t) => hAt(...at(t)),
-    DH = 6.6;
-  // hai đầu: chỗ đất cao bằng mặt cầu
-  let t0 = -10,
-    t1 = 160;
-  while (t0 > -90 && h(t0) < DH) t0 -= 0.25;
-  while (t1 < 260 && h(t1) < DH) t1 += 0.25;
-  const [ax, az] = at(t0),
+    DH = 6.8,
+    G = 0.075; // dốc dẫn tối đa
+  // đầu B: qua hết mặt nước, tới chỗ bãi đáp cao ~2.4m
+  let t1 = 60;
+  while (t1 < L0 && h(t1) < 0) t1 += 1;
+  while (t1 < L0 + 40 && h(t1) < 2.4) t1 += 0.25;
+  const [ax, az] = at(0),
     [bx, bz] = at(t1),
-    L = t1 - t0,
-    yA = h(t0),
-    yB = h(t1);
-  // vồng nhẹ ở giữa (thoát nước + dáng cầu đá)
+    L = t1,
+    yA = h(0) + 0.02,
+    yB = h(t1) + 0.02;
+  // giữa cầu cao DH (vồng nhẹ), hai đầu dốc dẫn ≤ 7.5% xuống tới mặt đất
   const deckY = (s) => {
-    const u = Math.max(0, Math.min(1, s / L));
-    return yA + (yB - yA) * u + 0.75 * Math.sin(Math.PI * u);
+    s = Math.max(0, Math.min(L, s));
+    const u = s / L,
+      top = DH + 0.9 * Math.sin(Math.PI * u),
+      ra = yA + G * s,
+      rb = yB + G * (L - s);
+    // min mềm (bo tròn chỗ chuyển dốc)
+    const m = Math.min(ra, rb),
+      k = 1.2,
+      q = Math.max(k - Math.abs(m - top), 0) / k;
+    return Math.min(m, top) - q * q * k * 0.25;
   };
-  // nhịp vòm: trụ mỗi 19m trên mặt nước (theo t gốc), lòng vòm 16m
+  // nhịp vòm: trụ mỗi 19m dọc cầu; nhịp nào đủ cao thì mở vòm (xem addBigBridge)
   const piers = [];
-  for (let k = 0; k <= 8; k++) piers.push(6 + k * 19 - t0);
+  for (let s = 12; s < L - 8; s += 19) piers.push(s);
   const B = { A: { x: ax, z: az }, B: { x: bx, z: bz }, ux, uz, L, deckY, piers, HW: 3.1, BW: 7.4 };
   // để trống cây / cỏ / đá dưới và quanh cầu
   CLEAR_RECTS.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hx: L / 2 + 1.5, hz: B.BW / 2 + 1.8, rot: Math.atan2(uz, ux) });
@@ -136,17 +144,25 @@ export function addBigBridge(scene, { level = 'mid' } = {}) {
 
   /* thân cầu: một đa giác mặt bên (s, y) đùn theo bề ngang, đáy đi theo lòng vòm */
   const SPRING = 0.35;
+  // nhịp mở vòm khi lòng đủ cao (chân vòm trên mặt nước / mặt đất)
   const open = [];
-  for (let k = 0; k < piers.length - 1; k++) open.push([piers[k] + 1.5, piers[k + 1] - 1.5]);
-  const arch = (a, b) => {
+  for (let k = 0; k < piers.length - 1; k++) {
+    const a = piers[k] + 1.5,
+      b = piers[k + 1] - 1.5;
+    let g = -9;
+    for (let q = a; q <= b; q += 1) g = Math.max(g, gnd(q));
+    const sp = Math.max(SPRING, g + 0.4);
+    if (deckY((a + b) / 2) - 1.25 - sp > 1.6) open.push([a, b, sp]);
+  }
+  const arch = (a, b, SPRING) => {
     const c = b - a,
       m = (a + b) / 2,
       r = deckY(m) - 1.25 - SPRING,
       R = (c * c) / 4 / (2 * r) + r / 2,
       cy = SPRING + r - R;
-    return { a, b, m, r, R, cy, y: (s) => cy + Math.sqrt(Math.max(0, R * R - (s - m) * (s - m))) };
+    return { a, b, m, r, R, cy, sp: SPRING, y: (s) => cy + Math.sqrt(Math.max(0, R * R - (s - m) * (s - m))) };
   };
-  const arches = open.map(([a, b]) => arch(a, b));
+  const arches = open.map(([a, b, sp]) => arch(a, b, sp));
   {
     const top = [],
       bot = [],
@@ -157,12 +173,12 @@ export function addBigBridge(scene, { level = 'mid' } = {}) {
     let s = L;
     for (const A of [...arches].sort((p, q) => q.a - p.a)) {
       for (; s > A.b; s = Math.max(A.b, s - 1)) bot.push([s, under(s)]);
-      bot.push([A.b, under(A.b)], [A.b, SPRING]);
+      bot.push([A.b, under(A.b)], [A.b, A.sp]);
       for (let i = 1; i < 24; i++) {
         const q = A.b - ((A.b - A.a) * i) / 24;
         bot.push([q, A.y(q)]);
       }
-      bot.push([A.a, SPRING], [A.a, under(A.a)]);
+      bot.push([A.a, A.sp], [A.a, under(A.a)]);
       s = A.a - 1;
     }
     for (; s > 0; s -= 1) bot.push([s, under(s)]);
@@ -175,7 +191,10 @@ export function addBigBridge(scene, { level = 'mid' } = {}) {
   /* trụ: mũi rẽ nước nhọn hai phía + mũ trụ */
   for (let k = 1; k < piers.length - 1; k++) {
     const pc = piers[k],
-      top = SPRING + 1.1;
+      nb = arches.filter((A) => Math.abs(A.a - 1.5 - pc) < 0.1 || Math.abs(A.b + 1.5 - pc) < 0.1);
+    // mũi rẽ nước chỉ ở trụ đứng trong nước, giữa hai vòm
+    if (nb.length < 2 || gnd(pc) > 0.3) continue;
+    const top = Math.max(...nb.map((A) => A.sp)) + 1.1;
     const tri = (w, d) => new THREE.Shape([new THREE.Vector2(-w, 0), new THREE.Vector2(w, 0), new THREE.Vector2(0, d)]);
     for (const sd of [-1, 1]) {
       // mặt cắt nằm ngang: x = s, y = ra ngoài; đùn theo chiều đứng (rotateX: y -> z, z -> -y)

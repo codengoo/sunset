@@ -64,6 +64,21 @@ export const BRANCH = {
   ],
 };
 
+/** Bãi đáp của cầu đá vòm trên Đảo xa đông bắc: điểm mép nước + hướng vào trong đảo (đơn vị).
+ * Địa hình quanh đây được san thành bãi cát thoải (terrain.js); cầu đá đi từ đảo chính tới đây. */
+export const LAND = (() => {
+  const x = 341.9,
+    z = -490.5,
+    cx = 430,
+    cz = -720,
+    l = Math.hypot(cx - x, cz - z);
+  return { x, z, ix: (cx - x) / l, iz: (cz - z) / l };
+})();
+/** toạ độ thế giới từ (s: vào trong đảo, l: sang ngang) quanh bãi đáp */
+export const landPt = (s, l) => [LAND.x + LAND.ix * s - LAND.iz * l, LAND.z + LAND.iz * s + LAND.ix * l];
+/** điểm đầu cầu trên đảo chính (bờ bắc, phía đông cửa suối) */
+export const BIG_A = { x: 205.8, z: -137 };
+
 /** 1 = đường đất, 2 = đường lát đá, 3 = suối */
 export const DIRT = 1,
   STONE = 2,
@@ -274,30 +289,36 @@ const DEFS = [
       [8, -76],
     ],
   },
-  // cầu đá vòm lớn sang đảo lớn tây bắc: bậc đá từ vòng thấp xuống đầu cầu (đảo chính) + đường đất nối hai đầu cầu trên đảo
+  // cầu đá vòm sang Đảo xa đông bắc: từ vòng thấp xuống đầu cầu ở bờ bắc
+  {
+    type: DIRT,
+    width: 1.6,
+    cut: 0.15,
+    pts: [
+      [180.8, -95.6],
+      [188, -104],
+      [195, -115.5],
+      [201, -126.5],
+      [205.4, -136],
+    ],
+  },
+  // trên Đảo xa đông bắc: từ đầu cầu qua bãi đáp rồi đường đá zíc zắc lên sườn núi một đoạn
   {
     type: STONE,
     width: 2.0,
-    cut: 0.16,
+    cut: 0,
+    far: true,
     pts: [
-      [87, -94.2],
-      [91.5, -99.5],
-      [89, -104.5],
-      [84, -107.6],
-      [80.4, -109.9],
-    ],
-  },
-  {
-    type: DIRT,
-    width: 1.5,
-    cut: 0.15,
-    pts: [
-      [-130.2, -171.6],
-      [-133.6, -166.5],
-      [-135.4, -160.5],
-      [-134.4, -155.6],
-      [-132.6, -152.6],
-    ],
+      [24, 0],
+      [44, 1],
+      [58, -9],
+      [66, -24],
+      [79, -30],
+      [92, -16],
+      [100, 2],
+      [112, 14],
+      [126, 8],
+    ].map(([s, l]) => landPt(s, l)),
   },
   // lối nhỏ tới cửa nhà kho (sườn tây nam)
   { type: DIRT, width: 1.2, cut: 0.06, pts: BARN_PATH },
@@ -349,6 +370,14 @@ export const ROUTES = DEFS.map((d) => {
   return { ...d, pts, len };
 });
 export const STREAM_R = ROUTES.find((r) => r.type == STREAM);
+/** tuyến ở đảo xa (ngoài trường khoảng cách): để trống cây/cỏ/đá dọc tuyến bằng các hình chữ nhật */
+const FAR_RECTS = [];
+for (const R of ROUTES.filter((r) => r.far))
+  for (let i = 0; i + 8 < R.pts.length; i += 8) {
+    const a = R.pts[i],
+      b = R.pts[i + 8];
+    FAR_RECTS.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hx: Math.hypot(b.x - a.x, b.z - a.z) / 2 + 0.6, hz: R.width / 2 + 0.6, rot: Math.atan2(b.z - a.z, b.x - a.x) });
+  }
 
 /* ---- Trường khoảng cách (ô 0.5m) phủ cả đảo: khoảng cách + tuyến gần nhất + mẫu gần nhất ---- */
 const X0 = -150,
@@ -473,6 +502,14 @@ export function isClear(x, z, pad = 0.6, summit = true) {
   }
   if (summit && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < SUMMIT.r + 2 + pad) return true;
   if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 4.8 + pad) return true;
+  const inRect = (r) => {
+    const dx = x - r.x,
+      dz = z - r.z,
+      c = Math.cos(r.rot),
+      s = Math.sin(r.rot);
+    return Math.abs(dx * c + dz * s) < r.hx + pad && Math.abs(-dx * s + dz * c) < r.hz + pad;
+  };
+  if (Math.abs(x - LAND.x) < 240 && Math.abs(z - LAND.z) < 240 && FAR_RECTS.some(inRect)) return true;
   for (const r of CLEAR_RECTS) {
     const dx = x - r.x,
       dz = z - r.z,

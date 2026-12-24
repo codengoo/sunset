@@ -30,7 +30,7 @@ function density(x, z, h) {
   if (ds < 36) return (ds < 5.4 ? 0 : 6) * (0.55 + Math.max(0, patch - 0.3) * 2.4);
   if (h < 2.8 || h > 52) return 0;
   // bãi hoa trên sườn / đảo (rộng, dày) + hoa lẻ rải khắp bãi cỏ
-  const isle = x < -20 ? 1.35 : 1;
+  const isle = x < -20 || z < -300 ? 1.35 : 1;
   return (Math.max(0, patch - 0.47) * 22 + 0.22) * isle;
 }
 /** trên đỉnh: chừa chòi + bậc lên chòi và cụm đá tảng (hoa được mọc sát quanh chòi) */

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Water } from 'three/examples/jsm/objects/Water.js';
 import { IC, hAt } from './terrain.js';
 import { NOISE_GLSL, WIND } from './util.js';
+import { LAND } from './route.js';
 
 /** Normal map sinh thủ công, lát gạch liền mạch */
 export function waterNormals(N = 256) {
@@ -53,25 +54,32 @@ const HM = 256,
   HX = IC.x,
   HZ = IC.y,
   HS = 540;
-let HM_TEX = null;
-function depthMap() {
-  if (HM_TEX) return HM_TEX;
+/* bản đồ thứ hai quanh bãi đáp cầu đá trên đảo đông bắc */
+const H2 = { x: LAND.x + LAND.ix * 30, z: LAND.z + LAND.iz * 30, s: 640 };
+const HM_TEX = {};
+function depthMap(cx = HX, cz = HZ, span = HS) {
+  const key = cx + ',' + cz + ',' + span;
+  if (HM_TEX[key]) return HM_TEX[key];
   const hmData = new Uint8Array(HM * HM * 4);
   for (let j = 0; j < HM; j++)
     for (let i = 0; i < HM; i++) {
-      const x = HX + (i / (HM - 1) - 0.5) * HS,
-        z = HZ + (j / (HM - 1) - 0.5) * HS,
+      const x = cx + (i / (HM - 1) - 0.5) * span,
+        z = cz + (j / (HM - 1) - 0.5) * span,
         h = hAt(x, z);
       const v = Math.round(THREE.MathUtils.clamp((h + 8) / 12, 0, 1) * 255),
         o = (j * HM + i) * 4;
       hmData[o] = hmData[o + 1] = hmData[o + 2] = v;
       hmData[o + 3] = 255;
     }
-  HM_TEX = new THREE.DataTexture(hmData, HM, HM, THREE.RGBAFormat);
-  HM_TEX.magFilter = HM_TEX.minFilter = THREE.LinearFilter;
-  HM_TEX.needsUpdate = true;
-  return HM_TEX;
+  const t = (HM_TEX[key] = new THREE.DataTexture(hmData, HM, HM, THREE.RGBAFormat));
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
 }
+/** độ sâu (m) từ hai bản đồ: quanh đảo chính, quanh bãi đáp đảo đông bắc; ngoài cả hai: sâu 8m */
+const DEP_GLSL = `uniform sampler2D gHM,gHM2;uniform vec3 gOrg,gOrg2;uniform float gSpan,gSpan2;
+float gDep(vec2 p){vec2 uv=(p-gOrg.xz)/gSpan+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return -(texture2D(gHM,uv).r*12.-8.);
+ uv=(p-gOrg2.xz)/gSpan2+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return -(texture2D(gHM2,uv).r*12.-8.);return 8.;}`;
 
 /** Lưới cực trong mặt phẳng XY: dày ở tâm (đi theo máy quay), thưa dần ra tới 30km */
 export function polarGrid(rings, segs) {
@@ -125,8 +133,9 @@ const GW = WAVES.map(([deg, L, A, Q]) => {
   return new THREE.Vector4(Math.cos(a), Math.sin(a), k, A).toArray().concat([Q, Math.sqrt(9.81 / k)]);
 });
 const GERST = `#define NW ${WAVES.length}
-uniform vec4 gW[NW];uniform vec2 gQ[NW];uniform float gT,gCount,gAmp;uniform sampler2D gHM;uniform vec3 gOrg;uniform float gSpan;uniform vec3 gCam;
-float gFade(vec2 p){vec2 uv=(p-gOrg.xz)/gSpan+.5;float dep=8.;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))dep=-(texture2D(gHM,uv).r*12.-8.);
+uniform vec4 gW[NW];uniform vec2 gQ[NW];uniform float gT,gCount,gAmp;uniform vec3 gCam;
+${DEP_GLSL}
+float gFade(vec2 p){float dep=gDep(p);
  return gAmp*smoothstep(.3,6.,dep)*(1.-smoothstep(500.,3500.,distance(p,gCam.xz)));}
 vec3 gerst(vec2 p,float f,out vec3 n){vec3 d=vec3(0.);n=vec3(0.,1.,0.);
  for(int i=0;i<NW;i++){if(float(i)>=gCount)break;vec4 w=gW[i];float A=w.w*f,Q=gQ[i].x,ph=w.z*(dot(w.xy,p)-gQ[i].y*gT);
@@ -146,6 +155,9 @@ function patchWater(water) {
     gHM: { value: depthMap() },
     gOrg: { value: new THREE.Vector3(HX, 0, HZ) },
     gSpan: { value: HS },
+    gHM2: { value: depthMap(H2.x, H2.z, H2.s) },
+    gOrg2: { value: new THREE.Vector3(H2.x, 0, H2.z) },
+    gSpan2: { value: H2.s },
     gCam: { value: new THREE.Vector3() },
   });
   m.vertexShader = m.vertexShader.replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;\n' + GERST).replace(
@@ -160,11 +172,11 @@ function patchWater(water) {
   );
   m.transparent = true;
   m.fragmentShader = m.fragmentShader
-    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;uniform sampler2D gHM;uniform vec3 gOrg;uniform float gSpan;')
+    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;' + DEP_GLSL)
     .replace(
       'vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;',
       // độ sâu từ bản đồ độ cao: nông -> xanh ngọc sáng, sâu -> xanh thẫm
-      `float dep=8.;{vec2 uv=(worldPosition.xz-gOrg.xz)/gSpan+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))dep=-(texture2D(gHM,uv).r*12.-8.);}
+      `float dep=gDep(worldPosition.xz);
       vec3 wc=mix(vec3(.07,.42,.40),waterColor,smoothstep(.4,7.5,dep));wc=mix(wc,vec3(.16,.5,.45),(1.-smoothstep(0.,1.6,dep))*.5);
       vec3 scatter = (max( 0.0, dot( surfaceNormal, eyeDirection ) )*.8+.2) * wc;`,
     )
@@ -247,5 +259,15 @@ export function addSurf(scene) {
   surf.position.set(HX, 0, HZ);
   surf.renderOrder = 1;
   scene.add(surf);
+  // bọt sóng quanh bãi đáp đảo đông bắc (cùng shader, bản đồ độ sâu riêng)
+  {
+    const m2 = surf.material.clone();
+    m2.uniforms = { ...surfU, hMap: { value: depthMap(H2.x, H2.z, H2.s) }, org: { value: new THREE.Vector3(H2.x, 0, H2.z) }, span: { value: H2.s } };
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(H2.s, H2.s, 300, 300), m2);
+    s2.rotation.x = -Math.PI / 2;
+    s2.position.set(H2.x, 0, H2.z);
+    s2.renderOrder = 1;
+    scene.add(s2);
+  }
   return { surf, surfU };
 }

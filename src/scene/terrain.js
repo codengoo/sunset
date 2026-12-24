@@ -1,7 +1,7 @@
 /* Đảo chính và các đảo xa (hải đăng: lighthouse.js) */
 import * as THREE from 'three';
 import { fbm } from './util.js';
-import { DIRT, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
+import { DIRT, LAND, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
 import * as H0 from './height.js';
 import { hBase } from './height.js';
 import { barnFlat } from './barnsite.js';
@@ -9,16 +9,23 @@ import { EXIT_PATCH, exitCut, exitSkipCell } from './exitroute.js';
 
 export const IC = new THREE.Vector2(H0.IC.x, H0.IC.y); // tâm đảo chính
 export const PLAT = H0.PLAT;
-/* Hai đảo lân cận nối bằng cầu (đi bộ được): cùng công thức với hình đảo */
+/* Đảo lân cận nối cầu (đi bộ được) + đảo xa: cùng công thức hình đảo.
+ * Đảo xa đông bắc: giữ "bản thiết kế" cũ (tâm 500,-900, r 300) nhưng dời lại gần ~190m theo phương tới đảo chính
+ * và nâng cao gấp 1.6 (đỉnh ~160m); nối cầu đá vòm từ đảo chính, đi bộ được (lưới chi tiết, cây, cỏ, đá quanh bãi đáp). */
 export const ISLETS = [
   { x: -120, z: 170, r: 55, H: 15, seed: 1.3, seg: 110, walk: true },
   { x: -220, z: -200, r: 120, H: 42, seed: 3.1, seg: 190, walk: true },
   { x: -1500, z: 900, r: 520, H: 190, seed: 7.7, seg: 96 },
   { x: -2600, z: -80, r: 380, H: 110, seed: 5.2, seg: 96 },
-  { x: 500, z: -900, r: 300, H: 90, seed: 9.4, seg: 96 },
+  { x: 430, z: -720, r: 300, H: 144, k: 1, hk: 1.6, x0: 500, z0: -900, r0: 300, H0: 90, seed: 9.4, seg: 300, walk: true, big: true },
 ];
 /** Độ cao đảo I tại (x,z) (âm ngoài bờ; vành ngoài chìm sâu để không lộ mép lưới vuông dưới nước) */
 export function isletH(I, x, z) {
+  // đảo đã dời + co đều: tra về toạ độ bản thiết kế rồi nhân độ cao theo k
+  if (I.k) {
+    const h = isletH({ x: I.x0, z: I.z0, r: I.r0, H: I.H0, seed: I.seed }, I.x0 + (x - I.x) / I.k, I.z0 + (z - I.z) / I.k) * I.k * (I.hk || 1);
+    return I.big ? landing(x, z, h) : h;
+  }
   const { x: cx, z: cz, r, H, seed } = I,
     d = Math.hypot(x - cx, z - cz) / r;
   const n = fbm((x / r) * 2.2 + seed, (z / r) * 2.2 - seed),
@@ -27,6 +34,22 @@ export function isletH(I, x, z) {
   const e = Math.max(Math.abs(x - cx), Math.abs(z - cz)) / (r * 1.2),
     rim = Math.min(1, Math.max(0, (e - 0.72) / 0.28));
   return Math.pow(Math.max(0, 1 - dd * dd), 1.6) * H * (0.35 + 0.8 * n + 0.35 * rid) - H * 0.05 - rim * rim * (3 - 2 * rim) * H * 0.25;
+}
+/** Bãi đáp đầu cầu trên Đảo xa đông bắc: dải cát thoải ra biển (dốc ~10%), lên dần thành thềm cỏ rồi nhập vào sườn núi */
+function landing(x, z, h) {
+  const dx = x - LAND.x,
+    dz = z - LAND.z,
+    s = dx * LAND.ix + dz * LAND.iz,
+    l = Math.abs(-dx * LAND.iz + dz * LAND.ix);
+  if (s < -60 || s > 120 || l > 90) return h;
+  const sm = (a, b, t) => {
+    const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  const nz = fbm(x * 0.06, z * 0.06) - 0.5,
+    target = 0.5 + 0.1 * s + Math.max(0, s - 40) * 0.12 + nz * 1.2 + (l / 60) ** 2 * 2,
+    w = sm(85, 52, l + nz * 14) * sm(115, 78, s) * sm(-58, -36, s);
+  return h + (target - h) * w;
 }
 const WALK_ISLETS = ISLETS.filter((I) => I.walk);
 /** Độ cao đảo lân cận (đi bộ được) — -99 nếu xa các đảo */
@@ -59,7 +82,7 @@ function hMain(x, z) {
 /** Độ cao địa hình (đảo chính + hai đảo nối cầu) */
 export function hAt(x, z) {
   const h = hMain(x, z);
-  return x < -20 ? Math.max(h, isletsAt(x, z)) : h;
+  return Math.max(h, isletsAt(x, z));
 }
 
 /* Lưới địa hình: dùng chung cho mesh và cho meshH() (độ cao đúng theo tam giác đã dựng) */
@@ -104,7 +127,7 @@ function gridH(x, z) {
     i = Math.floor(fx),
     j = Math.floor(fz);
   if (i < 0 || j < 0 || i >= SEG || j >= SEG) return hAt(x, z);
-  const hi = x < -20 ? isletsAt(x, z) : -99;
+  const hi = isletsAt(x, z);
   const u = fx - i,
     v = fz - j;
   const ha = GH[j * GN + i],

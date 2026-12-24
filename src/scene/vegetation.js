@@ -2,7 +2,7 @@
  * Mỗi loài 1 cặp InstancedMesh (gỗ + lá) dùng chung gió -> lá luôn dính cành.
  * Bố cục có hạt giống: đổi chất lượng chỉ thay độ chi tiết/số lượng, vị trí giữ nguyên. */
 import * as THREE from 'three';
-import { isClear } from './route.js';
+import { isClear, landPt } from './route.js';
 import { CAM0, IC, ISLETS, hAt, meshH, slope } from './terrain.js';
 const WALK_ISLETS = ISLETS.filter((I) => I.walk);
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
@@ -428,6 +428,23 @@ for (const [base, n, band] of [
   });
 }
 
+/* Đảo núi lớn: rừng quanh bãi đáp đầu cầu đá (bán kính ~230m), chừa bãi cát + đường mòn */
+const BIG_C = landPt(95, 0);
+for (const [base, n, band] of [
+  ['spruce', 170, [14, 90]],
+  ['pine', 90, [16, 90]],
+  ['oak', 60, [3.5, 30]],
+  ['umbrella', 30, [2.8, 16]],
+  ['young', 60, [3, 40]],
+  ['bush', 170, [2.6, 60]],
+  ['shrub', 130, [2.5, 45]],
+  ['palmA', 22, [0.6, 4.5]],
+  ['palmC', 14, [0.7, 5]],
+]) {
+  const S = SPECIES.find((x) => x.key == base);
+  SPECIES.push({ ...S, key: base + 'B', geo: base, n, band, area: 'big', minCam: 0.01 });
+}
+
 /* ---- Bố cục cố định: danh sách vị trí cho mức Cao, mức thấp hơn lấy phần đầu ---- */
 let LAYOUT = null;
 function layout() {
@@ -459,6 +476,11 @@ function layout() {
         const I = WALK_ISLETS[K.rng() < 0.3 ? 0 : 1];
         x = I.x + K.r(-I.r, I.r);
         z = I.z + K.r(-I.r, I.r);
+      } else if (S.area == 'big') {
+        const a = K.r(0, 6.283),
+          r = 230 * Math.sqrt(K.rng());
+        x = BIG_C[0] + Math.cos(a) * r;
+        z = BIG_C[1] + Math.sin(a) * r;
       } else {
         x = IC.x + K.r(-205, 205);
         z = K.r(-205, 205);
@@ -717,7 +739,9 @@ export function buildVegetation(level = 'mid') {
     mats = [];
   let inst = 0,
     tris = 0;
-  const per = {};
+  const per = {},
+    BIG_LOD = [];
+  let bigNear = null;
   for (const S of SPECIES) {
     const all = L[S.key],
       n = Math.min(all.length, Math.round(S.n * Q.count));
@@ -776,6 +800,21 @@ export function buildVegetation(level = 'mid') {
       m.computeBoundingSphere();
       group.add(m);
       tris += ((m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3) * n;
+    }
+    // đảo đông bắc ở xa: bản hình đơn giản (mức 0, không đổ bóng) khi máy quay xa đảo, bản đầy đủ khi lại gần
+    if (S.area == 'big' && Q.q > 0) {
+      const F = geoFor(S, 0),
+        far = [new THREE.InstancedMesh(F.wood, meshes[0].material, n)];
+      if (F.leaf && meshes[1]) far.push(new THREE.InstancedMesh(F.leaf, meshes[1].material, n));
+      far.forEach((m, j) => {
+        m.instanceMatrix.copy(meshes[j].instanceMatrix);
+        if (meshes[j].instanceColor) m.instanceColor = meshes[j].instanceColor;
+        m.receiveShadow = true;
+        m.computeBoundingSphere();
+        m.visible = false;
+        group.add(m);
+      });
+      BIG_LOD.push([meshes, far]);
     }
     inst += n;
     per[S.key] = n + '/' + all.length;
@@ -906,6 +945,14 @@ export function buildVegetation(level = 'mid') {
   /** Gọi mỗi khung hình: đổ lại cỏ khi máy quay sang ô khác hoặc đi xa > 6m */
   function updateGrass(cp) {
     GCAM.value.copy(cp);
+    const nb = Math.hypot(cp.x - BIG_C[0], cp.z - BIG_C[1]) < 330;
+    if (nb !== bigNear) {
+      bigNear = nb;
+      for (const [a, b] of BIG_LOD) {
+        for (const m of a) m.visible = nb;
+        for (const m of b) m.visible = !nb;
+      }
+    }
     makeClumps();
     const ci = Math.floor(cp.x / CH),
       cj = Math.floor(cp.z / CH),

@@ -13,7 +13,7 @@ import { EXIT, EXIT_TP, END, SQ_L, exitAt, exitNear } from './exitroute.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
-export const MAP = { x0: -350, x1: 320, z0: -330, z1: 240, ppm: 2 };
+export const MAP = { x0: -350, x1: 740, z0: -1040, z1: 240, ppm: 2 };
 const GS = 1; // lưới độ cao 1m
 
 /** Các mốc (icon Tabler) */
@@ -25,7 +25,8 @@ export const LANDMARKS = [
   { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
   { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
   { x: exitAt(EXIT_TP).x, z: exitAt(EXIT_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ra suối' },
-  { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá lớn' },
+  { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá vòm' },
+  { x: BIG.B.x, z: BIG.B.z, ic: 'anchor', name: 'Bãi đáp đảo đông bắc' },
   { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
 ];
 
@@ -260,7 +261,7 @@ export function areaAt(x, z, feet) {
   {
     const t = (x - BIG.A.x) * BIG.ux + (z - BIG.A.z) * BIG.uz,
       l = Math.abs((x - BIG.A.x) * BIG.uz - (z - BIG.A.z) * BIG.ux);
-    if (t > 0 && t < BIG.L && l < BIG.HW + 0.6 && feet > g + 0.3) return 'Cầu đá lớn';
+    if (t > 0 && t < BIG.L && l < BIG.HW + 0.6 && feet > g + 0.3) return 'Cầu đá vòm';
   }
   if (x < PIER.x0 + 0.5 && x > PIER.x1 - PIER.plat && Math.abs(z - PIER.z) < PIER.plat / 2 + 0.5 && feet > g + 0.3) return 'Cầu tàu';
   if (dl < 14) return 'Hải đăng';
@@ -270,9 +271,9 @@ export function areaAt(x, z, feet) {
   if (PEACH.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.2)) return 'Vườn đào';
   if (Math.abs(x - BARN.x) < BARN.L / 2 + 6 && Math.abs(z - BARN.z) < BARN.W / 2 + 6) return 'Nhà kho';
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
-  if (x < -20 && isletsAt(x, z) > -0.5) {
-    const I = ISLETS.slice(0, 2).sort((a, b) => Math.hypot(x - a.x, z - a.z) - Math.hypot(x - b.x, z - b.z))[0];
-    return I === ISLETS[0] ? 'Đảo nhỏ tây nam' : 'Đảo lớn tây bắc';
+  if (Math.hypot(x - 150, z) > 185 && isletsAt(x, z) > -0.5) {
+    const I = ISLETS.filter((q) => q.walk).sort((a, b) => Math.hypot(x - a.x, z - a.z) / a.r - Math.hypot(x - b.x, z - b.z) / b.r)[0];
+    return I === ISLETS[0] ? 'Đảo nhỏ tây nam' : I === ISLETS[1] ? 'Đảo lớn tây bắc' : 'Đảo đông bắc';
   }
   const R = routeAt(x, z);
   if (R && pathDist(x, z) < R.width / 2 + 1.2) return R.type == STREAM ? 'Bên suối' : R.type == DIRT ? 'Đường mòn' : 'Đường đá';

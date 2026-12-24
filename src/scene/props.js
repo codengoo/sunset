@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mulberry32, rngKit } from './rng.js';
-import { SUMMIT, isClear, pathDist } from './route.js';
+import { SUMMIT, isClear, landPt, pathDist } from './route.js';
 import { PLAT, hAt, meshH, slope } from './terrain.js';
 import { windy } from './util.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -238,6 +238,7 @@ export function instanced(model, list, { wind = null, tint = null, shadow = true
 
 /* ---- Các vị trí cố định ---- */
 // cầu gỗ: từ bãi cát ra biển theo hướng -x
+const BIG_AREA = landPt(95, 0);
 export const PIER = { x0: 26, x1: -16, z: -12, w: 2.2, deck: 1.35, plat: 6 };
 
 /** Dựng mọi thứ dùng model; trả về { group, colliders, stats } */
@@ -520,12 +521,12 @@ export function addProps(scene, M, level) {
   }
 
   /* rải rác: đá (sườn dốc, đất cao), gốc cây, khúc gỗ */
-  const scatter = (model, n, test, scale, coll, seed, look) => {
+  const scatter = (model, n, test, scale, coll, seed, look, area = [150, 0, 190]) => {
     const R = rngKit(mulberry32(seed)),
       list = [];
     for (let i = 0; i < n * 40 && list.length < n; i++) {
-      const x = 150 + R.r(-190, 190),
-        z = R.r(-190, 190),
+      const x = area[0] + R.r(-area[2], area[2]),
+        z = area[1] + R.r(-area[2], area[2]),
         h = hAt(x, z);
       if (!test(x, z, h) || isClear(x, z, 1.2) || Math.hypot(x - 32, z - 6) < 10) continue;
       const s = R.r(scale[0], scale[1]);
@@ -558,6 +559,12 @@ export function addProps(scene, M, level) {
       scatter(M.tree_stump_01, Math.round(8 * n), (x, z, h) => h > 4 && h < 40, [0.8, 1.2], true, 23, WEATHERED) +
       scatter(M.tree_stump_02, Math.round(6 * n), (x, z, h) => h > 4 && h < 40, [0.8, 1.2], true, 24, WEATHERED),
     logs: scatter(M.dead_tree_trunk, Math.round(8 * n), (x, z, h) => h > 3 && h < 40 && slope(x, z, h) < 0.7, [1.2, 2], false, 25, WEATHERED),
+    // Đảo núi lớn quanh bãi đáp
+    bigIsle:
+      scatter(M.rock_07, Math.round(24 * n), (x, z, h) => h > 3 && (slope(x, z, h) > 0.9 || h > 30), [6, 14], true, 31, MOSSY, [...BIG_AREA, 210]) +
+      scatter(M.namaqualand_boulder_02, Math.round(10 * n), (x, z, h) => h > 2.5 && h < 60, [0.4, 0.9], true, 32, MOSSY, [...BIG_AREA, 210]) +
+      scatter(M.tree_stump_01, Math.round(5 * n), (x, z, h) => h > 4 && h < 50, [0.8, 1.2], true, 33, WEATHERED, [...BIG_AREA, 180]) +
+      scatter(M.dead_tree_trunk, Math.round(5 * n), (x, z, h) => h > 3 && h < 50 && slope(x, z, h) < 0.7, [1.2, 2], false, 34, WEATHERED, [...BIG_AREA, 180]),
   };
   // khúc gỗ trang trí quanh chòi (phía nam/bắc, ngoài lối vào)
   {
