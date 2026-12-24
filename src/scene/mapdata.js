@@ -17,6 +17,7 @@ import { CAB, CAB_LAND_V, CAB_TP, CAB_U_END, CAB_U_TOP, cabAt, cabNear, cabUV, c
 import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 import { HUT2, SIGNS } from './bigsummit.js';
 import { DOCK, INFLOW_PTS, LAKE, lakeQ, shoreR } from './lakesite.js';
+import { GIANTS } from './giantsite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -63,6 +64,7 @@ export const LANDMARKS = [
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: DOCK.x + Math.cos(DOCK.dir) * DOCK.len, z: DOCK.z + Math.sin(DOCK.dir) * DOCK.len, ic: 'anchor', name: 'Bến thuyền hồ Núi Mây' },
+  ...GIANTS.map((g) => ({ x: g.x, z: g.z, ic: 'tree', name: g.name })),
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {
@@ -558,6 +560,7 @@ function placeAt(x, z, feet) {
   if (PEACH.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.2)) return 'Vườn đào';
   if (Math.abs(x - BARN.x) < BARN.L / 2 + 6 && Math.abs(z - BARN.z) < BARN.W / 2 + 6) return 'Nhà kho';
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
+  for (const t of GIANTS) if (Math.hypot(x - t.x, z - t.z) < t.crown * 0.7) return t.name;
   if (Math.hypot(x - 150, z) > 185 && isletsAt(x, z) > -0.5) {
     return null;
   }

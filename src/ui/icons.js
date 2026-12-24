@@ -44,6 +44,7 @@ import currentLocation from '@tabler/icons/outline/current-location.svg?raw';
 import world from '@tabler/icons/outline/world.svg?raw';
 import ripple from '@tabler/icons/outline/ripple.svg?raw';
 import helicopterLanding from '@tabler/icons/outline/helicopter-landing.svg?raw';
+import tree from '@tabler/icons/outline/tree.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -91,6 +92,7 @@ const RAW = {
   'world': world,
   'ripple': ripple,
   'helicopter-landing': helicopterLanding,
+  'tree': tree,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

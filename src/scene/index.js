@@ -30,6 +30,7 @@ import { addMountainPatch, addMountainProps } from './mtnpatch.js';
 import { addCableCar } from './cablecar.js';
 import { addLake } from './lake.js';
 import { SEA, addTideScene, getTideInfo, getSeaLevel, setTideOverride, updateTide, waterHeightAt } from './tide.js';
+import { addGiants } from './giants.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -111,6 +112,9 @@ export function createScene(stage, { onFrame } = {}) {
   lake.onColliders = () => applyColliders();
   // chân tường bẩn / rêu (vá shader trong từng công trình) + dải đất sỏi, cỏ dại ôm chân tường (gộp 2 lượt vẽ)
   initGrime(scene);
+  // cây cổ thụ khổng lồ (dựng một lần): thân, rễ trụ, cành rơi + mặt rễ leo được
+  const giants = addGiants(scene);
+  walker.addStatic({ segs: giants.colliders.segs, circles: giants.colliders.circles, zones: [giants.zone] });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -412,6 +416,7 @@ export function createScene(stage, { onFrame } = {}) {
     flowers = addFlowers(scene, q);
     if (peach) peach.dispose();
     peach = addPeach(scene, q);
+    giants.setLevel(q);
     rebuildExtras(q);
     lake.setQuality(q);
     walker.setTrees(trunks(q));
@@ -646,6 +651,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.lake = lake;
   debug.grime = grimeStats;
   debug.grimeAt = grimeGroundAt;
+  debug.giants = giants;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

@@ -110,3 +110,12 @@ Thuỷ triều (src/tide.js, src/scene/tide.js — texture WebP 1024+512):
 - Mossy Rock (đá ngầm rêu tảo lộ ra khi triều xuống, src/scene/tide.js) — Dimitrios Savva — https://polyhaven.com/a/mossy_rock — CC0 1.0
 - Low Tide Rocks (lớp hà bám chân cọc cầu tàu + chân đá ngầm vùng triều, src/scene/tide.js) — Dimitrios Savva — https://polyhaven.com/a/low_tide_rocks — CC0 1.0
 - Dùng lại: Namaqualand Boulder 02 + Rock 07 (hình khối đá ngầm), Painted Metal 004 (thân phao), Rope 001 (dây neo phao)
+
+Cây cổ thụ khổng lồ (src/scene/giants.js + giantsite.js; texture WebP 1024+512 từ bản 2k):
+- Japanese Hackberry Bark (vỏ cây đa) — Charlotte Baglioni — https://polyhaven.com/a/japanese_hackberry_bark — CC0 1.0
+- Jolcham Oak Bark 01 (vỏ cây lim, vân nứt sâu) — Charlotte Baglioni — https://polyhaven.com/a/jolcham_oak_bark_01 — CC0 1.0
+- Tree Bark 03 (vỏ cây si) — Rob Tuytel — https://polyhaven.com/a/tree_bark_03 — CC0 1.0
+- Japanese Camphor Bark (vỏ cây long não, đã có ở trên)
+- Moss Wood (rêu loang trên thân, rễ, cành rơi) — Rob Tuytel — https://polyhaven.com/a/moss_wood — CC0 1.0
+- Wood Table Worn (thớ gỗ trơ ở mỏm cành gãy, nhuộm nhạt + lõi mục bằng màu đỉnh) — Dimitrios Savva, Rico Cilliers — https://polyhaven.com/a/wood_table_worn — CC0 1.0
+Tự làm: dáng cây, rễ bạnh vè, rễ phụ, dây leo, mỏm gãy, cành rơi dựng bằng code; địa y loang bằng nhiễu trong shader; thẻ lá dùng texture nhánh lá vẽ canvas có sẵn (trees.js), tán xa dùng thẻ chùm lá vẽ canvas.
