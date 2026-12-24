@@ -5,7 +5,8 @@
  *  - rùa biển bơi chậm (mai có vảy, chân chèo vỗ), sứa trong suốt phát sáng nhẹ (sáng rõ ban đêm)
  *  Chỉ cập nhật khi máy quay ở dưới nước / gần điểm lặn. */
 import * as THREE from 'three';
-import { DIVE_SITES, seaLevel } from './divesite.js';
+import { DIVE_SITES, floorAt, seaLevel } from './divesite.js';
+import { SEA_LOW, turtleBrain } from './seaswim.js';
 import { mulberry32, rngKit } from './rng.js';
 import { WIND } from './util.js';
 
@@ -343,22 +344,25 @@ export function addSealife(scene, reef, { quality = 'mid', wreck = null } = {}) 
     fish = [];
   const spotIn = (si, dMin = 2.5) => {
     const { S, G } = sites[si],
-      bs = reef.bommies.filter((b) => b.site == S.id && -b.y > dMin);
+      bs = reef.bommies.filter((b) => b.site == S.id && SEA_LOW - b.y > dMin);
     // ưu tiên quanh gò san hô
     if (bs.length && K.r(0, 1) < 0.85) {
       const b = K.pick(bs),
         a = K.r(0, 6.283);
       return { x: b.x + Math.cos(a) * b.R * 1.4, z: b.z + Math.sin(a) * b.R * 1.4, y: b.y };
     }
+    // (độ sâu tính theo mực nước ròng thấp nhất; không đạt thì lấy chỗ sâu nhất đã thử — không đặt đàn lên cạn)
+    let best = null;
     for (let t = 0; t < 200; t++) {
       const a = K.r(0, 6.283),
         r = Math.sqrt(K.r(0, 1)) * (S.r - 8),
         x = S.x + Math.cos(a) * r,
         z = S.z + Math.sin(a) * r,
         y = G.at(x, z);
-      if (-y > dMin) return { x, z, y };
+      if (SEA_LOW - y > dMin) return { x, z, y };
+      if (!best || y < best.y) best = { x, z, y };
     }
-    return { x: S.x, z: S.z, y: -3 };
+    return best;
   };
   const addSchool = (si, [sp, n, size, sy, sz, rad, spd], kind = 'school', home = null) => {
     const h = home || spotIn(si, kind == 'school' ? 3.5 : 1.5),
@@ -407,7 +411,10 @@ export function addSealife(scene, reef, { quality = 'mid', wreck = null } = {}) 
   for (let i = 0; i < 4; i++) addSchool(1, ['butterfly', 2, 0.15, 1.5, 0.9, 0.5, 0.8], 'pair');
   for (let i = 0; i < 10; i++) addSchool(i < 7 ? 0 : 1, ['humbug', 7, 0.08, 1.4, 0.9, 0.5, 0.7], 'reef');
   // cá hề: 2 con mỗi hải quỳ
-  for (const a of reef.anemones) addSchool(DIVE_SITES[0].r > Math.hypot(a.x - DIVE_SITES[0].x, a.z - DIVE_SITES[0].z) ? 0 : 1, ['clown', 2, 0.09, 1.25, 0.95, 0.15, 0.5], 'clown', { x: a.x, y: a.y - 0.25, z: a.z });
+  // (rạn rải tới r + 22 quanh Hòn Ngọc; lấy điểm lặn gần nhất để tra đúng lưới đáy — trước lấy theo r nên hải quỳ ở vành ngoài
+  //  tra nhầm lưới bãi nam (bị kẹp ở mép lưới) -> độ sâu sai)
+  const nearSite = (x, z) => (Math.hypot(x - DIVE_SITES[0].x, z - DIVE_SITES[0].z) - DIVE_SITES[0].r < Math.hypot(x - DIVE_SITES[1].x, z - DIVE_SITES[1].z) - DIVE_SITES[1].r ? 0 : 1);
+  for (const a of reef.anemones) addSchool(nearSite(a.x, a.z), ['clown', 2, 0.09, 1.25, 0.95, 0.15, 0.5], 'clown', { x: a.x, y: a.y - 0.25, z: a.z });
   // cá to lẻ: cá mó, cá mú
   for (let i = 0; i < 7; i++) addSchool(i < 6 ? 0 : 1, ['parrot', 1, K.r(0.5, 0.7), 0.95, 1.05, 0, 0.6], 'big');
   for (let i = 0; i < 3; i++) addSchool(0, ['grouper', 1, K.r(0.7, 1.0), 1, 1.05, 0, 0.45], 'big');
@@ -480,11 +487,25 @@ export function addSealife(scene, reef, { quality = 'mid', wreck = null } = {}) 
             z = s.home.z + (hz / hl) * s.homeR * 1.5;
           }
           s.tT = 3;
+          if (sea - G.at(x, z) < FISH_PLAN_D) {
+            x = s.C.x;
+            z = s.C.z;
+          }
         } else {
-          const a = K.r(0, 6.283),
-            r = K.r(0, s.homeR);
-          x = s.home.x + Math.cos(a) * r;
-          z = s.home.z + Math.sin(a) * r;
+          // bốc đích trong vùng nhà, bỏ chỗ nông (theo mực nước ròng thấp nhất); hết lượt thì về nhà
+          x = s.home.x;
+          z = s.home.z;
+          for (let k = 0; k < 12; k++) {
+            const a = K.r(0, 6.283),
+              r = K.r(0, s.homeR),
+              qx = s.home.x + Math.cos(a) * r,
+              qz = s.home.z + Math.sin(a) * r;
+            if (Math.min(sea, SEA_LOW) - G.at(qx, qz) >= FISH_PLAN_D) {
+              x = qx;
+              z = qz;
+              break;
+            }
+          }
         }
         const fy = G.at(x, z),
           top = sea - 1.2,
@@ -538,8 +559,23 @@ export function addSealife(scene, reef, { quality = 'mid', wreck = null } = {}) 
         mn = s.kind == 'clown' ? 0.05 : 0.18;
       if (sp > top) v.multiplyScalar(top / sp);
       else if (sp < mn) v.multiplyScalar(mn / Math.max(sp, 1e-4));
+      const ox = p.x,
+        oz = p.z,
+        d0 = sea - fy + 0.25;
       p.addScaledVector(v, dt);
-      if (p.y < fy) p.y = fy;
+      const d1 = sea - G.at(p.x, p.z);
+      if (d1 < FISH_MIN_D && d1 < d0) {
+        // chạm bờ / bãi cạn: đứng lại, quay đầu về nhà
+        p.x = ox;
+        p.z = oz;
+        const vh = Math.hypot(v.x, v.z);
+        tmp.set(s.home.x - p.x, 0, s.home.z - p.z).normalize();
+        v.x = tmp.x * vh;
+        v.z = tmp.z * vh;
+      }
+      const fy2 = G.at(p.x, p.z) + 0.25;
+      if (p.y < fy2) p.y = fy2;
+      if (p.y > sea - 0.25) p.y = Math.max(fy2, sea - 0.25);
       // quẫy đuôi theo tốc độ
       const sn = v.length() / vmax;
       f.ph += dt * f.f * (0.6 + 1.6 * sn);
@@ -594,6 +630,29 @@ export function addSealife(scene, reef, { quality = 'mid', wreck = null } = {}) 
     count: N,
     schools, // gỡ lỗi / chụp ảnh
     fish,
+    turtles,
+    /** (kiểm thử ?debug) mô phỏng `sec` giây (người lặn ở xa), báo độ sâu nhỏ nhất dưới rùa / cá / sứa theo mực nước hiện tại */
+    depthCheck(sec = 180) {
+      const sea = seaLevel(),
+        R = { sea, turtle: 1e9, turtleTop: 1e9, fish: 1e9, fishTop: 1e9, jelly: 1e9 };
+      for (let s = 0; s < sec * 20; s++) {
+        update(0.05, D0, true, 0);
+        for (const t of turtles) {
+          const p = t.brain.p;
+          R.turtle = Math.min(R.turtle, sea - t.ground(p.x, p.z));
+          R.turtleTop = Math.min(R.turtleTop, sea - (p.y + 0.23 * t.root.scale.x));
+        }
+        if (s % 10 == 0)
+          for (const f of fish) {
+            const G = sites[schools[f.s].si].G;
+            R.fish = Math.min(R.fish, sea - G.at(f.p.x, f.p.z));
+            R.fishTop = Math.min(R.fishTop, sea - f.p.y);
+          }
+        for (const j of jelly.J) R.jelly = Math.min(R.jelly, sea - sites[0].G.at(j.hx, j.hz));
+      }
+      for (const k in R) R[k] = +R[k].toFixed(2);
+      return R;
+    },
     update(dt, diver, under, near, nightK) {
       group.visible = near;
       if (near) update(dt, diver, under, nightK);
@@ -608,7 +667,12 @@ export function addSealife(scene, reef, { quality = 'mid', wreck = null } = {}) 
   };
 }
 
+/** cá: độ sâu nhỏ nhất dưới cá (m, mực nước hiện tại) / khi chọn đích (m, mực nước ròng) */
+const FISH_MIN_D = 0.7,
+  FISH_PLAN_D = 1.6;
 /* ---------------- rùa biển ---------------- */
+/** đáy cho rùa: max(lưới rạn 2 m, đáy thật) — lưới nội suy có thể thấp hơn bờ dốc thật */
+export const turtleGround = (G) => (x, z) => Math.max(G.at(x, z), floorAt(x, z));
 let turtleTex = null;
 function turtleTextures() {
   if (turtleTex) return turtleTex;
@@ -738,39 +802,27 @@ function makeTurtle(group, idx, site, K) {
   group.add(root);
   const H = site.S,
     G = site.G,
-    ph0 = K.r(0, 6.283),
     R = H.id == 'honngoc' ? 34 : 18,
     cx = H.x + (H.id == 'honngoc' ? -20 + idx * 30 : 0),
-    cz = H.z + (H.id == 'honngoc' ? idx * 25 - 12 : 0),
-    p = new THREE.Vector3(cx, -3, cz),
-    dir = new THREE.Vector3(1, 0, 0);
-  let t = K.r(0, 100),
-    yaw = 0,
+    cz = H.z + (H.id == 'honngoc' ? idx * 25 - 12 : 0);
+  // não bơi: chỉ đi trong nước đủ sâu (seaswim.js)
+  const B = turtleBrain(turtleGround(G), () => K.r(0, 1), { x: cx, z: cz, R }, sc),
+    p = B.p,
+    dir = B.dir;
+  let yaw = 0,
     flapPh = 0,
     lastYaw = 0;
-  const tgt = new THREE.Vector3();
   return {
     root,
+    brain: B,
+    ground: turtleGround(G),
     update(dt, diver, sea) {
-      t += dt;
-      const w = t * 0.012 + ph0;
-      tgt.set(cx + Math.cos(w) * R + Math.sin(w * 2.3) * 6, 0, cz + Math.sin(w * 1.3) * R * 0.8);
-      const fy = G.at(tgt.x, tgt.z),
-        mid = Math.min(sea - 1.6, fy + 1.6 + (Math.sin(w * 3.1) * 0.5 + 0.5) * 3);
-      tgt.y = Math.max(fy + 0.9, mid);
-      // tránh người lặn: dạt sang bên
-      const dd = p.distanceTo(diver);
-      if (dd < 3) tgt.add(dir.clone().set(p.x - diver.x, 0.3, p.z - diver.z).normalize().multiplyScalar(4));
-      const want = tgt.clone().sub(p);
-      const speed = 0.45 + (dd < 3 ? 0.4 : 0);
-      if (want.lengthSq() > 1e-4) dir.lerp(want.normalize(), Math.min(1, dt * 0.6)).normalize();
-      p.addScaledVector(dir, speed * dt);
-      p.y = Math.max(p.y, G.at(p.x, p.z) + 0.5);
+      B.step(dt, diver, sea);
       yaw = Math.atan2(dir.x, dir.z);
       let dy = yaw - lastYaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       lastYaw = yaw;
-      root.position.copy(p);
+      root.position.set(p.x, p.y, p.z);
       root.rotation.set(-Math.asin(Math.max(-0.4, Math.min(0.4, dir.y))), yaw, 0, 'YXZ');
       body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, Math.max(-0.4, Math.min(0.4, (-dy / Math.max(dt, 1e-3)) * 1.5)), Math.min(1, dt * 2));
       flapPh += dt * 1.25;
@@ -795,11 +847,15 @@ function makeJellies(group, site, K, quality) {
   const J = [];
   for (let i = 0; i < NJ; i++) {
     // tụ ở phía tây (nước sâu, quanh xác tàu)
-    const a = K.r(2.2, 4.2),
-      r = K.r(40, S.r - 6),
-      x = S.x + Math.cos(a) * r,
-      z = S.z + Math.sin(a) * r,
+    let x, z, fy;
+    for (let k = 0; k < 40; k++) {
+      const a = K.r(2.2, 4.2),
+        r = K.r(40, S.r - 6);
+      x = S.x + Math.cos(a) * r;
+      z = S.z + Math.sin(a) * r;
       fy = G.at(x, z);
+      if (SEA_LOW - fy >= 4) break; // đủ chỗ cho chuông + xúc tu dưới mặt nước kể cả triều ròng
+    }
     J.push({ hx: x, hz: z, fy, y: Math.min(-2, fy + K.r(2, 6)), ph: K.r(0, 6.283), s: K.r(0.7, 1.3), dx: K.r(-1, 1), dz: K.r(-1, 1) });
   }
   const U = { uT: WIND, uJ: { value: J.map(() => new THREE.Vector4()) }, uGlow: { value: 0.2 } };
@@ -893,6 +949,7 @@ function makeJellies(group, site, K, quality) {
   tents.renderOrder = 3;
   group.add(tents);
   return {
+    J,
     update(dt, diver, sea, nightK) {
       U.uGlow.value = 0.15 + 0.85 * nightK;
       const t = WIND.value;
@@ -903,8 +960,16 @@ function makeJellies(group, site, K, quality) {
         const fy = G.at(j.hx, j.hz);
         if (j.y < fy + 1.2) j.y = fy + 1.2;
         if (j.y > sea - 1.0) j.y = sea - 1.0;
-        j.hx += j.dx * 0.03 * dt;
-        j.hz += j.dz * 0.03 * dt;
+        const nx = j.hx + j.dx * 0.03 * dt,
+          nz = j.hz + j.dz * 0.03 * dt;
+        if (Math.min(sea, SEA_LOW) - G.at(nx, nz) < 3) {
+          // trôi tới chỗ nông: quay ngược dòng
+          j.dx = -j.dx;
+          j.dz = -j.dz;
+        } else {
+          j.hx = nx;
+          j.hz = nz;
+        }
         // tránh người lặn (dạt nhẹ)
         const dx = j.hx - diver.x,
           dz = j.hz - diver.z,
