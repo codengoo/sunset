@@ -7,6 +7,7 @@ import * as H0 from './height.js';
 import { hBase } from './height.js';
 import { barnFlat } from './barnsite.js';
 import { harborGround } from './harborsite.js';
+import { pierFlat } from './piersite.js';
 import { EXIT_PATCH, exitCut, exitSkipCell } from './exitroute.js';
 import { CABLE_PATCH, cableCut, cableDirtK, cableSkipCell } from './cableroute.js';
 
@@ -76,7 +77,7 @@ function sinkShoal(x, z, h) {
 }
 /** Độ cao đảo chính: núi + san phẳng đỉnh + rãnh đường mòn / lòng suối + rãnh hầm */
 function hMain(x, z) {
-  let h = barnFlat(x, z, hBase(x, z)) - pathCut(x, z);
+  let h = pierFlat(x, z, barnFlat(x, z, hBase(x, z)), hBase) - pathCut(x, z);
   h = sinkShoal(x, z, h);
   h = harborGround(x, z, h); // bến cảng bờ đông nam (harborsite.js)
   const T = TUNNEL,

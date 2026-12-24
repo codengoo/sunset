@@ -77,6 +77,7 @@ Hầm nhánh tới ga cáp treo (src/scene/cabletunnel.js + cableroute.js, dùng
 
 Tự làm (không phải tài nguyên tải về):
 - Hoa đào đỏ (src/scene/peach.js): thân / cành dựng bằng code (vỏ Sakura Bark), thẻ hoa 5 cánh + nụ + lá non, cánh rơi và lớp cánh rụng vẽ bằng canvas (không tìm được texture hoa đào đỏ có alpha CC0 phù hợp). Bao tải trong nhà kho dựng bằng code (texture Fabric 061).
+- Cầu tàu gỗ (src/scene/props.js): ca nô gỗ dựng bằng code (Raw Plank Wall); thuyền thúng dựng bằng code, nan tre đan quét dầu rái vẽ bằng canvas; hà bám cọc dựng bằng code. Mố đá cầu gỗ sang đảo tây nam dùng Large Sandstone Blocks 01 (như cầu đá vòm).
 - Hải âu: lưới dựng bằng code (src/scene/birds.js) + atlas lông vẽ canvas, vỗ/lượn bằng shader. Không tìm được model hải âu rigged/animated CC0 hoặc giấy phép thoáng dùng được.
 - Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá, sương ở thác.
 - Đồng hồ đo trong nhà máy phát điện: dựng bằng code (Retro Multimeter của Poly Haven không nén meshopt được).
@@ -95,7 +96,7 @@ Cáp treo vượt biển sang Đảo núi lớn (src/scene/cablecar.js, mtnpatch
 - Painted Metal 004 (vỏ cabin sơn đỏ) — ambientCG — https://ambientcg.com/view?id=PaintedMetal004 — CC0 1.0
 - Metal 027 (khung ghế ống inox, tay vịn, tấm ốp vách trong cabin) — ambientCG — https://ambientcg.com/view?id=Metal027 — CC0 1.0
 - Brown Leather (đệm ngồi + tựa lưng bọc da trong cabin) — Rob Tuytel — https://polyhaven.com/a/brown_leather — CC0 1.0
-- Rope 001 (cáp thép xoắn, khử màu) — ambientCG — https://ambientcg.com/view?id=Rope001 — CC0 1.0
+- Rope 001 (cáp thép xoắn, khử màu; dây thừng gai ở cầu tàu gỗ: lan can dây, quấn đầu cọc, cuộn thừng, dây buộc thuyền) — ambientCG — https://ambientcg.com/view?id=Rope001 — CC0 1.0
 - Surface Imperfections 003 (vết bẩn / độ nhám kính cabin, kính lan can) — ambientCG — https://ambientcg.com/view?id=SurfaceImperfections003 — CC0 1.0
 
 Chòi ngắm cảnh đỉnh Đảo núi lớn + biển chỉ đường (src/scene/bigsummit.js, dùng lại tài nguyên đã có ở trên): mái ngói đá — Roof Slates 02; nền, bậc, chân cột, trụ bàn, đá chèn chân biển — Castle Wall Slates; cột gỗ còn vỏ (chòi + cột biển) — Bark Willow 02; xà, thanh chống, rui, lan can, ghế, ván lót mái, tấm biển mũi tên — Raw Plank Wall; sàn — Weathered Planks; mặt bàn định hướng — Old Wood Floor; ống nhòm — Metal 027 (thân) + Rusty Metal 02 (trụ). Chữ khắc trên biển / bàn định hướng vẽ bằng canvas. Icon bản đồ (chòi, biển chỉ đường): Tabler Icons (MIT).

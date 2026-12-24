@@ -430,21 +430,49 @@ export function addStream(scene, { level = 'mid' } = {}) {
       if (best[0] > 1.5) continue;
       const [, p, , qi] = best,
         yaw = Math.atan2(p.tx, p.tz),
-        L = 4.2,
-        y = Math.max(hAt(p.x + p.tx * 2, p.z + p.tz * 2), hAt(p.x - p.tx * 2, p.z - p.tz * 2), WS[qi] + 0.35) + 0.12;
-      const KB = rngKit(mulberry32(qi));
+        L = 4.2;
+      // mặt cầu dốc theo hai bờ: mỗi đầu ván sát mặt đất bờ bên đó (không bậc hẫng), giữa cầu đủ cao trên mặt nước
+      const gAt = (z, x = 0) => hAt(p.x + p.tx * z + p.tz * x, p.z + p.tz * z - p.tx * x);
+      let yP = gAt(2.0) + 0.07,
+        yN = gAt(-2.0) + 0.07;
+      const lift = Math.max(0, WS[qi] + 0.47 - (yP + yN) / 2);
+      yP += lift;
+      yN += lift;
+      const y = (yP + yN) / 2,
+        gr = (yP - yN) / 4.0,
+        yz = (z) => y + gr * z,
+        tilt = -Math.atan(gr);
+      const KB = rngKit(mulberry32(qi)),
+        n = parts.length;
       for (let k = -5; k <= 5; k++) {
         const b = timberBox(1.3, 0.07, 0.3, KB);
         b.rotateY(KB.r(-0.04, 0.04));
-        b.translate(0, -0.035 + KB.r(-0.015, 0.015), k * 0.36);
+        b.rotateX(tilt);
+        b.translate(0, gr * k * 0.36 - 0.035 + KB.r(-0.015, 0.015), k * 0.36);
         parts.push(b);
       }
       for (const sd of [-0.5, 0.5]) {
-        const b = timberBox(0.14, 0.16, L, KB);
+        const b = timberBox(0.14, 0.16, L / Math.cos(tilt), KB);
+        b.rotateX(tilt);
         b.translate(sd, -0.15, 0);
         parts.push(b);
       }
-      const n = parts.length - 13;
+      // gối đầu cầu: xà ngang gỗ nằm trên bờ ngay dưới dầm dọc, chân xà vùi vào đất; hai cọc nhỏ chốt hai đầu xà
+      for (const e of [-1, 1]) {
+        const z = e * 1.85,
+          top = yz(z) - 0.23;
+        let low = Infinity;
+        for (const x of [-0.75, 0, 0.75]) low = Math.min(low, gAt(z, x));
+        const bot = Math.min(low - 0.25, top - 0.25),
+          sill = timberBox(1.55, top - bot, 0.22, KB);
+        sill.translate(0, (top + bot) / 2 - y, z);
+        parts.push(sill);
+        for (const x of [-0.86, 0.86]) {
+          const st = timberBox(0.1, top + 0.12 - (bot - 0.1), 0.1, KB);
+          st.translate(x, (top + 0.12 + bot - 0.1) / 2 - y, z + e * 0.04);
+          parts.push(st);
+        }
+      }
       for (let i = n; i < parts.length; i++) parts[i].rotateY(yaw).translate(p.x, y, p.z);
       decks.push({
         x: p.x,
@@ -455,6 +483,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
         hw: 0.68,
         y,
         rot: yaw,
+        yf: (a) => yz(Math.max(-2.0, Math.min(2.0, a))),
         surf: 'wood',
       });
     }

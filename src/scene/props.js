@@ -7,7 +7,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mulberry32, rngKit } from './rng.js';
 import { SUMMIT, isClear, landPt, noTree, pathDist } from './route.js';
 import { PLAT, hAt, meshH, slope } from './terrain.js';
+import { PIER } from './piersite.js';
 import { windy } from './util.js';
+import { seaHeight } from './water.js';
 import * as THREE_BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addGrime } from './groundgrime.js';
 
@@ -238,9 +240,9 @@ export function instanced(model, list, { wind = null, tint = null, shadow = true
 }
 
 /* ---- Các vị trí cố định ---- */
-// cầu gỗ: từ bãi cát ra biển theo hướng -x
+// cầu gỗ: từ bãi cát ra biển theo hướng -x (vị trí + san bãi đầu bờ: piersite.js)
 const BIG_AREA = landPt(95, 0);
-export const PIER = { x0: 26, x1: -16, z: -12, w: 2.2, deck: 1.35, plat: 6 };
+export { PIER };
 
 /** Dựng mọi thứ dùng model; trả về { group, colliders, stats } */
 export function addProps(scene, M, level) {
@@ -251,20 +253,27 @@ export function addProps(scene, M, level) {
   const K = rngKit(mulberry32(911));
   const texSize = level == 'low' ? 512 : 1024;
 
-  /* cầu gỗ cũ: ván xám bạc màu loang lổ, vài tấm mất / gãy / vênh, sàn hơi võng, cọc nghiêng / gãy, rêu hà quanh mực nước */
+  /* cầu tàu gỗ cũ: ván xám bạc loang lổ, vài tấm mất / gãy / vênh, sàn hơi võng; vì cọc đôi đều đặn có xà mũ + giằng chéo,
+   * bục cuối có lưới cọc 3x3 + dầm gánh dưới toàn bộ ván; đầu bờ gối lên cũi gỗ vùi trong cát (bãi san bằng ngang cầu, piersite.js).
+   * Cọc: đầu sứt mẻ, rêu tảo + hà ở mực nước. Lan can dây thừng (Rope 001) võng nhẹ nối đầu cọc, quấn dây đầu cọc,
+   * dây buộc ván vào dầm, cuộn thừng trên sàn, cọc neo + ca nô gỗ và thuyền thúng buộc dây dập dềnh cạnh bục. */
   {
+    const { mergeGeometries } = THREE_BGU;
     const P = PIER,
-      len = P.x0 - P.x1,
       h = P.plat / 2,
       R = rngKit(mulberry32(77)),
       wood = WEATHERED,
+      low = level == 'low',
       deckMat = matte(pbrMat('raw_plank_wall', texSize, 1, { vertexColors: true }), { ...wood, sat: 0.22 }),
-      postMat = matte(pbrMat('raw_plank_wall', texSize, 1, { vertexColors: true }), { ...wood, sat: 0.25 });
-    // gỗ xẻ sáng màu, khử bão hòa -> xám bạc dãi nắng
+      postMat = matte(pbrMat('raw_plank_wall', texSize, 1, { vertexColors: true }), { ...wood, sat: 0.25 }),
+      ropeMat = matte(pbrMat('rope001', texSize, 1), { sat: 0.55, k: 0.9, moss: 0, rough: 0.95, env: 0.2 });
+    // gỗ xẻ sáng màu, khử bão hòa -> xám bạc dãi nắng; thừng gai ngả xám
     deckMat.color.setRGB(1.0, 0.98, 0.95);
     postMat.color.setRGB(0.92, 0.9, 0.86);
+    ropeMat.color.setRGB(0.9, 0.82, 0.68);
     const planks = [],
-      posts = [];
+      posts = [],
+      ropes = [];
     const tone = () => {
       const t = R.r(0.62, 1.05),
         w = R.r(-0.05, 0.05);
@@ -277,24 +286,34 @@ export function addProps(scene, M, level) {
       g.setAttribute('color', new THREE.BufferAttribute(a, 3));
       return g;
     };
-    // độ võng: giữa hai hàng cọc (3m) võng nhẹ, cả cầu võng ở giữa
-    const sag = (x) =>
-      x < P.x1 + h ? 0 : -0.035 * Math.sin((Math.PI * (x - P.x1 - h)) / (P.x0 - P.x1 - h)) - 0.02 * Math.pow(Math.sin((Math.PI * (P.x0 - 0.5 - x)) / 3), 2);
     const box = (w, hh, d, x, y, z, rx = 0, rz = 0, c = tone()) => {
       const g = timberBox(w, hh, d, R).toNonIndexed();
       if (rx) g.rotateX(rx);
       if (rz) g.rotateZ(rz);
       planks.push(paint(g.translate(x, y, z), c));
     };
-    // ván ngang (dọc theo x), khe không đều; bục cuối và 2m đầu cầu không mất tấm nào
+    /* đầu bờ: chỗ mặt cát trên trục cầu lên tới mặt sàn; ván kéo thêm 0.35m vùi vào cát */
+    const xs = P.x1 + h; // mép bục cuối
+    let xl = xs;
+    while (xl < P.x0 + 6 && hAt(xl, P.z) < P.deck - 0.04) xl += 0.05;
+    const xe = xl + 0.35;
+    // vì cọc: vì đầu ngay trước cũi gỗ, vì cuối ở mép bục, giữa cách đều ~3m
+    const xb0 = xl - 1.1,
+      nb = Math.max(2, Math.round((xb0 - xs) / 3)),
+      step = (xb0 - xs) / nb,
+      bentX = [];
+    for (let i = 0; i <= nb; i++) bentX.push(xb0 - i * step);
+    // độ võng: giữa hai vì võng nhẹ, cả cầu võng ở giữa; bục + đoạn trên cũi không võng
+    const sag = (x) => (x < xs || x > xb0 ? 0 : -0.035 * Math.sin((Math.PI * (x - xs)) / (xb0 - xs)) - 0.02 * Math.pow(Math.sin((Math.PI * (xb0 - x)) / step), 2));
+    // ván ngang (dọc theo x), khe không đều; bục cuối và 2.5m đầu bờ không mất tấm nào
     let gapPrev = false;
-    for (let x = P.x1 - h; x < P.x0; x += 0.24 + R.r(0, 0.03)) {
-      const wide = x < P.x1 + h,
+    for (let x = P.x1 - h; x < xe; x += 0.24 + R.r(0, 0.03)) {
+      const wide = x < xs,
         W = wide ? P.plat : P.w,
         cx = x + 0.105,
         y = P.deck - 0.03 + sag(cx),
         r = R.rng(),
-        safe = wide || x > P.x0 - 2;
+        safe = wide || x > xe - 2.5;
       if (!safe && !gapPrev && r < 0.07) {
         gapPrev = true; // mất hẳn
         continue;
@@ -311,22 +330,51 @@ export function addProps(scene, M, level) {
       const tilt = r < 0.3 ? R.r(-0.05, 0.05) : 0;
       box(0.21, 0.06, W * R.r(0.97, 1), cx, y + (r < 0.3 ? R.r(-0.012, 0.018) : 0), P.z + R.r(-0.05, 0.05), R.r(-0.012, 0.012), tilt);
     }
-    // dầm dọc
-    for (const s of [-1, 1]) box(len + h, 0.16, 0.14, (P.x0 + P.x1 - h) / 2, P.deck - 0.15, P.z + s * (P.w / 2 - 0.1), 0, 0, [0.5, 0.48, 0.44]);
-    // cọc: thân xám, vệt rêu / hà tối quanh mực nước (y≈0), phần ngâm nước sẫm
+    const DARK = [0.5, 0.48, 0.44];
+    // dầm dọc (3 thanh) từ mép bục tới cũi gỗ đầu bờ
+    for (const s of [-1, 0, 1]) box(xe - 0.2 - (xs - 0.1), 0.16, 0.14, (xe - 0.2 + xs - 0.1) / 2, P.deck - 0.15, P.z + s * (P.w / 2 - 0.1), 0, 0, DARK);
+    // bục: dầm gánh dọc x mỗi ~1m dưới toàn bộ ván + xà mũ ngang trên 3 hàng cọc
+    for (let k = -3; k <= 3; k++) box(P.plat - 0.1, 0.16, 0.14, P.x1, P.deck - 0.15, P.z + k * 0.97, 0, 0, DARK);
+    for (const xc of [P.x1 - h, P.x1, P.x1 + h]) box(0.2, 0.2, P.plat + 0.3, xc, P.deck - 0.33, P.z, 0, 0, tone());
+    // cũi gỗ đầu bờ: các lớp xà vuông chồng so le, vùi trong cát, mặt trên đỡ dầm dọc
+    {
+      const c0 = xl - 0.85,
+        c1 = xl + 0.3,
+        top = P.deck - 0.23;
+      let lowG = top;
+      for (let x = c0; x <= c1; x += 0.25) for (const o of [-1.2, 0, 1.2]) lowG = Math.min(lowG, hAt(x, P.z + o));
+      for (let y = top - 0.085, k = 0; y > lowG - 0.45; y -= 0.17, k++) {
+        if (k % 2 == 0) for (const s of [-1, 1]) box(c1 - c0, 0.17, 0.17, (c0 + c1) / 2, y, P.z + s * (P.w / 2 - 0.05), 0, 0, tone());
+        else for (const xc of [c0 + 0.1, c1 - 0.1]) box(0.17, 0.17, P.w + 0.25, xc, y, P.z, 0, 0, tone());
+      }
+    }
     PIER.posts = []; // vị trí cọc (tide.js bọc lớp hà / rêu vùng triều)
-    const post = (x, z, top, lean = 0, la = 0) => {
+    /* cọc: thân xám, đầu sứt mẻ (mặt trên lồi lõm, một góc vỡ), rêu tảo sẫm + hà quanh mực nước (y≈0) */
+    const post = (x, z, top, r = 0.12) => {
       const bot = Math.min(hAt(x, z), -0.2) - 0.6,
-        hh = top - bot,
-        g = new THREE.CylinderGeometry(0.11, 0.13, hh, 8, Math.max(4, Math.round(hh / 0.2)));
+        hh = top - bot;
+      let g = new THREE.CylinderGeometry(r, r + 0.02, hh, 9, Math.max(4, Math.round(hh / 0.2)));
+      const pa = g.attributes.position,
+        a0 = R.r(0, 6.283),
+        da = R.r(0.9, 1.8),
+        dep = R.r(0.04, 0.1),
+        f1 = R.i(2, 4),
+        ph = R.r(0, 6.283);
+      for (let i = 0; i < pa.count; i++) {
+        if (pa.getY(i) < hh / 2 - 0.001) continue;
+        const ang = Math.atan2(pa.getX(i), pa.getZ(i)),
+          rr = Math.hypot(pa.getX(i), pa.getZ(i)),
+          d = (((ang - a0) % 6.283) + 6.283) % 6.283,
+          chip = d < da ? Math.sin((Math.PI * d) / da) : 0;
+        pa.setY(i, pa.getY(i) - (0.012 * (1 + Math.sin(ang * f1 + ph)) + dep * chip) * (0.4 + (0.6 * rr) / r));
+      }
       // thớ gỗ dọc cọc: u theo chiều cao, v quanh chu vi
       const uv = g.attributes.uv,
         o = R.r(0, 3);
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) * hh) / 1.87 + o, uv.getX(i) * 0.4);
-      g.translate(0, hh / 2, 0);
-      if (lean) g.rotateZ(lean).rotateY(la);
-      g.translate(x, bot, z);
-      PIER.posts.push({ x, z, bot, top, lean, la });
+      g = g.toNonIndexed();
+      g.translate(x, bot + hh / 2, z);
+      PIER.posts.push({ x, z, bot, top, lean: 0, la: 0 });
       const p = g.attributes.position,
         c = new Float32Array(p.count * 3),
         t = tone();
@@ -335,68 +383,312 @@ export function addProps(scene, M, level) {
           n = R.r(0.75, 1.15),
           // 0 = gỗ khô, 1 = rêu tảo sẫm
           a = 1 - THREE.MathUtils.smoothstep(y, 0.25, 0.85 + 0.15 * Math.sin(p.getX(i) * 9 + p.getZ(i) * 7));
-        c[i * 3] = THREE.MathUtils.lerp(t[0], 0.16 * n, a);
-        c[i * 3 + 1] = THREE.MathUtils.lerp(t[1], 0.2 * n, a);
+        c[i * 3] = THREE.MathUtils.lerp(t[0], 0.15 * n, a);
+        c[i * 3 + 1] = THREE.MathUtils.lerp(t[1], 0.21 * n, a);
         c[i * 3 + 2] = THREE.MathUtils.lerp(t[2], 0.1 * n, a);
-        // hà bám: chấm sáng trong dải -0.3..0.4
-        if (y > -0.3 && y < 0.4 && R.rng() < 0.25) c.set([0.55, 0.53, 0.47], i * 3);
+        if (y > -0.3 && y < 0.4 && R.rng() < 0.2) c.set([0.55, 0.53, 0.47], i * 3);
       }
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       posts.push(g);
-      circles.push({ x, z, r: 0.14 });
+      // hà bám: vỏ nhỏ dẹt quanh thân trong dải -0.25..0.35
+      for (let k = 0, nk = low ? 5 : 16; k < nk; k++) {
+        const ang = R.r(0, 6.283),
+          s = R.r(0.012, 0.028),
+          b = new THREE.IcosahedronGeometry(1, 0);
+        b.scale(s, s * 0.8, s * 0.5).rotateY(ang);
+        b.translate(x + Math.sin(ang) * (r + 0.015), R.r(-0.25, 0.35), z + Math.cos(ang) * (r + 0.015));
+        const q = R.r(0.8, 1.1);
+        posts.push(paint(b, [0.62 * q, 0.6 * q, 0.54 * q]));
+      }
+      circles.push({ x, z, r: r + 0.02 });
+      return { x, z, top, r };
     };
-    for (let x = P.x0 - 0.5; x > P.x1 + h; x -= 3)
+    /* dây thừng: ống theo đường cong, UV theo mét (u dọc sợi) */
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const rope = (pts, rad = 0.02, closed = false) => {
+      const cv = new THREE.CatmullRomCurve3(pts, closed),
+        len = cv.getLength(),
+        g = new THREE.TubeGeometry(cv, Math.max(4, Math.ceil(len / 0.06)), rad, 5, closed),
+        uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / (rad * 16), uv.getY(i) / 6);
+      ropes.push(g);
+    };
+    const hang = (a, b, sagH, n = 10) => {
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        pts.push(V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sagH * 4 * t * (1 - t), a.z + (b.z - a.z) * t));
+      }
+      rope(pts);
+    };
+    // dây quấn đầu cọc (3 vòng)
+    const wrap = (q, turns = 3) => {
+      const pts = [],
+        rad = q.r + 0.03,
+        n = turns * 12;
+      for (let i = 0; i <= n; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        pts.push(V(q.x + Math.sin(a) * rad, q.top - 0.07 - (i / n) * 0.045 * turns, q.z + Math.cos(a) * rad));
+      }
+      rope(pts, 0.019);
+    };
+    // vì cọc đôi dọc cầu: cọc cũng là cột lan can; vì đầu bờ cọc to; xà mũ dưới dầm dọc; giằng chéo ở chỗ nước sâu
+    const side = { [-1]: [], [1]: [] };
+    bentX.forEach((x, i) => {
+      for (const s of [-1, 1]) side[s].push(post(x, P.z + s * (P.w / 2 + 0.05), P.deck + 0.95 + R.r(-0.03, 0.02), i == 0 ? 0.16 : 0.12));
+      box(0.2, 0.2, P.w + 0.55, x, P.deck - 0.33, P.z, 0, 0, tone());
+      const g = Math.min(hAt(x, P.z - 1.2), hAt(x, P.z + 1.2));
+      if (g < -0.6 && i < nb) {
+        const yT = P.deck - 0.45,
+          yB = Math.max(g + 0.15, -1.3),
+          s = i % 2 ? 1 : -1,
+          dz = P.w + 0.1,
+          len = Math.hypot(dz, yT - yB);
+        box(0.08, 0.12, len, x + 0.15, (yT + yB) / 2, P.z, s * Math.atan2(yT - yB, dz));
+      }
+    });
+    // bục cuối: lưới cọc 3x3 (giữa chỉ đỡ sàn), cọc viền là cột lan can
+    const plat = {};
+    for (const a of [-1, 0, 1])
+      for (const b of [-1, 0, 1]) {
+        if (a == 0 && b == 0) post(P.x1, P.z, P.deck - 0.2);
+        else plat[a + ',' + b] = post(P.x1 + a * h, P.z + b * h, P.deck + 0.95 + R.r(-0.03, 0.02));
+      }
+    // lan can dây: đầu bờ để trống lối lên; quanh bục kín ba mặt + hai đoạn ngắn mép bục
+    const railRope = (A, B) => {
+      wrap(A);
+      hang(V(A.x, A.top - 0.1, A.z), V(B.x, B.top - 0.1, B.z), 0.05 + 0.025 * Math.hypot(B.x - A.x, B.z - A.z));
+      segs.push({ ax: A.x, az: A.z, bx: B.x, bz: B.z, r: 0.08, top: P.deck + 1 });
+    };
+    for (const s of [-1, 1]) {
+      const L = side[s];
+      for (let i = 0; i + 1 < L.length; i++) railRope(L[i], L[i + 1]);
+      railRope(L[L.length - 1], plat[1 + ',' + s]);
+      railRope(plat[1 + ',' + s], plat[0 + ',' + s]);
+      railRope(plat[0 + ',' + s], plat[-1 + ',' + s]);
+      railRope(plat[-1 + ',' + s], plat[-1 + ',0']);
+    }
+    wrap(plat['-1,0']);
+    // dây buộc ván vào dầm dọc ở vài chỗ (2 vòng quanh ván + dầm)
+    for (const x of bentX.slice(1, -1)) {
       for (const s of [-1, 1]) {
-        const r = R.rng(),
-          top = P.deck + (r < 0.2 ? R.r(0.15, 0.5) : 0.95 + R.r(-0.08, 0.04));
-        post(x, P.z + s * (P.w / 2 + 0.05), top, r > 0.75 ? R.r(0.06, 0.16) * s : 0, R.r(-0.4, 0.4));
+        if (R.rng() < 0.45) continue;
+        const xc = x - step * R.r(0.3, 0.7),
+          zs = P.z + s * (P.w / 2 - 0.1),
+          yc = P.deck - 0.1 + sag(xc),
+          pts = [];
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          pts.push(V(xc + i * 0.002, yc + 0.1 * Math.sin(a), zs + 0.11 * Math.cos(a)));
+        }
+        rope(pts, 0.012);
       }
-    for (const [a, b] of [
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-      [1, 1],
-      [-1, 0],
-      [0, -1],
-      [0, 1],
-    ])
-      post(P.x1 + a * h, P.z + b * h, P.deck + 0.95);
-    // lan can quanh bục cuối (chừa lối vào phía +x); một thanh gãy rủ xuống, va chạm vẫn giữ nguyên cho an toàn
-    const railSeg = (x0, z0, x1, z1, broken) => {
-      const l = Math.hypot(x1 - x0, z1 - z0),
-        yaw = -Math.atan2(z1 - z0, x1 - x0),
-        mx = (x0 + x1) / 2,
-        mz = (z0 + z1) / 2;
-      if (!broken) {
-        const g = timberBox(l, 0.08, 0.1, R).toNonIndexed().rotateZ(R.r(-0.01, 0.01)).rotateY(yaw);
-        planks.push(paint(g.translate(mx, P.deck + 0.9 + R.r(-0.03, 0.01), mz), tone()));
-      } else {
-        // nửa còn lại gắn cọc, nửa gãy chống xuống sàn
-        const a = timberBox(l * 0.45, 0.08, 0.1, R)
-          .toNonIndexed()
-          .translate(-l * 0.275, 0, 0)
-          .rotateY(yaw);
-        planks.push(paint(a.translate(mx, P.deck + 0.9, mz), tone()));
-        const bl = l * 0.5,
-          ang = Math.asin(Math.min(0.95, 0.8 / bl)),
-          b = timberBox(bl, 0.08, 0.1, R)
-            .toNonIndexed()
-            .translate(bl / 2, 0, 0)
-            .rotateZ(-ang)
-            .rotateY(yaw);
-        planks.push(paint(b.translate(mx - Math.cos(yaw) * 0.05 * l, P.deck + 0.88, mz + Math.sin(yaw) * 0.05 * l), tone()));
+    }
+    // cuộn thừng trên sàn bục: hai lớp xoắn ốc + đầu dây buông
+    {
+      const cx = P.x1 + 1.6,
+        cz = P.z - 1.9,
+        pts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 12) * Math.PI * 2,
+          r = 0.09 + (i / 48) * 0.22;
+        pts.push(V(cx + Math.cos(a) * r, P.deck + 0.02, cz + Math.sin(a) * r));
       }
-      segs.push({ ax: x0, az: z0, bx: x1, bz: z1, r: 0.06, top: P.deck + 1 });
-    };
-    railSeg(P.x1 - h, P.z - h, P.x1 - h, P.z + h, false);
-    railSeg(P.x1 - h, P.z - h, P.x1 + h, P.z - h, true);
-    railSeg(P.x1 - h, P.z + h, P.x1 + h, P.z + h, false);
-    railSeg(P.x1 + h, P.z - h, P.x1 + h, P.z - P.w / 2 - 0.1, false);
-    railSeg(P.x1 + h, P.z + h, P.x1 + h, P.z + P.w / 2 + 0.1, false);
+      for (let i = 1; i <= 36; i++) {
+        const a = ((48 + i) / 12) * Math.PI * 2,
+          r = 0.31 - (i / 36) * 0.16;
+        pts.push(V(cx + Math.cos(a) * r, P.deck + 0.058, cz + Math.sin(a) * r));
+      }
+      const e = pts[pts.length - 1];
+      pts.push(V(e.x + 0.15, P.deck + 0.05, e.z + 0.25), V(e.x + 0.35, P.deck + 0.02, e.z + 0.55), V(e.x + 0.7, P.deck + 0.02, e.z + 0.7));
+      rope(pts, 0.02);
+    }
+    /* cọc neo đứng riêng ngoài nước + thuyền buộc dây */
+    const moorA = post(P.x1 + h + 1.3, P.z - h - 1.5, 1.05),
+      moorB = post(P.x1 - h - 1.4, P.z + 1.1, 1.15);
+    wrap(moorA, 4);
+    wrap(moorB, 4);
+    const boats = new THREE.Group();
+    const boatMat = matte(pbrMat('raw_plank_wall', texSize, 1, { vertexColors: true, side: THREE.DoubleSide }), { ...wood, sat: 0.4 });
+    boatMat.color.setRGB(0.98, 0.9, 0.78);
+    // ca nô gỗ: thân vỏ ván chạy dọc, mũi lái nhọn, mạn cong lên ở hai đầu; viền mạn + 2 ván ngồi
+    const canoe = (() => {
+      const L = 3.4,
+        NU = 30,
+        NT = 14,
+        pos = [],
+        uvs = [],
+        col = [],
+        idx = [],
+        strake = Array.from({ length: NT }, () => R.r(0.72, 1.0));
+      const bw = (u) => 0.5 * Math.pow(Math.max(0, 1 - u * u), 0.55),
+        sh = (u) => 0.1 * u * u;
+      for (let i = 0; i <= NU; i++) {
+        const u = -1 + (2 * i) / NU,
+          b = bw(u),
+          d = 0.36 * (1 - 0.3 * u * u);
+        let arc = 0,
+          pz = 0,
+          py = 0;
+        for (let j = 0; j <= NT; j++) {
+          const th = -Math.PI / 2 + (Math.PI * j) / NT,
+            Z = b * Math.sin(th),
+            Y = sh(u) - d * Math.pow(Math.cos(th), 0.6);
+          if (j) arc += Math.hypot(Z - pz, Y - py);
+          pz = Z;
+          py = Y;
+          pos.push((u * L) / 2, Y, Z);
+          uvs.push((u * L) / 2 / 1.87, arc / 1.87);
+          const k = strake[Math.min(NT - 1, Math.floor(j))] * (j % 2 ? 1 : 0.9);
+          col.push(k, k * 0.97, k * 0.92);
+        }
+      }
+      for (let i = 0; i < NU; i++)
+        for (let j = 0; j < NT; j++) {
+          const a = i * (NT + 1) + j,
+            b = a + NT + 1;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      const hull = new THREE.BufferGeometry();
+      hull.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      hull.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      hull.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      hull.setIndex(idx);
+      hull.computeVertexNormals();
+      const parts = [hull];
+      // viền mạn: một vòng kín quanh miệng thuyền
+      const rim = [];
+      for (let i = 0; i < 24; i++) {
+        const u = -0.98 + (1.96 * i) / 23;
+        rim.push(V((u * L) / 2, sh(u) + 0.015, bw(u) + 0.01));
+      }
+      for (let i = 23; i >= 0; i--) {
+        const u = -0.98 + (1.96 * i) / 23;
+        rim.push(V((u * L) / 2, sh(u) + 0.015, -bw(u) - 0.01));
+      }
+      const rg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 96, 0.028, 5, true);
+      parts.push(paint(rg, [0.7, 0.66, 0.6]));
+      for (const u of [-0.35, 0.3]) {
+        const g = timberBox(0.24, 0.035, bw(u) * 2 - 0.03, R);
+        g.translate((u * L) / 2, sh(u) - 0.1, 0);
+        parts.push(paint(g, tone()));
+      }
+      const m = new THREE.Mesh(mergeGeometries(parts), boatMat);
+      m.castShadow = m.receiveShadow = true;
+      const grp = new THREE.Group();
+      grp.add(m);
+      grp.position.set(P.x1 + 0.2, 0.34, P.z - h - 1.0);
+      grp.rotation.order = 'YXZ';
+      grp.rotation.y = R.r(-0.08, 0.08);
+      for (const dx of [-1.1, 0, 1.1]) circles.push({ x: grp.position.x + dx, z: grp.position.z, r: 0.5 });
+      return grp;
+    })();
+    // thuyền thúng: nong tre đan quét dầu rái (tự vẽ), vành tre
+    const thung = (() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      const c = cv.getContext('2d');
+      c.fillStyle = '#1e1610';
+      c.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) {
+          const hz = (i + j) % 2 == 0,
+            x = i * 32,
+            y = j * 32,
+            gr = hz ? c.createLinearGradient(x, y, x, y + 32) : c.createLinearGradient(x, y, x + 32, y),
+            b = 70 + Math.random() * 25;
+          gr.addColorStop(0, `rgb(${b * 0.5},${b * 0.38},${b * 0.26})`);
+          gr.addColorStop(0.5, `rgb(${b},${b * 0.78},${b * 0.52})`);
+          gr.addColorStop(1, `rgb(${b * 0.45},${b * 0.34},${b * 0.24})`);
+          c.fillStyle = gr;
+          for (let k = 0; k < 2; k++) (hz ? c.fillRect(x + 1, y + 1 + k * 15, 30, 14) : c.fillRect(x + 1 + k * 15, y + 1, 14, 30));
+        }
+      const tx = new THREE.CanvasTexture(cv);
+      tx.colorSpace = THREE.SRGBColorSpace;
+      tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+      tx.anisotropy = 8;
+      const prof = [
+        [0.001, -0.4],
+        [0.35, -0.39],
+        [0.62, -0.34],
+        [0.82, -0.24],
+        [0.93, -0.1],
+        [0.96, 0.02],
+      ].map(([r, y]) => new THREE.Vector2(r, y));
+      const g = new THREE.LatheGeometry(prof, 32),
+        uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 3.5);
+      const bowl = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 }));
+      const rim = new THREE.Mesh(paint(new THREE.TorusGeometry(0.97, 0.04, 6, 40).rotateX(Math.PI / 2).translate(0, 0.02, 0), [0.62, 0.55, 0.42]), postMat);
+      bowl.castShadow = bowl.receiveShadow = rim.castShadow = true;
+      const grp = new THREE.Group();
+      grp.add(bowl, rim);
+      grp.position.set(P.x1 - 0.7, 0.39, P.z + h + 1.3);
+      grp.rotation.order = 'YXZ';
+      circles.push({ x: grp.position.x, z: grp.position.z, r: 1.0 });
+      return grp;
+    })();
+    boats.add(canoe, thung);
+    // dây buộc thuyền: dây từ cọc chùng xuống nước sát mũi / lái thuyền (thuyền nhấp nhô theo sóng nên dây chìm một đoạn);
+    // trên thuyền có đoạn dây buộc khuyên mũi / vành rủ xuống nước
+    {
+      const cp = canoe.position,
+        tp = thung.position,
+        q1 = plat['-1,-1'],
+        q2 = plat['0,1'];
+      hang(V(q1.x, q1.top - 0.3, q1.z - 0.1), V(cp.x - 1.75, -0.45, cp.z + 0.1), 0.25);
+      hang(V(moorA.x, moorA.top - 0.15, moorA.z), V(cp.x + 1.75, -0.45, cp.z - 0.05), 0.2);
+      hang(V(q2.x, q2.top - 0.3, q2.z + 0.1), V(tp.x + 0.3, -0.45, tp.z - 1.05), 0.2);
+      hang(V(moorB.x, moorB.top - 0.15, moorB.z), V(tp.x - 0.7, -0.45, tp.z - 0.85), 0.3);
+      const own = (grp, pts) => {
+        const cv = new THREE.CatmullRomCurve3(pts),
+          len = cv.getLength(),
+          g = new THREE.TubeGeometry(cv, 24, 0.02, 5, false),
+          uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / 0.32, uv.getY(i) / 6);
+        const m = new THREE.Mesh(g, ropeMat);
+        m.castShadow = true;
+        grp.add(m);
+      };
+      own(canoe, [V(-1.64, 0.12, 0), V(-1.78, 0.0, 0.03), V(-1.85, -0.35, 0.06), V(-1.9, -0.8, 0.1)]);
+      own(canoe, [V(1.64, 0.12, 0), V(1.78, 0.0, -0.03), V(1.85, -0.35, -0.04), V(1.9, -0.8, -0.05)]);
+      own(thung, [V(0.3, 0.06, -0.96), V(0.3, -0.05, -1.03), V(0.3, -0.4, -1.06), V(0.3, -0.85, -1.08)]);
+    }
+    // dập dềnh theo đúng mặt sóng (seaHeight: cùng sóng Gerstner với shader nước): nhô lên hạ xuống, chúi mũi + nghiêng mạn
+    // theo độ dốc mặt nước dưới thân; cập nhật ngay trước khi vẽ (không cần vòng lặp ngoài)
+    for (const [grp, hl, hw, fb] of [
+      [canoe, 1.4, 0.45, 0.33],
+      [thung, 0.8, 0.8, 0.37],
+    ]) {
+      const { x, z } = grp.position,
+        ry = grp.rotation.y,
+        cs = Math.cos(ry),
+        sn = Math.sin(ry);
+      let last = -1;
+      grp.children[0].onBeforeRender = () => {
+        const now = performance.now();
+        if (now == last) return;
+        last = now;
+        // trục dọc thân (x cục bộ) và ngang (z cục bộ) sau khi xoay ry quanh trục đứng
+        const fx = cs * hl,
+          fz = -sn * hl,
+          sx = sn * hw,
+          sz = cs * hw;
+        const yc = seaHeight(x, z),
+          yF = seaHeight(x + fx, z + fz),
+          yB = seaHeight(x - fx, z - fz),
+          yL = seaHeight(x + sx, z + sz),
+          yR = seaHeight(x - sx, z - sz);
+        grp.position.y = (yc * 2 + yF + yB + yL + yR) / 6 + fb;
+        grp.rotation.z = Math.atan2(yF - yB, 2 * hl) * 0.8;
+        grp.rotation.x = -Math.atan2(yL - yR, 2 * hw) * 0.8;
+      };
+    }
+    group.add(boats);
     // mặt sàn đi được (chỗ ván mất chỉ là khe < 0.5m, vẫn bước qua được)
     decks.push({
-      x0: P.x1 + h,
-      x1: P.x0 + 0.3,
+      x0: xs,
+      x1: xl + 0.1,
       z0: P.z - P.w / 2,
       z1: P.z + P.w / 2,
       y: P.deck - 0.02,
@@ -410,11 +702,11 @@ export function addProps(scene, M, level) {
       y: P.deck,
       surf: 'wood',
     });
-    const { mergeGeometries } = THREE_BGU;
     const pm = new THREE.Mesh(mergeGeometries(planks), deckMat),
-      po = new THREE.Mesh(mergeGeometries(posts), postMat);
-    pm.castShadow = pm.receiveShadow = po.castShadow = po.receiveShadow = true;
-    group.add(pm, po);
+      po = new THREE.Mesh(mergeGeometries(posts), postMat),
+      rm = new THREE.Mesh(mergeGeometries(ropes), ropeMat);
+    pm.castShadow = pm.receiveShadow = po.castShadow = po.receiveShadow = rm.castShadow = rm.receiveShadow = true;
+    group.add(pm, po, rm);
     addGrime(po);
   }
 

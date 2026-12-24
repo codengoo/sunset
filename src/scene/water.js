@@ -274,6 +274,67 @@ function patchWater(water) {
   if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = mix(') || !m.fragmentShader.includes('max( distance') || !m.fragmentShader.includes('vec3 wc='))
     console.warn('[nước] không vá được shader Water');
   m.needsUpdate = true;
+  SEA_U = u;
+}
+
+/* Độ cao mặt biển thật tại (x,z) (mực triều + sóng) theo đúng sóng Gerstner trong shader (độ sâu đọc từ cùng bản đồ độ sâu, cùng số lớp sóng,
+ * cùng thời gian gió) — cho vật nổi (thuyền neo) dập dềnh khớp mặt nước. Bù dịch ngang của sóng bằng 2 lượt lặp. */
+let SEA_U = null;
+const ss = (a, b, v) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+function seaDepth(x, z) {
+  const u = SEA_U;
+  for (const [hm, org, span] of [
+    [u.gHM, u.gOrg, u.gSpan],
+    [u.gHM2, u.gOrg2, u.gSpan2],
+  ]) {
+    const tu = (x - org.value.x) / span.value + 0.5,
+      tv = (z - org.value.z) / span.value + 0.5;
+    if (tu <= 0 || tv <= 0 || tu >= 1 || tv >= 1) continue;
+    const img = hm.value.image,
+      N = img.width,
+      fx = tu * N - 0.5,
+      fy = tv * N - 0.5,
+      i = Math.max(0, Math.min(N - 2, Math.floor(fx))),
+      j = Math.max(0, Math.min(N - 2, Math.floor(fy))),
+      a = fx - i,
+      b = fy - j,
+      at = (ii, jj, c) => img.data[(jj * N + ii) * 4 + c],
+      bil = (c) => (at(i, j, c) * (1 - a) + at(i + 1, j, c) * a) * (1 - b) + (at(i, j + 1, c) * (1 - a) + at(i + 1, j + 1, c) * a) * b;
+    return [8 - (bil(0) / 255) * 12 + SEA.value, 8 - (bil(1) / 255) * 12 + SEA.value];
+  }
+  return [8 + SEA.value, 8 + SEA.value];
+}
+export function seaHeight(x, z) {
+  if (!SEA_U) return SEA.value;
+  const u = SEA_U,
+    [d0, d1] = seaDepth(x, z),
+    f = u.gAmp.value * ss(0.3, 6, d0) * ss(0.2, 2.5, d1),
+    n = Math.min(u.gCount.value, u.gW.value.length),
+    T = u.gT.value;
+  let px = x,
+    pz = z,
+    y = 0;
+  for (let it = 0; it < 3; it++) {
+    let dx = 0,
+      dz = 0;
+    y = 0;
+    for (let i = 0; i < n; i++) {
+      const w = u.gW.value[i],
+        A = w.w * f,
+        Q = u.gQ.value[i].x,
+        ph = w.z * (w.x * px + w.y * pz - u.gQ.value[i].y * T),
+        c = Math.cos(ph);
+      dx += Q * A * w.x * c;
+      dz += Q * A * w.y * c;
+      y += A * Math.sin(ph);
+    }
+    px = x - dx;
+    pz = z - dz;
+  }
+  return SEA.value + y;
 }
 
 export function addWater(scene) {

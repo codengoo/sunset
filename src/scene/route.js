@@ -216,6 +216,7 @@ const DEFS = [
       [45, -14.5],
       [37, -12.8],
       [28.5, -12],
+      [24.6, -12], // tới đầu ván cầu tàu (props.js: mặt cát gặp mặt sàn ~x 23.5)
     ],
   },
   // nhánh xuống bãi biển phía nam
@@ -290,6 +291,8 @@ const DEFS = [
       [21, 50],
       [14, 56],
       [8, 60.5],
+      [3.5, 64.4],
+      [-0.1, 67.4], // tới mép ván đầu cầu (bridges.js: A ~ (0.02, 67.33))
     ],
   },
   // cầu đá vòm sang Đảo xa đông bắc: từ vòng thấp xuống đầu cầu ở bờ bắc (rộng 3.4m: đủ cho ô tô chạy)
