@@ -15,6 +15,7 @@ import { createDiveSound } from './diveSound.js';
 import { createWeatherSound } from './weatherSound.js';
 import { createCafeSound } from './cafeSound.js';
 import { createBoatSound } from './boatSound.js';
+import { createTrainSound } from './trainSound.js';
 import { createPagodaSound } from './pagodaSound.js';
 import { createVillageSound } from './villageSound.js';
 import { createFaunaSound } from './faunaSound.js';
@@ -395,6 +396,7 @@ export function createSound() {
   const cafeSnd = createCafeSound(ctx, master, noise);
   // thuyền du lịch: máy, nước rẽ, vỗ mạn, còi
   const boatSnd = createBoatSound(ctx, master, noise);
+  const trainSnd = createTrainSound(ctx, master, noise); // tàu hỏa: máy, bánh xe, còi, chuông ga
   const pagodaSnd = createPagodaSound(ctx, master, noise); // chùa Vân Sơn: chuông đồng (E), chuông gió, mõ
   const villageSnd = createVillageSound(ctx, master, noise); // Bản Mây: gà gáy, trâu, chày cối nước, suối
   // sinh vật: tóe nước, chim hót / vụt bay, ếch + côn trùng ban đêm (định vị 3D)
@@ -554,6 +556,7 @@ export function createSound() {
     if (s.zip) zipSnd.update(s.zip);
     diveSnd.update(s.dive);
     boatSnd.update(s, s.boat);
+    trainSnd.update(s, s.train);
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);
       nextGull = now + 6 + Math.random() * 14;

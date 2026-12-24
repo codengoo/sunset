@@ -49,6 +49,7 @@ import { addBoats } from './boats.js';
 import { addTerraces } from './terraces.js';
 import { VILLAGE_MODELS, addVillage } from './village.js';
 import { addFalls } from './falls.js';
+import { addRail } from './rail.js';
 import { addFauna } from './fauna/index.js';
 import { addHelipad } from './helipad.js';
 import { createOrbitPan, groundH } from './orbitpan.js';
@@ -165,6 +166,10 @@ export function createScene(stage, { onFrame } = {}) {
   deferBuild({ name: 'power', center: { x: -2600, z: 150 }, radius: 1100, build() { power = addPower(scene, { walker }); power.setNight(nightK); } });
   // đường ô tô + cầu cạn ô tô + Cầu Hòn Ngọc + làn ô tô trên cầu chung (roads.js, dữ liệu routes-plan.js)
   const roads = addRoads(scene, { walker, level: 'mid' });
+  // tàu hỏa Hòn Tây – Bản Mây – Hoàng Hôn: ray, Cầu Tây + Cầu Mây (kết cấu), 3 ga, tàu khách + tàu hàng (rail.js)
+  // dựng trễ (loader.js): tuyến qua 3 đảo, ga Hoàng Hôn trên đảo chính -> tâm giữa tuyến, bán kính phủ cả 3 ga
+  let rail = null;
+  deferBuild({ name: 'rail', center: { x: -1200, z: 250 }, radius: 1500, build() { rail = addRail(scene, { walker, hud: stage }); rail.setNight(nightK); } });
 
   /* Đảo khác: dựng trễ (loader.js deferBuild) — lúc rảnh sau khi đảo chính đã hiện, hoặc ngay khi máy quay tới gần.
    * Biến = null tới khi dựng xong: mọi chỗ dùng phải chịu được null (?.). afterBuild(): áp lại trạng thái hiện tại (mặt trời, chất lượng, model, va chạm). */
@@ -449,8 +454,14 @@ export function createScene(stage, { onFrame } = {}) {
     ne?.setNight(nightK);
     honNgoc?.setSun(alt);
     boats.setNight(nightK);
+<<<<<<< HEAD
     pagoda?.setNight(nightK);
     village?.setNight(nightK);
+=======
+    rail?.setNight(nightK);
+    pagoda.setNight(nightK);
+    village.setNight(nightK);
+>>>>>>> e6509c2 (Tàu hỏa (WIP): ray + tà vẹt + ba lát toàn tuyến và nhánh hàng, cầu cạn ray riêng, kết cấu Cầu Tây + Cầu Mây đoạn chung, 3 ga, tàu khách + tàu hàng theo lịch, lên/xuống/ngồi, âm thanh)
     power?.setNight(nightK);
     roads.setNight(nightK);
     fauna.setSun(alt, v.x);
@@ -702,8 +713,11 @@ export function createScene(stage, { onFrame } = {}) {
       PERF.b('boats');
       const onBoat = boats.update(dt / 1000, cam, walker, riding || driving || zipping);
       PERF.e();
+      PERF.b('rail');
+      const onTrain = rail ? rail.update(dt / 1000, cam, riding || driving || zipping || onBoat) : false;
+      PERF.e();
       if (walker.active) {
-        if (!riding && !driving && !onBoat && !zipping) walker.update(dt / 1000);
+        if (!riding && !driving && !onBoat && !zipping && !onTrain) walker.update(dt / 1000);
       } else if (goal) {
         const a = 1 - Math.pow(1 - 0.08, k60);
         cam.position.lerp(goal.pos, a);
@@ -829,6 +843,9 @@ export function createScene(stage, { onFrame } = {}) {
 
   /** Chỉ để kiểm thử (?debug): đặt máy quay, đọc thống kê */
   const debug = {
+    get rail() {
+      return rail;
+    },
     cam(px, py, pz, tx, ty, tz) {
       goal = null;
       cam.position.set(px, py, pz);
@@ -903,9 +920,16 @@ export function createScene(stage, { onFrame } = {}) {
       wx: weather.audio(),
       cafe: honNgoc?.audio(p),
       boat: boats.audio(cam),
+<<<<<<< HEAD
       pagoda: pagoda?.audio(cam),
       village: village?.audio,
       falls: falls?.audio(cam.position),
+=======
+      train: rail?.audio(cam),
+      pagoda: pagoda.audio(cam),
+      village: village.audio,
+      falls: falls.audio(cam.position),
+>>>>>>> e6509c2 (Tàu hỏa (WIP): ray + tà vẹt + ba lát toàn tuyến và nhánh hàng, cầu cạn ray riêng, kết cấu Cầu Tây + Cầu Mây đoạn chung, 3 ga, tàu khách + tàu hàng theo lịch, lên/xuống/ngồi, âm thanh)
       fauna: fauna.audio(p),
       power: power?.audio(cam),
     };
@@ -925,7 +949,12 @@ export function createScene(stage, { onFrame } = {}) {
       cable.abort();
       car.abort();
       boats.abort();
+<<<<<<< HEAD
       zipline?.abort();
+=======
+      rail?.abort();
+      zipline.abort();
+>>>>>>> e6509c2 (Tàu hỏa (WIP): ray + tà vẹt + ba lát toàn tuyến và nhánh hàng, cầu cạn ray riêng, kết cấu Cầu Tây + Cầu Mây đoạn chung, 3 ga, tàu khách + tàu hàng theo lịch, lên/xuống/ngồi, âm thanh)
       const pose = walker.exit();
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
