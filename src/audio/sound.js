@@ -20,6 +20,7 @@ import { createPagodaSound } from './pagodaSound.js';
 import { createVillageSound } from './villageSound.js';
 import { createFaunaSound } from './faunaSound.js';
 import { createPowerSound } from './powerSound.js';
+import { createMetroSound } from './metroSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -397,6 +398,7 @@ export function createSound() {
   // thuyền du lịch: máy, nước rẽ, vỗ mạn, còi
   const boatSnd = createBoatSound(ctx, master, noise);
   const trainSnd = createTrainSound(ctx, master, noise); // tàu hỏa: máy, bánh xe, còi, chuông ga
+  const metroSnd = createMetroSound(ctx, master, buf); // tàu điện ngầm M1: tàu, cửa, loa, thang máy
   const pagodaSnd = createPagodaSound(ctx, master, noise); // chùa Vân Sơn: chuông đồng (E), chuông gió, mõ
   const villageSnd = createVillageSound(ctx, master, noise); // Bản Mây: gà gáy, trâu, chày cối nước, suối
   // sinh vật: tóe nước, chim hót / vụt bay, ếch + côn trùng ban đêm (định vị 3D)
@@ -557,6 +559,7 @@ export function createSound() {
     diveSnd.update(s.dive);
     boatSnd.update(s, s.boat);
     trainSnd.update(s, s.train);
+    if (s.metro) (metroSnd.setVolume(volume), metroSnd.update(s, s.metro));
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);
       nextGull = now + 6 + Math.random() * 14;
