@@ -8,6 +8,7 @@
  *   b  Cầu Hòn Ngọc (dầm liên tục 5 nhịp)                                  c  cầu bản ngắn qua suối / gốc cầu tàu
  * Bảng KIND sinh bằng scripts/road-kinds.mjs (lấy mẫu độ cao tự nhiên dọc tim tuyến), sửa tay vài chỗ (ghi chú tại chỗ). */
 import { BRIDGES, NODES, ROADS } from './routes-plan.js';
+import { cmLocal, cmY } from './railsite.js';
 
 /** mặt cắt ngang (m) */
 export const XS = {
@@ -69,6 +70,7 @@ export const PLANT_GATE = { x: -2877, z: -63, y: 7 };
 const westPts = [[PLANT_GATE.x, PLANT_GATE.z, PLANT_GATE.y], ...ROADS.roadHT.pts.slice().reverse().slice(1), ...westDeck(), ...ROADS.rampNW.pts];
 
 /** Các tuyến. isle: lưới địa hình chứa phần nền (groundmods). walk: lề bộ hành (+1 trái / -1 phải theo hướng đi) trên phần cầu. */
+const SHIFT_CC = 5;
 const DEF = [
   {
     id: 'ring',
@@ -79,6 +81,8 @@ const DEF = [
     kinds: [K(0, 44, 'k'), K(44, 1052, 'g'), K(1052, 1071, 'c'), K(1071, 2414, 'g'), K(2414, 2751, 'k')],
     // cầu bản qua suối dưới Thác Mây (s 1052..1071): suối +12.6..13, quy hoạch ghi mặt đường +12 (thấp hơn suối) -> nâng lên +14.8, dốc dẫn 7 %
     lift: [[1012, 1052, 1071, 1111, 14.8]],
+    // mũi ga cáp treo Núi Mây (cablecar.js): cột thép mũi ga (24.5, +7.75) nằm giữa làn -> dời ra phía biển 5 m (s 215..300)
+    shift: [[215, 240, 268, 300, SHIFT_CC]],
     lamps: [[2380, 2751], [0, 60]],
   },
   {
@@ -119,8 +123,27 @@ export const PARKS = [
   { id: 'vh', name: 'Bãi đỗ Vọng Hải', x: 372, z: -495, y: 3.75, ang: -Math.PI / 2, hl: 9.5, hw: 11, isle: 'ne', kind: 'k', bays: 8 },
 ];
 
+/** dời ngang cục bộ (+ trái): a..b vuốt vào, b..c dời đủ off, c..d vuốt về */
+function shifted(src, shift) {
+  if (!shift) return src;
+  const P = resample(src),
+    S = cum(P);
+  const o = P.map((p, i) => {
+    const s = S[i];
+    let off = 0;
+    for (const [a, b, c, d, v] of shift) off += s > a && s < b ? v * sm(a, b, s) : s >= b && s <= c ? v : s > c && s < d ? v * (1 - sm(c, d, s)) : 0;
+    if (!off) return [p.x, p.z, p.y];
+    const q0 = P[Math.max(0, i - 1)],
+      q1 = P[Math.min(P.length - 1, i + 1)],
+      tx = q1.x - q0.x,
+      tz = q1.z - q0.z,
+      L = Math.hypot(tx, tz) || 1;
+    return [p.x + (tz / L) * off, p.z - (tx / L) * off, p.y];
+  });
+  return o;
+}
 function build(d) {
-  const P = resample(d.src);
+  const P = resample(shifted(d.src, d.shift));
   const S = cum(P);
   const L = S[S.length - 1];
   return { ...d, P, S, L, hw: d.hw || XS.paved };
@@ -176,6 +199,13 @@ for (const w of WAYS)
       else if (s > c && s < d) p.y = y + (yd - y) * sm(c, d, s);
     });
   }
+// Cầu Mây đoạn chung: mặt nhựa = mặt bản ô tô của worker ray (mặt ray − 0.3) + 0.1
+{
+  const w = WAYS.find((w) => w.id == 'mayBr');
+  w.P.forEach((p, i) => {
+    if (kindAt(w, w.S[i]) == 'd') p.y = cmY(cmLocal(p.x, p.z)[0]) - 0.2;
+  });
+}
 function wayAt0(w, s) {
   let i = 1;
   while (i < w.S.length - 1 && w.S[i] < s) i++;
@@ -299,6 +329,14 @@ export function roadQ(x, z) {
     }
   }
   return qOk ? Q : null;
+}
+/** hành lang đường (mặt nhựa + 2.8 m) / nút / bãi đỗ: chừa trống cây, đá rải */
+export function roadClear(x, z, pad = 0) {
+  const q = roadQ(x, z);
+  if (q && q.d < XS.paved + 2.8 + pad) return true;
+  const a = padsNear(x, z);
+  if (a) for (const p of a) if (padDist(p, x, z) < 2.5 + pad) return true;
+  return false;
 }
 /** các nút / bãi đỗ gần (x, z) */
 export function padsNear(x, z) {

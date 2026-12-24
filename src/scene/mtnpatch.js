@@ -21,6 +21,7 @@ import { LAKE, LAKE_TRAIL, buildInflow, lakeCarve, lakeClear, lakeQ, lakeTint } 
 import { TOWER_TRAIL, towerClear, towerCut, zipClear } from './towersite.js';
 import { CAMP_TRAIL, CAMP_TRAIL2, campClear, campFlat, campTint, fitCamp } from './campsite.js';
 import { buildFalls } from './fallsite.js';
+import { roadClear } from './roadnet.js';
 
 const I = ISLETS.find((q) => q.id == 'mtn');
 const B = CC.B;
@@ -488,7 +489,7 @@ export function addMountainProps(scene, models, level = 'mid') {
       const [x, z] = at ? at(R) : [MTN.x0 + 30 + R.rng() * (MTN.size - 60), MTN.z0 + 30 + R.rng() * (MTN.size - 60)],
         h = mtnH(x, z);
       const sl = Math.abs(mtnH(x + 1, z) - h) + Math.abs(mtnH(x, z + 1) - h);
-      if (!test(h, sl, x, z) || padW(x, z) > 0.02 || lakeClear(x, z, 1.5) || towerClear(x, z, 1.5) || zipClear(x, z, 1.5) || campClear(x, z, 1.5)) continue;
+      if (!test(h, sl, x, z) || padW(x, z) > 0.02 || lakeClear(x, z, 1.5) || towerClear(x, z, 1.5) || zipClear(x, z, 1.5) || campClear(x, z, 1.5) || roadClear(x, z, 1.5)) continue;
       const t = trailQ(x, z);
       if (t && t.d < 2.6) continue;
       if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.r + 0.8) continue;

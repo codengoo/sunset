@@ -968,7 +968,9 @@ export function addCar(scene, { walker, dom, hud = document.body, level = 'mid' 
     [0, 0.84],
   ];
   const wpt = (x, z, yaw, lx, lz) => [x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, z - Math.sin(yaw) * lx + Math.cos(yaw) * lz];
+  const onRoad = (x, z, y) => walker.zones.some((zn) => zn.drive && zn.floor(x, z, y + 0.3) != null);
   function zoneHit(x, z, y) {
+    if (onRoad(x, z, y)) return false; // trên mặt đường ô tô (kể cả đoạn trùng sàn dầm cầu chung của ray)
     for (const zn of walker.zones) {
       if (zn.drive) continue; // mặt đường / cầu ô tô (roads.js): xe chạy được
       if (zn.ceil(x, z) < 1e8) return true;
@@ -983,13 +985,13 @@ export function addCar(scene, { walker, dom, hud = document.body, level = 'mid' 
     for (let i = 0; i < 4; i++) {
       const [px, pz] = wpt(x, z, yaw, WP[i][0], WP[i][1]);
       const g = walker.groundAt(px, pz, y + 0.5);
-      if (walker.groundAt.surf == 'water' || g < SEA_LV.value + 0.12) return ((blk = 'water' + i), null);
+      if ((walker.groundAt.surf == 'water' && !onRoad(px, pz, g)) || g < SEA_LV.value + 0.12) return ((blk = 'water' + i), null);
       tmpH[i] = g;
     }
     for (const [lx, lz] of BP) {
       const [px, pz] = wpt(x, z, yaw, lx, lz);
       const g = walker.groundAt(px, pz, y + 0.5);
-      if (walker.groundAt.surf == 'water' || g < SEA_LV.value + 0.1) return ((blk = 'water'), null);
+      if ((walker.groundAt.surf == 'water' && !onRoad(px, pz, g)) || g < SEA_LV.value + 0.1) return ((blk = 'water'), null);
       if (zoneHit(px, pz, y)) return ((blk = 'zone'), null);
     }
     return tmpH;
@@ -1213,7 +1215,13 @@ export function addCar(scene, { walker, dom, hud = document.body, level = 'mid' 
       const hit = collideBody(p, yawN, st.y);
       let h = probe(p.x, p.z, yawN, st.y);
       // bậc / vách: bánh nào bị nâng / hụt quá nhiều trong một bước nhỏ -> chặn
-      if (h) for (let j = 0; j < 4; j++) if (h[j] - wh[j] > 0.16 || wh[j] - h[j] > 0.8) ((blk = 'step' + j + ':' + (h[j] - wh[j]).toFixed(2)), (h = null));
+      if (h)
+        for (let j = 0; j < 4; j++)
+          if (h[j] - wh[j] > 0.16 || wh[j] - h[j] > 0.8) {
+            blk = 'step' + j + ':' + (h[j] - wh[j]).toFixed(2);
+            h = null;
+            break;
+          }
       if (!h) {
         bump = Math.max(bump, Math.min(1, Math.abs(st.v) / 8));
         st.v = 0;

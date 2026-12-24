@@ -21,10 +21,10 @@ import { HN } from './hnroute.js';
 import { registerRegion } from './regions.js';
 import { PLAN_REGIONS } from './routes-plan.js';
 import { EXTRA_LINES, EXTRA_MARKS } from './mapextra.js';
-import { PADS, PARKS, WAY, WAYS, XS, kindAt, padDist, padsNear, roadQ, wayAt, xsOf } from './roadnet.js';
+import { PADS, PARKS, WAY, WAYS, XS, kindAt, padDist, padsNear, roadClear, roadQ, wayAt, xsOf } from './roadnet.js';
 
 /** chưa có dầm cầu chung của worker ray trên origin: dựng bản mặt cầu tạm dưới làn ô tô (gỡ khi rebase có railsite.js) */
-export const TEMP_DECK = true;
+export const TEMP_DECK = false; // dầm chung đã có (railbridge.js, 4b5f3a0)
 const P = XS.paved,
   LANE = XS.lane,
   KERB = 0.18, // gờ lề bộ hành
@@ -1106,11 +1106,7 @@ function hnDist(p) {
 }
 
 // chừa trống cây / cỏ / hoa trên mặt đường + lề + mái taluy gần (đăng ký lúc nạp module, trước khi rải cây)
-CLEAR_FNS.push((x, z, pad) => {
-  const q = roadQ(x, z);
-  if (q && q.d < P + 2.8 + pad) return true;
-  return !!NEAR_PAD(x, z, 2.5 + pad);
-});
+CLEAR_FNS.push(roadClear);
 
 /* ---------------- texture vẽ bằng canvas ---------------- */
 function makePoolTex() {
