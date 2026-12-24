@@ -6,6 +6,7 @@ import { DIRT, LAND, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pa
 import * as H0 from './height.js';
 import { hBase } from './height.js';
 import { barnFlat } from './barnsite.js';
+import { harborGround } from './harborsite.js';
 import { EXIT_PATCH, exitCut, exitSkipCell } from './exitroute.js';
 import { CABLE_PATCH, cableCut, cableDirtK, cableSkipCell } from './cableroute.js';
 
@@ -77,6 +78,7 @@ function sinkShoal(x, z, h) {
 function hMain(x, z) {
   let h = barnFlat(x, z, hBase(x, z)) - pathCut(x, z);
   h = sinkShoal(x, z, h);
+  h = harborGround(x, z, h); // bến cảng bờ đông nam (harborsite.js)
   const T = TUNNEL,
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);

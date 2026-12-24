@@ -45,6 +45,8 @@ import world from '@tabler/icons/outline/world.svg?raw';
 import ripple from '@tabler/icons/outline/ripple.svg?raw';
 import helicopterLanding from '@tabler/icons/outline/helicopter-landing.svg?raw';
 import tree from '@tabler/icons/outline/tree.svg?raw';
+import ship from '@tabler/icons/outline/ship.svg?raw';
+import beach from '@tabler/icons/outline/beach.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -93,6 +95,8 @@ const RAW = {
   'ripple': ripple,
   'helicopter-landing': helicopterLanding,
   'tree': tree,
+  'ship': ship,
+  'beach': beach,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

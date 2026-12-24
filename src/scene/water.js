@@ -4,6 +4,7 @@ import { Water } from 'three/examples/jsm/objects/Water.js';
 import { seabedAt } from './terrain.js';
 import { NOISE_GLSL, WIND } from './util.js';
 import { SEA } from './sealevel.js';
+import { CALM_GLSL } from './harborsite.js';
 
 /** Normal map sinh thủ công, lát gạch liền mạch */
 export function waterNormals(N = 256) {
@@ -150,7 +151,8 @@ function chamfer(dist, N) {
 const DEP_GLSL = `uniform sampler2D gHM,gHM2;uniform vec3 gOrg,gOrg2;uniform float gSpan,gSpan2,gSea;
 vec2 gDep2(vec2 p){vec2 uv=(p-gOrg.xz)/gSpan+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return 8.-texture2D(gHM,uv).rg*12.+gSea;
  uv=(p-gOrg2.xz)/gSpan2+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))return 8.-texture2D(gHM2,uv).rg*12.+gSea;return vec2(8.+gSea);}
-float gDep(vec2 p){return gDep2(p).x;}`;
+float gDep(vec2 p){return gDep2(p).x;}
+${CALM_GLSL}`;
 
 /** Lưới cực trong mặt phẳng XY: dày ở tâm (đi theo máy quay), thưa dần ra tới 30km */
 export function polarGrid(rings, segs) {
@@ -208,7 +210,7 @@ uniform vec4 gW[NW];uniform vec2 gQ[NW];uniform float gT,gCount,gAmp;uniform vec
 ${DEP_GLSL}
 float gFade(vec2 p){vec2 dd=gDep2(p);
  // sóng lớn dần ra khơi; trên bãi cạn (độ sâu thật nhỏ) vẫn lặng để đáy không nhô qua bụng sóng
- return gAmp*smoothstep(.3,6.,dd.x)*smoothstep(.2,2.5,dd.y)*(1.-smoothstep(500.,3500.,distance(p,gCam.xz)));}
+ return gAmp*smoothstep(.3,6.,dd.x)*smoothstep(.2,2.5,dd.y)*(1.-smoothstep(500.,3500.,distance(p,gCam.xz)))*(1.-.88*hCalm(p));}
 vec3 gerst(vec2 p,float f,out vec3 n){vec3 d=vec3(0.);n=vec3(0.,1.,0.);
  for(int i=0;i<NW;i++){if(float(i)>=gCount)break;vec4 w=gW[i];float A=w.w*f,Q=gQ[i].x,ph=w.z*(dot(w.xy,p)-gQ[i].y*gT);
   float c=cos(ph),s=sin(ph);d.x+=Q*A*w.x*c;d.z+=Q*A*w.y*c;d.y+=A*s;n.x-=w.x*w.z*A*c;n.z-=w.y*w.z*A*c;n.y-=Q*w.z*A*s;}
@@ -257,7 +259,7 @@ function patchWater(water) {
     .replace(
       'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
       // độ dốc sóng lớn cộng với gợn nhỏ của normal map
-      'float dep=gDep(worldPosition.xz),shK=smoothstep(.4,9.,dep);vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
+      'float dep=gDep(worldPosition.xz),shK=smoothstep(.4,9.,dep),hcK=hCalm(worldPosition.xz);vec3 gn=normalize(gN);vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) * (1.-.6*hcK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
     )
     .replace(
       'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );',
@@ -312,13 +314,13 @@ export function addSurf(scene) {
       fog: false,
       /* pha sóng ph = d·k + t·ω: theo thời gian vạch có pha cố định chạy về phía độ sâu nhỏ -> sóng lan VÀO bờ.
        * Dựng đỉnh ở chỗ nông, vỡ thành vạch bọt (0.1–1.5m nước, như sóng cao ~0.6m), bọt ren phía sau, nước tràn lên cát rồi rút cùng nhịp */
-      vertexShader: `uniform sampler2D hMap;uniform vec3 org;uniform float span,uTime,uSea;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
+      vertexShader: `uniform sampler2D hMap;uniform vec3 org;uniform float span,uTime,uSea;varying vec3 vW;varying float vDepth;${NOISE_GLSL}${CALM_GLSL}
  float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).b*12.-8.;vDepth=uSea-h;
   float f=fract(wph(w.xz,vDepth)/6.2832);
-  float crest=pow(f,5.)*smoothstep(.1,.7,vDepth)*(1.-smoothstep(1.1,1.9,vDepth));
+  float crest=pow(f,5.)*smoothstep(.1,.7,vDepth)*(1.-smoothstep(1.1,1.9,vDepth))*(1.-hCalm(w.xz));
   w.y=uSea+.05+crest*.38;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `uniform float uTime;uniform vec3 col;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
+      fragmentShader: `uniform float uTime;uniform vec3 col;varying vec3 vW;varying float vDepth;${NOISE_GLSL}${CALM_GLSL}
  float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
  void main(){float d=vDepth;if(d<-1.3||d>1.7)discard;
   float n=fb(vW.xz*.45+uTime*.04),n2=fb(vW.xz*1.9-uTime*.07),lace=smoothstep(.35,.62,n*.65+n2*.5);
@@ -328,7 +330,7 @@ export function addSurf(scene) {
   float sw=fract(wph(vW.xz,0.)/6.2832),reach=.9*pow(1.-sw,1.6)*(.75+.5*n);
   float e=-d,run=smoothstep(reach,reach-.12,e)*smoothstep(-.35,.05,e);
   float front=smoothstep(.16,0.,abs(e-reach))*step(-.2,e)*(1.-sw*.6);
-  float foam=max(max(brk,wash*.55*lace),max(run*.45*lace,front*.9));
+  float foam=max(max(brk,wash*.55*lace),max(run*.45*lace,front*.9))*(1.-.92*hCalm(vW.xz));
   if(foam<.02)discard;gl_FragColor=vec4(col,clamp(foam*1.2,0.,.95));}`,
     }),
   );

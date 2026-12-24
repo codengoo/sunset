@@ -119,3 +119,19 @@ Cây cổ thụ khổng lồ (src/scene/giants.js + giantsite.js; texture WebP 1
 - Moss Wood (rêu loang trên thân, rễ, cành rơi) — Rob Tuytel — https://polyhaven.com/a/moss_wood — CC0 1.0
 - Wood Table Worn (thớ gỗ trơ ở mỏm cành gãy, nhuộm nhạt + lõi mục bằng màu đỉnh) — Dimitrios Savva, Rico Cilliers — https://polyhaven.com/a/wood_table_worn — CC0 1.0
 Tự làm: dáng cây, rễ bạnh vè, rễ phụ, dây leo, mỏm gãy, cành rơi dựng bằng code; địa y loang bằng nhiễu trong shader; thẻ lá dùng texture nhánh lá vẽ canvas có sẵn (trees.js), tán xa dùng thẻ chùm lá vẽ canvas.
+Bến cảng bờ đông nam đảo chính (src/scene/harbor.js, harborsite.js — texture WebP 1024+512 tải từ API Poly Haven; model 1k glTF qua scripts/model-assets.mjs):
+- Container Side (vỏ container 20ft, khử màu rồi nhuộm theo từng container) — Dimitrios Savva — https://polyhaven.com/a/container_side — CC0 1.0
+- Model:
+  - Old Tyre (lốp chắn va treo mạn cầu tàu / mặt kè) — MP — https://polyhaven.com/a/old_tyre — CC0 1.0
+  - Plastic Crate 01 (két nhựa đựng cá) — PierreB3D — https://polyhaven.com/a/plastic_crate_01 — CC0 1.0
+  - Lifebuoy (phao cứu sinh) — Hank Kaamura — https://polyhaven.com/a/lifebuoy — CC0 1.0
+- Dùng lại tài nguyên đã có: Concrete Floor Worn 001 (mặt bãi, mặt cầu tàu), Concrete Wall 008 (tường kè, cọc, dầm, tường mũ đê, bệ đèn hiệu), Rock Face 03 (thân đê đá hộc + khối đá phủ, chiếu ba mặt), Raw Plank Wall (cọc gỗ chắn va, đà gỗ, pallet), Weathered Planks (sàn cầu gỗ, vỏ tàu cá), Weathered Plank Siding (cabin tàu), Green Metal Rust (cột neo gang, sơn đen), Rope 001 (cuộn dây thừng, dây neo, lưới), Asphalt 02 (đường nhựa), Painted Metal 004 (trụ đèn hiệu đỏ / xanh, mái cabin), Metal 016 / 032 (sàn đèn hiệu, cột buồm, khung container), Street Lamp 01 (đèn cảng), Wooden Crate 01/02, Barrel 01/03, Metal Jerrycan.
+- Tự làm: hình kè, cầu tàu, cầu gỗ, cột neo (lathe), pallet, cuộn dây, container (khung + tay khoá), tàu cá gỗ (vỏ lofting, sơn chống hà / đường nước / thân xanh vẽ bằng shader theo cao độ), đèn hiệu chớp, quầng đèn ban đêm. Không tìm được model tàu cá / ca nô hiện đại CC0 dạng thật (Poly Haven chỉ có thuyền buồm cổ), nên dựng bằng code.
+
+Bãi tắm phía nam (src/scene/beachset.js):
+- Teak Veneer (khung ghế nằm, cán ô) — Jenelle van Heerden — https://polyhaven.com/a/teak_veneer — CC0 1.0
+- Cotton Jersey (đệm ghế, khử màu + nhuộm) — colormass, Rico Cilliers — https://polyhaven.com/a/cotton_jersey — CC0 1.0
+- Stretch Poplin (vân vải ô dù, normal map) — colormass, Rico Cilliers — https://polyhaven.com/a/stretch_poplin — CC0 1.0
+- Terry Cloth (khăn tắm, normal + độ nhám) — colormass, Rico Cilliers — https://polyhaven.com/a/terry_cloth — CC0 1.0
+- Model Side Table 01 (bàn nhỏ) — James Ray Cock — https://polyhaven.com/a/side_table_01 — CC0 1.0
+- Tự làm: hình ghế nằm (nan gỗ, tựa lưng nghiêng), đệm bo tròn, tán ô 8 múi võng giữa gân + diềm, sọc vải / sọc khăn vẽ canvas, vải ô lay theo gió bằng shader. Poly Haven không có ghế nằm / ô bãi biển.

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SUMMIT, hBase } from './height.js';
 import { BARN, BARN_PATH, PEACH } from './barnsite.js';
 import { GIANTS, giantCrownR, giantRootR } from './giantsite.js';
+import { HARBOR_ROAD, harborClear } from './harborsite.js';
 export { SUMMIT };
 
 export const LIGHTHOUSE = { x: 60, z: -58 };
@@ -361,6 +362,8 @@ const DEFS = [
       [59.6, 71.6],
     ],
   },
+  // đường nhựa từ bến cảng (harborsite.js) lên vòng đường mòn ngoài: nền san trong harborGround, mặt nhựa dựng ở harbor.js
+  { type: DIRT, width: 4.8, cut: 0, ribbon: false, road: true, pts: HARBOR_ROAD },
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 
@@ -484,7 +487,7 @@ export function pathCut(x, z) {
 /* ---- Vùng để trống khác (không cây / cỏ / đá): rãnh + cửa hầm, nhà guồng nước, đầu cầu ---- */
 export const CLEAR_RECTS = []; // { x, z, hx, hz, rot } (hình chữ nhật quay)
 /** hàm chừa trống thêm (module khác: đường mòn đảo xa...): f(x, z, pad) -> true nếu phải để trống */
-export const CLEAR_FNS = [];
+export const CLEAR_FNS = [harborClear]; // bến cảng: bãi, cầu tàu, kè
 export const CLEAR_CIRCLES = []; // { x, z, r }
 {
   const T = TUNNEL;

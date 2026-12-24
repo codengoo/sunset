@@ -31,6 +31,8 @@ import { addCableCar } from './cablecar.js';
 import { addLake } from './lake.js';
 import { SEA, addTideScene, getTideInfo, getSeaLevel, setTideOverride, updateTide, waterHeightAt } from './tide.js';
 import { addGiants } from './giants.js';
+import { addHarbor } from './harbor.js';
+import { addBeachSets } from './beachset.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -115,6 +117,9 @@ export function createScene(stage, { onFrame } = {}) {
   // cây cổ thụ khổng lồ (dựng một lần): thân, rễ trụ, cành rơi + mặt rễ leo được
   const giants = addGiants(scene);
   walker.addStatic({ segs: giants.colliders.segs, circles: giants.colliders.circles, zones: [giants.zone] });
+  // bến cảng bờ đông nam + ghế nằm / ô che bãi tắm phía nam (va chạm + sàn cầu tàu qua applyColliders)
+  const harbor = addHarbor(scene);
+  const beach = addBeachSets(scene);
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -261,6 +266,7 @@ export function createScene(stage, { onFrame } = {}) {
     bridges.setNight(nightK);
     cable.setNight(nightK);
     bigSummit.setNight(nightK);
+    harbor.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -311,7 +317,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -506,6 +512,7 @@ export function createScene(stage, { onFrame } = {}) {
       lighthouse.update(dt / 1000, lhNight);
       birds.update(WIND.value);
       stream.update(WIND.value);
+      harbor.update(WIND.value);
       mill.update(WIND.value, stream.wheelAngle, cam.position);
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
         envDirty = false;

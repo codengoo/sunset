@@ -18,6 +18,8 @@ import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 import { HUT2, SIGNS } from './bigsummit.js';
 import { DOCK, INFLOW_PTS, LAKE, lakeQ, shoreR } from './lakesite.js';
 import { GIANTS } from './giantsite.js';
+import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
+import { BEACH_C, BEACH_SETS } from './beachset.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -65,6 +67,8 @@ export const LANDMARKS = [
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: DOCK.x + Math.cos(DOCK.dir) * DOCK.len, z: DOCK.z + Math.sin(DOCK.dir) * DOCK.len, ic: 'anchor', name: 'Bến thuyền hồ Núi Mây' },
   ...GIANTS.map((g) => ({ x: g.x, z: g.z, ic: 'tree', name: g.name })),
+  { x: harborW(-6, -4)[0], z: harborW(-6, -4)[1], ic: 'ship', name: 'Bến cảng' },
+  { x: BEACH_C.x, z: BEACH_C.z, ic: 'beach', name: 'Bãi tắm' },
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {
@@ -462,6 +466,18 @@ function paint(hs, W, H) {
   line(PIER.x0, PIER.z, PIER.x1, PIER.z);
   stroke('rgba(30,20,12,.6)', PIER.w + 0.9);
   stroke('#a57a4e', PIER.w);
+  // bến cảng: bãi, cầu tàu, kè, đường nhựa; ô dù bãi tắm
+  paintHarbor(c);
+  for (const B of BEACH_SETS) {
+    c.fillStyle = 'rgba(30,20,12,.5)';
+    c.beginPath();
+    c.arc(B.x, B.z, 1.7, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#f2ede2';
+    c.beginPath();
+    c.arc(B.x, B.z, 1.35, 0, Math.PI * 2);
+    c.fill();
+  }
   // chân hải đăng, chòi, nhà cối xay
   c.setLineDash([]);
   c.fillStyle = '#f4f1ea';
@@ -561,6 +577,11 @@ function placeAt(x, z, feet) {
   if (Math.abs(x - BARN.x) < BARN.L / 2 + 6 && Math.abs(z - BARN.z) < BARN.W / 2 + 6) return 'Nhà kho';
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
   for (const t of GIANTS) if (Math.hypot(x - t.x, z - t.z) < t.crown * 0.7) return t.name;
+  {
+    const hb = harborArea(x, z);
+    if (hb) return hb;
+    if (BEACH_SETS.some((B) => Math.hypot(x - B.x, z - B.z) < 9) && g < 3) return 'Bãi tắm';
+  }
   if (Math.hypot(x - 150, z) > 185 && isletsAt(x, z) > -0.5) {
     return null;
   }

@@ -376,7 +376,7 @@ export function addPaths(scene, texSize = 1024) {
   // cọc gỗ cũ dọc các đường đất (đường chính dày hơn, đường vòng / nhánh thưa hơn); bỏ chỗ gần suối / đường khác
   const posts = [];
   ROUTES.forEach((D, ri) => {
-    if (D.type != DIRT) return;
+    if (D.type != DIRT || D.road) return; // đường nhựa bến cảng: không cọc gỗ
     const gap = ri == 0 ? 11 : 19,
       KP = rngKit(mulberry32(ri == 0 ? 808 : 900 + ri)),
       R0 = ri == 0 ? K : KP;
