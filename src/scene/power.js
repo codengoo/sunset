@@ -12,9 +12,9 @@
 import * as THREE from 'three';
 import { POWER, PLAN_REGIONS } from './routes-plan.js';
 import { registerRegion } from './regions.js';
-import { EXTRA_GROUND, hAt } from './terrain.js';
+import { hAt } from './terrain.js';
+import { EXTRA_LINES, EXTRA_MARKS } from './mapextra.js';
 import { groundH } from './orbitpan.js';
-import { addDetailMod } from './mtnpatch.js';
 import { CLEAR_FNS } from './route.js';
 import { ISLE_NAMES } from './islenames.js';
 import {
@@ -35,7 +35,6 @@ import {
   nearRail,
   nearRoad,
   polyDist,
-  powerGround,
   spanC,
   LAYOUT,
 } from './powersite.js';
@@ -45,12 +44,7 @@ import { WIND } from './util.js';
 
 const V = (x, y, z) => ({ x, y, z });
 
-/* ---------- nền san: nạp lúc import (trước khi lưới địa hình dựng / cây rải) ---------- */
-// Núi Mây: nền cắt TBA qua móc lưới mịn của mtnpatch
-{
-  const m = POWER_MODS.find((q) => q.id == 'power-tba-nm');
-  addDetailMod((x, z, h) => (x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1 ? m.fn(x, z, h) : h), m);
-}
+/* ---------- nền san: powerground.js (groundmods.js); ở đây chỉ chừa cây + mốc bản đồ ---------- */
 // chừa cây / cỏ / đá: nền nhà máy, sân TBA, chân cột
 CLEAR_FNS.push((x, z, pad = 0) => {
   if (x < -3060 || x > -1500 || z < -300 || z > 820) {
@@ -68,7 +62,7 @@ CLEAR_FNS.push((x, z, pad = 0) => {
 });
 
 /** mặt đất tại (x, z) sau khi san nền (đảo xa chưa đi bộ được: lấy hình đảo) */
-const G = (x, z) => powerGround(x, z, groundH(x, z));
+const G = (x, z) => groundH(x, z); // hAt đã gồm san nền (groundmods.js)
 
 /* ================= cột thép giàn ================= */
 function tower(K, D, T, g0, colliders) {
@@ -634,9 +628,12 @@ export const POWER_MARKS = [
 ];
 /** đường dây trên không (nét liền) + cáp ngầm (nét đứt) cho bản đồ */
 export const POWER_LINES = [
-  { pts: TOWERS.map((t) => ({ x: t.x, z: t.z })), col: '#d8a020', w: 1.6, name: 'Đường dây 220 kV' },
-  ...CABLES.map((c) => ({ pts: c.pts.map(([x, z]) => ({ x, z })), col: '#d8a020', w: 1, dash: [4, 4], name: c.name })),
+  { pts: TOWERS.map((t) => ({ x: t.x, z: t.z })), col: '#e0a82a', w: 2, min: 1.5, name: 'Đường dây 220 kV' },
+  ...CABLES.map((c) => ({ pts: c.pts.map(([x, z]) => ({ x, z })), col: '#e0a82a', w: 1.2, min: 1, dash: [4, 4], name: c.name })),
 ];
+
+EXTRA_MARKS.push(...POWER_MARKS);
+EXTRA_LINES.push(...POWER_LINES);
 
 /* ================= dựng toàn bộ ================= */
 export function addPower(scene, { walker } = {}) {
@@ -696,7 +693,7 @@ export function addPower(scene, { walker } = {}) {
   /* va chạm + sàn đi bộ: nền nhà máy (+7), sân ga hàng (+8.1) với dốc ở đầu nam */
   const f = LAYOUT.freight,
     deck = PAD_Y + f.deck;
-  // mặt nền +7 đi bộ / xe chạy qua EXTRA_GROUND (cuối file); vùng sàn chỉ cho sân ga hàng (xe không lên được)
+  // mặt nền +7 đi bộ / xe chạy qua hAt (powerground.js); vùng sàn chỉ cho sân ga hàng (xe không lên được)
   const zones = [
     {
       ceil: () => 1e9,
@@ -811,5 +808,3 @@ export function addPower(scene, { walker } = {}) {
     stats: { trenchCovers: cw.covers, cablePosts: cw.posts },
   };
 }
-// EXTRA_GROUND: nền nhà máy đi bộ được ngay cả khi Hòn Tây chưa bật walk (chỉ trong khung nền, không đụng phần đảo khác)
-EXTRA_GROUND.push((x, z) => (x > -3040 && x < -2850 && z > -275 && z < -50 && polyDist(PLANT_SLAB, x, z) <= 0 ? PAD_Y : -99));

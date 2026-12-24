@@ -215,7 +215,7 @@ function reactor(K, D, i) {
     const a = (k / 14) * (Math.PI / 2);
     prof.push([Math.max(0.01, r * Math.cos(a)), Y + wallTop + (h - wallTop) * Math.sin(a)]);
   }
-  K.lathe('shell', x, 0, z, prof, 72);
+  K.lathe('dome', x, 0, z, prof, 72);
   // vành gờ chân vòm + vành chân tường
   K.lathe('conc', x, 0, z, [
     [r - 0.1, Y + wallTop - 1.4],

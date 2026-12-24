@@ -114,8 +114,8 @@ export const NM_YARD = { x: NM.x, z: NM.z, hw: 30, hd: 15, y: NM.ground };
 export const NM_SLAB = rectPoly(NM.x, NM.z, NM_YARD.hw, NM_YARD.hd);
 /** các nền san theo mẫu GROUND_MODS: { id, x0, z0, x1, z1, fn(x, z, h) } */
 export const POWER_MODS = [
-  { id: 'power-plant', ...boxOf(PLANT_SLAB, 60), fn: padFn(PLANT_SLAB, PAD_Y, PLANT_WALL, 1) },
-  { id: 'power-tba-nm', ...boxOf(NM_SLAB, 30), fn: padFn(NM_SLAB, NM_YARD.y, 4, 1.1) },
+  { id: 'power-plant', isle: 'west', ...boxOf(PLANT_SLAB, 60), fn: padFn(PLANT_SLAB, PAD_Y, PLANT_WALL, 1) },
+  { id: 'power-tba-nm', isle: 'mtn', ...boxOf(NM_SLAB, 30), fn: padFn(NM_SLAB, NM_YARD.y, 4, 1.1) },
 ];
 /** áp các nền san lên độ cao h tại (x, z) */
 export function powerGround(x, z, h) {

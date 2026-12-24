@@ -7,10 +7,11 @@ import { pbr } from './props.js';
 /* id texture, tile (m), màu nhuộm, tuỳ chọn */
 const SPEC = {
   conc: { id: 'concrete_wall_008', tile: 4, color: 0xd8d4cc }, // tường bê tông, bệ, móng
-  shell: { id: 'concrete_layers_02', tile: 7, color: 0xe6e2da }, // vỏ lò, tháp giải nhiệt (vệt ván khuôn ngang)
+  shell: { id: 'concrete_layers_02', tile: 9, color: 0xd6d4d0, desat: 0.85 }, // tháp giải nhiệt (vệt ván khuôn trượt ngang)
+  dome: { id: 'concrete_wall_008', tile: 6, color: 0xeeece6, desat: 0.6 }, // vỏ lò bê tông dự ứng lực
   slab: { id: 'concrete_floor_worn_001', tile: 6, color: 0xc9c5bc }, // mặt nền, sân ga hàng, nắp hào cáp
-  clad: { id: 'box_profile_metal_sheet', tile: 3, color: 0xb9c4cc, rmin: 0.45, metal: 0.35 }, // vách tôn sóng nhà tua-bin
-  cladW: { id: 'box_profile_metal_sheet', tile: 3, color: 0xe4e2dc, rmin: 0.45, metal: 0.3 }, // vách tôn trắng (kho, nhà phụ)
+  clad: { id: 'box_profile_metal_sheet', tile: 3, color: 0x9fb2c2, rmin: 0.45, metal: 0.35, desat: 1 }, // vách tôn sóng nhà tua-bin
+  cladW: { id: 'box_profile_metal_sheet', tile: 3, color: 0xdcdad4, rmin: 0.45, metal: 0.3, desat: 1 }, // vách tôn trắng (kho, nhà phụ)
   steel: { id: 'metal016', tile: 2, color: 0xb4b8b8, rmin: 0.4, metal: 0.6 }, // thép mạ kẽm: cột điện, cổng, giá đỡ
   steelD: { id: 'metal032', tile: 2, color: 0x8a8e90, rmin: 0.4, metal: 0.5 }, // khung thép, lan can, cửa
   red: { id: 'painted_metal004', tile: 2, color: 0xffffff, rmin: 0.45 }, // sơn đỏ báo không (cột vượt biển)
