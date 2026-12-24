@@ -26,7 +26,7 @@ function modFor(isle) {
     if (pads)
       for (const p of pads) {
         if (p.isle != isle) continue;
-        h = roadProfile(h, Math.max(0, padDist(p, x, z)), p.y, p.kind);
+        h = roadProfile(h, Math.max(0, padDist(p, x, z)) + P, p.y, p.kind); // mép nút = mép mặt nhựa
       }
     return h;
   };

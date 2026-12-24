@@ -134,7 +134,15 @@ function makeMats(level) {
   const steelI = metalMat('metal_plate_02', ts, { metal: 0.35, rmin: 0.38, color: 0xe4e8ec, env: 1.6, desat: 0.8 }); // bản riêng cho InstancedMesh
   const pole = metalMat('metal_plate', ts, { metal: 0.3, rmin: 0.45, color: 0xd0d4d8, env: 1.3, desat: 0.85 });
   const plastic = matte(pbrMat('plastic006', ts), { sat: 0.2, k: 1.05, rough: 0.7, env: 0.4 });
-  const grass = matte(pbrMat('leafy_grass', ts), { sat: 0.8, k: 0.85, rough: 0.95, env: 0.2 });
+  // cỏ đảo giữa: màu Leafy Grass (chỉ có diffuse) + pháp tuyến / ARM của Sparse Grass
+  const grass = matte(pbrMat('sparse_grass', ts), { sat: 0.85, k: 0.9, rough: 0.95, env: 0.2 });
+  {
+    const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/textures/leafy_grass_diffuse_1024.webp`);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    grass.map = t;
+  }
   const kerb = matte(pbrMat('concrete_wall_008', ts), { sat: 0.3, k: 1.1, moss: 0.05, rough: 0.9, env: 0.3 });
   const glow = new THREE.MeshStandardMaterial({ color: 0x2a2a28, emissive: 0xfff1d0, emissiveIntensity: 0, roughness: 0.4, normalMap: pbr('plastic006', ts).normalMap });
   const refl = new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff7a20, emissiveIntensity: 0.15, roughness: 0.35, normalMap: pbr('plastic006', ts).normalMap });
@@ -215,15 +223,29 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     // chia đoạn theo (cấu tạo, vùng)
     const runs = [];
     let cur = null;
+    // phần tim tuyến nằm sâu trong nút / bãi đỗ (mặt nút đã phủ): không dựng dải mặt đường chồng lên
+    const deep = (p) => {
+      const a = padsNear(p.x, p.z);
+      if (a) for (const q of a) if (padDist(q, p.x, p.z) < -1.5) return true;
+      return false;
+    };
+    let wasDeep = false;
     w.P.forEach((p, i) => {
       const reg = regionOf(w, p.k, p.x, p.z);
+      if (deep(p)) {
+        if (cur) cur.i1 = i;
+        cur = null;
+        wasDeep = true;
+        return;
+      }
       if (!cur || cur.k != p.k || cur.reg != reg) {
         if (cur) cur.i1 = i;
-        cur = { k: p.k, reg, i0: i, i1: i };
+        cur = { k: p.k, reg, i0: wasDeep ? i - 1 : i, i1: i };
         runs.push(cur);
       }
+      wasDeep = false;
     });
-    cur.i1 = w.P.length - 1;
+    if (cur) cur.i1 = w.P.length - 1;
     for (const r of runs) buildRun(w, r);
   }
 
@@ -678,8 +700,13 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         const ia = wallB.v(...t, (a * p.r) / 2.5, 0),
           ib = wallB.v(...b, (a * p.r) / 2.5, dep / 2.5);
         if (prev) wallB.quad(prev[0], ia, ib, prev[1]);
+        // lan can thép trên đỉnh kè
+        const rx = p.x + ux * (p.r + 0.3),
+          rz = p.z + uz * (p.r + 0.3);
+        posts.push({ x: rx, y: p.y, z: rz, yaw: 0, h: 1.12, kind: 'rod', reg });
+        if (prev) railBar(reg, edges[edges.length - 1], [rx, rz], p.y);
         prev = [ia, ib];
-        edges.push([p.x + ux * (p.r + 0.3), p.z + uz * (p.r + 0.3), p.y]);
+        edges.push([rx, rz, p.y]);
       } else {
         prev = null;
         if (edges.length > 1) edgeSeg(edges, 0.15, 1.15, -0.6);
