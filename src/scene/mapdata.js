@@ -23,6 +23,7 @@ import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
 import { BEACH_C, BEACH_SETS } from './beachset.js';
 import { TOWER, towerL, towerW } from './towersite.js';
 import { DIVE_SITES } from './divesite.js';
+import { NE_MARKS, drawNeMap, neArea } from './nesite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -75,6 +76,7 @@ export const LANDMARKS = [
   { x: harborW(-6, -4)[0], z: harborW(-6, -4)[1], ic: 'ship', name: 'Bến cảng' },
   { x: BEACH_C.x, z: BEACH_C.z, ic: 'beach', name: 'Bãi tắm' },
   ...DIVE_SITES.map((s) => ({ x: s.mark.x, z: s.mark.z, ic: 'scuba-mask', name: 'Điểm lặn — ' + s.name })),
+  ...NE_MARKS,
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {
@@ -483,6 +485,8 @@ function paint(hs, W, H) {
     c.arc(p.x, p.z, 0.55, 0, Math.PI * 2);
     c.fill();
   }
+  // Đảo Vọng Hải chia đôi: đường mòn đá, hầm (nét đứt), thềm đầu cầu, cầu treo
+  drawNeMap(c);
   // cầu tàu
   line(PIER.x0, PIER.z, PIER.x1, PIER.z);
   stroke('rgba(30,20,12,.6)', PIER.w + 0.9);
@@ -599,6 +603,7 @@ function placeAt(x, z, feet) {
   }
   if (x < PIER.x0 + 0.5 && x > PIER.x1 - PIER.plat && Math.abs(z - PIER.z) < PIER.plat / 2 + 0.5 && feet > g + 0.3) return 'Cầu tàu';
   if (dl < 14) return 'Hải đăng';
+  { const a = neArea(x, z, feet); if (a) return a; }
   if (inMill(x, z, feet)) return 'Trong nhà máy phát điện';
   if (Math.hypot(x - MILL.x, z - MILL.z) < 10) return 'Cối xay nước';
   if (Math.abs(x - BARN.x) < BARN.L / 2 && Math.abs(z - BARN.z) < BARN.W / 2) return 'Trong nhà kho';

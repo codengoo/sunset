@@ -37,6 +37,7 @@ import { addHarbor } from './harbor.js';
 import { addBeachSets } from './beachset.js';
 import { addCar } from './car.js';
 import { addDive } from './dive.js';
+import { addNeSplit } from './nesplit.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -132,6 +133,9 @@ export function createScene(stage, { onFrame } = {}) {
   // khu cắm trại ven hồ Núi Mây (lều, lửa trại, ghế, bàn, võng, đèn LED, bến câu, xe bán tải)
   const camp = addCamp(scene);
   walker.addStatic({ segs: camp.colliders.segs, circles: camp.colliders.circles, zones: camp.zones });
+  // Đảo Vọng Hải bổ đôi: hẻm vực + eo biển, cầu treo, 2 hầm, đường mòn đá (nesplit.js) — va chạm + sàn cầu / hầm / bậc
+  const ne = addNeSplit(scene, { level: 'mid' });
+  walker.addStatic({ segs: ne.colliders.segs, circles: ne.colliders.circles, zones: ne.zones });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -284,6 +288,7 @@ export function createScene(stage, { onFrame } = {}) {
     car.setNight(nightK);
     watchtower.setNight(nightK);
     camp.setNight(nightK);
+    ne.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -299,7 +304,8 @@ export function createScene(stage, { onFrame } = {}) {
     props = null,
     dressing = null,
     mtnProps = null,
-    tideProps = null;
+    tideProps = null,
+    neProps = null;
   function buildProps() {
     if (!models) return;
     if (props) {
@@ -321,6 +327,7 @@ export function createScene(stage, { onFrame } = {}) {
     // thuỷ triều: đá ngầm rêu tảo, hà bám cọc cầu tàu, vũng nước, phao (cần vị trí cọc từ addProps)
     if (tideProps) tideProps.dispose();
     tideProps = addTideScene(scene, models, quality);
+    neProps = { circles: ne.setModels(models, quality).circles };
     // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
     scene.remove(tunnel.group);
     tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
@@ -334,7 +341,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders, neProps || {}],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -521,6 +528,7 @@ export function createScene(stage, { onFrame } = {}) {
       mtn.update(cam.position);
       lake.update(WIND.value, cam.position);
       updateGrime();
+      ne.update(cam.position, WIND.value, dt / 1000, walker.active);
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));
@@ -690,6 +698,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.watchtower = watchtower;
   debug.camp = camp;
   debug.dive = dive;
+  debug.ne = ne;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

@@ -56,10 +56,12 @@ function landing(x, z, h) {
   return h + (target - h) * w;
 }
 const WALK_ISLETS = ISLETS.filter((I) => I.walk);
+/** Độ cao thay thế cho đảo đi bộ (module khác dựng lại đảo, vd. Đảo Vọng Hải bổ đôi: nesite.js): id -> f(x,z) */
+export const ISLET_H = {};
 /** Độ cao đảo lân cận (đi bộ được) — -99 nếu xa các đảo */
 export function isletsAt(x, z) {
   let h = -99;
-  for (const I of WALK_ISLETS) if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, isletH(I, x, z));
+  for (const I of WALK_ISLETS) if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, ISLET_H[I.id] ? ISLET_H[I.id](x, z) : isletH(I, x, z));
   return h;
 }
 /* Bãi ngầm ngoài khơi tây bắc hải đăng (đỉnh chỉ sâu ~0.5m, nổi vòng bọt trắng giữa biển): hạ xuống ~3.2m.

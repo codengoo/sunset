@@ -178,3 +178,9 @@ Lặn biển + rạn san hô Hòn Ngọc + xác tàu đắm (src/scene/dive.js, 
 - Coral Ground 02 (nền đá vụn san hô xen cát) — Rob Tuytel — https://polyhaven.com/a/coral_ground_02 — CC0 1.0
 - Dùng lại ở trên: Rock 07, Namaqualand Boulder 02, Sand Rocks Small 01 (đá, khối đá ngầm phủ tảo), Lambis Shell (vỏ ốc), Barrel 01 (thùng gỗ trên xác tàu).
 - Tự làm bằng code: san hô sừng hươu, san hô não, san hô bàn, san hô mềm, bọt biển, quạt biển (texture lưới vẽ canvas), hải quỳ, rong biển, cỏ biển, sao biển, cầu gai; lớp tảo / san hô vôi phủ đá (shader); cá (atlas 12 loài vẽ canvas, bầy boids instancing), rùa biển (mai/da vẽ canvas), sứa phát sáng; mặt nước nhìn từ dưới (cửa sổ Snell), sương xanh theo độ sâu, vân sáng đáy, tia sáng xuyên mặt nước, bọt khí. Âm thanh dưới nước (nghẹt, ù ù, thở bình khí, bọt): tổng hợp WebAudio (src/audio/diveSound.js). Icon bản đồ "Điểm lặn": Tabler Icons scuba-mask (MIT).
+Đảo Vọng Hải chia đôi + cầu treo qua vực (src/scene/nesite.js, nesplit.js; dùng lại tài nguyên CC0 đã có ở trên, không tải thêm):
+- Vách vực, mặt dốc đứng (chiếu ba mặt), lòng hầm hai nửa đảo — Rock Face 03
+- Tháp cầu treo — Metal 016; khung thép mặt cầu, dầm ngang, cột lan can — Metal 032; cáp chủ, dây treo, cáp lan can — Rope 001 (khử màu); ván mặt cầu — Weathered Planks; mố neo cáp — Concrete Wall 008
+- Cửa vòm hầm — Medieval Blocks 02; tường chắn sân cửa hầm — Castle Wall Slates; giá đèn — Rusty Metal 02; đèn lồng — Wooden Lantern 01
+- Bậc đá, phiến lát đường mòn — Grey Stone Path (stoneLook); mỏm đá trên vách + đá chân vách — Rock 07; tảng đá mép vực — Namaqualand Boulder 02; gốc cây — Tree Stump 01
+- Nước eo biển dưới đáy vực (vệt bọt chảy, sóng vỗ chân vách): shader tự viết

@@ -12,6 +12,7 @@ import { CC } from './cablecar.js';
 import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
 import { TOWER } from './towersite.js';
 import { CAMP } from './campsite.js';
+import { BRG, HELI, drawNeMap } from './nesite.js';
 
 export { ISLE_NAMES };
 
@@ -102,6 +103,11 @@ export async function worldMap({ px = 1600 } = {}) {
     c.lineWidth = 1.2;
     c.stroke();
   }
+  // Đảo Vọng Hải: đường mòn, hầm nét đứt, cầu treo qua vực (nét to hơn tỉ lệ)
+  c.save();
+  c.setTransform(S, 0, 0, S, -x0 * S, -z0 * S);
+  drawNeMap(c, 0.8 / S);
+  c.restore();
   seg(CC.A.x, CC.A.z, CC.B.x, CC.B.z, 'rgba(20,16,12,.7)', 3.2);
   c.setLineDash([7, 4]);
   seg(CC.A.x, CC.A.z, CC.B.x, CC.B.z, '#e8463a', 1.8);
@@ -215,6 +221,8 @@ export async function worldMap({ px = 1600 } = {}) {
   pin(PIER.x1, PIER.z, 'Cầu tàu', '#6b4a2e', -8, 'right');
   pin(SUMMIT.x + 74, SUMMIT.z, 'Cửa hầm', '#444', 0, 'center');
   pin((BIG.A.x + BIG.B.x) / 2, (BIG.A.z + BIG.B.z) / 2, 'Cầu đá vòm', '#a08050', 8);
+  pin(BRG.A.x + BRG.ux * BRG.L * 0.5, BRG.A.z + BRG.uz * BRG.L * 0.5, 'Cầu treo', '#5c6268', 8);
+  pin(HELI.x, HELI.z, 'Mỏm phẳng', '#7a7266', 8);
   for (const [B, n] of [
     [BRIDGES[0], 'Cầu gỗ (' + ISLE_NAMES.sw + ')'],
   ])
