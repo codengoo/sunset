@@ -50,6 +50,7 @@ import { VILLAGE_MODELS, addVillage } from './village.js';
 import { addFalls } from './falls.js';
 import { addFauna } from './fauna/index.js';
 import { addHelipad } from './helipad.js';
+import { createOrbitPan } from './orbitpan.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -218,6 +219,9 @@ export function createScene(stage, { onFrame } = {}) {
   ctl.minDistance = 4;
   ctl.maxDistance = 400;
   ctl.rotateSpeed = 0.5;
+  // pan / bay tới đảo khắp cụm đảo (orbitpan.js: bật pan, zoom xa, near/fog/bóng/LOD theo tâm nhìn)
+  const orbit = createOrbitPan({ cam, ctl, dom: renderer.domElement, scene });
+  orbit.onUser(() => (goal = null));
   let goal = null;
   /** Quay máy về hướng mặt trời (v: {x,y,z} đơn vị). */
   function lookSun(v, smooth = true) {
@@ -228,6 +232,7 @@ export function createScene(stage, { onFrame } = {}) {
       cam.lookAt(p.x + v.x * 50, p.y + Math.max(0, v.y) * 15, p.z + v.z * 50);
       return;
     }
+    orbit.cancel();
     const dir = new THREE.Vector3(v.x, 0, v.z).normalize();
     if (!isFinite(dir.x)) dir.set(-1, 0, 0);
     goal = {
@@ -569,26 +574,17 @@ export function createScene(stage, { onFrame } = {}) {
         cam.position.lerp(goal.pos, a);
         ctl.target.lerp(goal.tgt, a);
         if (cam.position.distanceTo(goal.pos) < 0.05) goal = null;
-      }
-      // bóng đổ theo người khi ở xa đảo chính (ga / đảo núi bên kia, trên cabin)
-      {
-        const far = Math.hypot(cam.position.x - IC.x, cam.position.z - IC.y) > 240,
-          tx = far ? Math.round(cam.position.x / 16) * 16 : IC.x,
-          tz = far ? Math.round(cam.position.z / 16) * 16 : 0,
-          T = sunL.target.position;
-        if (tx != T.x || tz != T.z) {
-          sunL.position.x += tx - T.x;
-          sunL.position.z += tz - T.z;
-          T.set(tx, 0, tz);
-          sunL.target.updateMatrixWorld();
-        }
-      }
+      } else orbit.pre(dt / 1000);
+      // bóng đổ: đi bộ theo người khi xa đảo chính; quỹ đạo fit theo tâm nhìn (khung lớn dần khi lùi xa)
+      orbit.fitShadow(sunL, walker.active);
+      // điểm chi tiết (ô địa hình, cây, cỏ, hoa): đi bộ = máy quay; quỹ đạo = giữa máy quay và tâm nhìn
+      const lp = walker.active ? cam.position : orbit.focus;
       water.material.uniforms.time.value += (dt / 1000) * 0.6;
       // thuỷ triều: mực biển theo giờ + ngày đang xem; lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
       const sea = updateTide(dt / 1000);
       water.position.set(cam.position.x, sea, cam.position.z);
       if (tideProps) tideProps.update();
-      mtn.update(cam.position);
+      mtn.update(lp);
       lake.update(WIND.value, cam.position);
       updateGrime();
       ne.update(cam.position, WIND.value, dt / 1000, walker.active);
@@ -597,14 +593,14 @@ export function createScene(stage, { onFrame } = {}) {
       falls.update(WIND.value, cam);
       heli.update(WIND.value, cam.position);
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
-      if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
-      bigSummit.update(cam, mtn.near(cam.position, 1000));
+      if (mtnProps) mtnProps.group.visible = mtn.near(lp, 1000);
+      bigSummit.update(cam, mtn.near(lp, 1000));
       watchtower.update(dt / 1000, cam);
       camp.update(WIND.value, cam, renderer.domElement.height);
       honNgoc.update(cam, dt / 1000);
-      pagoda.update(cam, mtn.near(cam.position, 1000), walker);
-      if (veg) veg.updateGrass(cam.position);
-      if (flowers) flowers.update(cam.position);
+      pagoda.update(cam, mtn.near(lp, 1000), walker);
+      if (veg) veg.updateGrass(lp);
+      if (flowers) flowers.update(lp);
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
       lighthouse.update(dt / 1000, lhNight);
@@ -622,10 +618,10 @@ export function createScene(stage, { onFrame } = {}) {
       }
       if (!walker.active) {
         ctl.update();
-        const gh = hAt(cam.position.x, cam.position.z) + 1.2;
-        if (cam.position.y < gh) cam.position.y = Math.max(gh, 1.2);
+        // giới hạn vùng pan, tâm bám địa hình, trần mây, không chui đất, near / sương mù theo khoảng cách
+        orbit.post(dt / 1000, !!goal);
         if (cam.position.y < SEA.value + 1.2) cam.position.y = SEA.value + 1.2;
-      }
+      } else orbit.post(0);
       renderer.info.reset();
       composer.render();
     });
@@ -719,6 +715,7 @@ export function createScene(stage, { onFrame } = {}) {
     if (on) {
       goal = null;
       ctl.enabled = false;
+      orbit.setEnabled(false);
       walker.enter(sunNow, {
         pos: cam.position.clone(),
         tgt: ctl.target.clone(),
@@ -732,6 +729,9 @@ export function createScene(stage, { onFrame } = {}) {
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
       ctl.enabled = true;
+      orbit.setEnabled(true);
+      // F luôn đưa về góc nhìn đảo chính (trước khi đi bộ đang xoay quanh đảo khác: về góc nhìn mặc định)
+      if (!orbit.nearMain(pose.tgt)) lookSun(sunNow, false);
       ctl.update();
     }
     return on;
@@ -822,6 +822,7 @@ export function createScene(stage, { onFrame } = {}) {
   };
   debug.bake = () => import('./mapdata.js').then((m) => m.bakeMap(1e6).then(() => m.BAKE));
   debug.worldMap = (o) => import('./worldmap.js').then((m) => m.worldMap(o));
+  debug.orbit = orbit;
   debug.camDir = () =>
     cam
       .getWorldDirection(new THREE.Vector3())
@@ -838,6 +839,18 @@ export function createScene(stage, { onFrame } = {}) {
     audioState,
     info,
     walk,
+    /** góc nhìn quỹ đạo: bay tới đảo (id trong ISLE_NAMES, hoặc 'all' = toàn cảnh) */
+    orbit: {
+      flyTo(id, pose) {
+        if (walker.active) return false;
+        goal = null;
+        return orbit.flyTo(id, pose);
+      },
+      isles: orbit.isles,
+      get flying() {
+        return orbit.flying;
+      },
+    },
     buildPath: (vecAt) => path.build((m) => V3(vecAt(m))),
     /** bản đồ nhỏ: nạp module dữ liệu khi cần (nướng ảnh nền theo lát) */
     mapData: () => import('./mapdata.js'),

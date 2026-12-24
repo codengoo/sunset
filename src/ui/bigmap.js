@@ -9,7 +9,7 @@ const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
 // thứ tự ưu tiên khi mốc chồng nhau (mốc trước được vẽ, mốc sau bị ẩn nếu đè)
 const PRI = ['building-lighthouse', 'home', 'building-bridge-2', 'building-pavilion', 'aerial-lift', 'windmill', 'anchor', 'building-warehouse', 'wheat', 'building-cottage', 'building-tunnel', 'directions'];
 
-export function createBigMap({ scene, onToggle }) {
+export function createBigMap({ scene, onToggle, onIsle }) {
   const root = document.createElement('div');
   root.className = 'bmap';
   root.hidden = true;
@@ -20,7 +20,7 @@ export function createBigMap({ scene, onToggle }) {
     <div class="bm-head">
       <span class="bm-t">${icon('map')}<b>Bản đồ</b></span>
       <span class="bm-area" aria-live="polite"></span>
-      <span class="bm-help">Kéo để di chuyển · lăn chuột để phóng to · Tab / Esc đóng</span>
+      <span class="bm-help">Kéo để di chuyển · lăn chuột để phóng to · bấm tên đảo để bay tới · Tab / Esc đóng</span>
       <span class="bm-btns">
         <button class="mm-b" data-bm="fit" title="Toàn cảnh mọi đảo" aria-label="Toàn cảnh">${icon('world')}</button>
         <button class="mm-b" data-bm="me" title="Về vị trí của bạn" aria-label="Về vị trí của bạn">${icon('current-location')}</button>
@@ -129,7 +129,29 @@ export function createBigMap({ scene, onToggle }) {
     drag = null;
     cv.classList.remove('drag');
   };
-  cv.addEventListener('pointerup', endDrag);
+  // bấm (không kéo) vào tên đảo / thân đảo: đóng bản đồ, bay góc nhìn quỹ đạo tới đảo đó
+  let isleHits = [];
+  cv.addEventListener('pointerup', (e) => {
+    const d = drag;
+    endDrag();
+    if (!d || !onIsle || !view || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
+    const r = cv.getBoundingClientRect(),
+      sx = e.clientX - r.left,
+      sy = e.clientY - r.top,
+      wx = view.cx + (sx - W / 2) / view.k,
+      wz = view.cz + (sy - H / 2) / view.k;
+    const h = isleHits.find((q) => sx >= q.x && sx <= q.x + q.w && sy >= q.y && sy <= q.y + q.h) || m.ISLANDS.find((I) => Math.hypot(wx - I.x, wz - I.z) < I.r * 1.05);
+    if (!h) return;
+    setOpen(false);
+    onIsle(h.id || h.I.id);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (drag || !onIsle) return;
+    const r = cv.getBoundingClientRect(),
+      sx = e.clientX - r.left,
+      sy = e.clientY - r.top;
+    cv.classList.toggle('isle', isleHits.some((q) => sx >= q.x && sx <= q.x + q.w && sy >= q.y && sy <= q.y + q.h));
+  });
   cv.addEventListener('pointercancel', endDrag);
   cv.addEventListener(
     'wheel',
@@ -286,8 +308,9 @@ export function createBigMap({ scene, onToggle }) {
         y = big ? Z(I.lz) : I.side == 'right' ? Z(I.z) : Z(I.z + I.r * 1.1) + s * 0.8;
       const r = { x: x - w / 2 - 4, y: y - s / 2 - 2, w: w + 8, h: s + 4 };
       rects.push(r);
-      return { I, s, x, y };
+      return { I, s, x, y, r };
     });
+    isleHits = isles.map(({ I, r }) => ({ ...r, id: I.id }));
     // mốc: icon Tabler trên nền tròn + tên (tên ẩn nếu đè chữ khác)
     const marks = m.LANDMARKS.slice().sort((a, b) => PRI.indexOf(a.ic) - PRI.indexOf(b.ic)),
       placed = [];

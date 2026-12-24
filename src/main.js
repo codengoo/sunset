@@ -133,9 +133,29 @@ let autoMini = false,
   minimap = null,
   bigmap = null,
   compass = null;
+/* gợi ý phím góc nhìn quỹ đạo: hiện khi vào chế độ quỹ đạo, tự ẩn sau ~12 giây */
+let orbitHintUntil = 0,
+  orbitHintT;
+const ORBIT_KEYS = ['main', 'sw', 'ne', 'mtn', 'west'];
+function showOrbitHint() {
+  orbitHintUntil = performance.now() + 12000;
+  clearTimeout(orbitHintT);
+  orbitHintT = setTimeout(walkHint, 12100);
+  walkHint();
+}
 function walkHint() {
   const h = $('walkHint'),
     w = scene && scene.walk;
+  if (w && !w.active) {
+    h.hidden = performance.now() > orbitHintUntil || (bigmap && bigmap.open);
+    if (h.hidden) return;
+    const c = $('hudCmp');
+    h.style.top = c && !c.hidden && c.offsetParent ? Math.round(c.getBoundingClientRect().bottom + 10) + 'px' : '';
+    h.innerHTML =
+      icon('orbit') +
+      '<span>Kéo xoay · chuột phải / Shift + kéo, WASD / mũi tên hoặc kéo hai ngón để di chuyển · lăn chuột phóng to / thu xa · 1–5 bay tới đảo · 0 toàn cảnh · Tab bản đồ (bấm tên đảo để bay tới) · F đi bộ</span>';
+    return;
+  }
   h.hidden = !(w && w.active);
   if (h.hidden) return;
   // ngay dưới la bàn (không che dòng giờ / la bàn)
@@ -165,9 +185,29 @@ function toggleWalk() {
     scene.walk.lock();
     // vào chế độ đi bộ là một thao tác của người dùng -> bật âm thanh để nghe bước chân (trừ khi đã chủ động tắt)
     if (!soundOn && store.get('sunset.sound', '') !== '0') setSound(true);
-  } else $('wPop').hidden = true;
-  walkHint();
+    walkHint();
+  } else {
+    $('wPop').hidden = true;
+    showOrbitHint();
+  }
 }
+/** Bay góc nhìn quỹ đạo tới một đảo (id trong ISLE_NAMES) hoặc 'all' (toàn cảnh); đang đi bộ thì ra quỹ đạo trước */
+function flyIsle(id) {
+  if (!scene || !scene.orbit) return;
+  if (scene.walk.active) toggleWalk();
+  if (!scene.orbit.flyTo(id)) return;
+  const I = scene.orbit.isles.find((q) => q.id == id);
+  toast(icon(id == 'all' ? 'world' : 'map-pin') + '<span>' + (I ? 'Bay tới ' + I.name : 'Toàn cảnh cụm đảo') + '</span>');
+}
+/* phím 1–5: bay tới từng đảo; 0: toàn cảnh cụm đảo */
+addEventListener('keydown', (e) => {
+  if (!scene || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable],[role=slider]')) return;
+  const m = /^(?:Digit|Numpad)([0-5])$/.exec(e.code);
+  if (!m) return;
+  e.preventDefault();
+  flyIsle(m[1] == '0' ? 'all' : ORBIT_KEYS[+m[1] - 1]);
+});
 
 /* Cài đặt đi bộ: tốc độ (0.5×–3×) và độ nhún đầu (0 = tắt), nhớ lựa chọn */
 const wSpeed = $('wSpeed'),
@@ -407,6 +447,7 @@ requestAnimationFrame(() =>
           $('bMap').setAttribute('aria-pressed', open);
           walkHint();
         },
+        onIsle: flyIsle,
       });
       minimap = createMinimap({ root: $('mmap'), store, scene, onOpen: () => bigmap.setOpen(true) });
       $('hudCmp').hidden = false;
@@ -428,6 +469,7 @@ requestAnimationFrame(() =>
       lookSun(false);
       scene.start();
       $('load').remove();
+      showOrbitHint();
     } catch (e) {
       console.error(e);
       $('load').textContent = 'Không khởi tạo được WebGL — vẫn dùng được bảng biểu đồ.';

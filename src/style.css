@@ -179,6 +179,7 @@ select.tg option{background:#141a2e;color:#fff}
 .bm-wrap{position:relative;flex:1;min-height:0}
 .bm-wrap canvas{position:absolute;inset:0;display:block;cursor:grab;touch-action:none}
 .bm-wrap canvas.drag{cursor:grabbing}
+.bm-wrap canvas.isle:not(.drag){cursor:pointer}
 @media (max-width:760px){.bmap{padding:8px}.bm-help{display:none}}
 /* thuỷ triều: dòng dưới đồng hồ + biểu đồ trong bảng */
 .clock .tidenow{display:block;margin-top:2px;color:rgba(160,230,245,.9)}
