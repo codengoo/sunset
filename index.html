@@ -11,7 +11,18 @@
       <div class="load" id="load">Đang dựng bầu trời…</div>
 
       <div class="top">
-        <div class="chips glass" id="chips" role="group" aria-label="Chọn thành phố"></div>
+        <div class="tl">
+          <div class="chips glass" id="chips" role="group" aria-label="Chọn thành phố"></div>
+          <div class="mmap glass" id="mmap" hidden role="region" aria-label="Bản đồ nhỏ (phím M bật/tắt)">
+            <canvas aria-hidden="true"></canvas>
+            <div class="mm-foot">
+              <div class="mm-area" aria-live="polite"></div>
+              <button class="mm-b" data-mm="north" aria-pressed="false" aria-label="Bắc lên trên / xoay theo hướng nhìn"><i data-ic="navigation-north"></i></button>
+              <button class="mm-b" data-mm="out" title="Thu nhỏ" aria-label="Thu nhỏ bản đồ"><i data-ic="minus"></i></button>
+              <button class="mm-b" data-mm="in" title="Phóng to" aria-label="Phóng to bản đồ"><i data-ic="plus"></i></button>
+            </div>
+          </div>
+        </div>
         <div class="clock" aria-hidden="true"><b id="clk">--:--</b><span id="alt"></span></div>
         <div class="hero glass">
           <div class="t" id="lbl"></div>

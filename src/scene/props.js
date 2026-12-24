@@ -238,7 +238,7 @@ export function instanced(model, list, { wind = null, tint = null, shadow = true
 
 /* ---- Các vị trí cố định ---- */
 // cầu gỗ: từ bãi cát ra biển theo hướng -x
-const PIER = { x0: 26, x1: -16, z: -12, w: 2.2, deck: 1.35, plat: 6 };
+export const PIER = { x0: 26, x1: -16, z: -12, w: 2.2, deck: 1.35, plat: 6 };
 
 /** Dựng mọi thứ dùng model; trả về { group, colliders, stats } */
 export function addProps(scene, M, level) {

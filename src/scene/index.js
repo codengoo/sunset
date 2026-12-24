@@ -531,7 +531,13 @@ export function createScene(stage, { onFrame } = {}) {
     },
     setBob: walker.setBob,
     groundAt: walker.groundAt,
+    /** vị trí + hướng nhìn ngang (cho bản đồ nhỏ) */
+    pose() {
+      const d = cam.getWorldDirection(_poseV);
+      return { x: cam.position.x, y: cam.position.y, z: cam.position.z, dx: d.x, dz: d.z };
+    },
   };
+  const _poseV = new THREE.Vector3();
   const info = () => ({
     calls: renderer.info.render.calls,
     tris: renderer.info.render.triangles,
@@ -557,6 +563,7 @@ export function createScene(stage, { onFrame } = {}) {
         return [o.type, o.name, o.parent && o.parent.name, m && m.type, m && m.map && m.map.name, m && m.color && m.color.getHexString(), h.point.toArray().map((v) => +v.toFixed(2))];
       });
   };
+  debug.bake = () => import('./mapdata.js').then((m) => m.bakeMap(1e6).then(() => m.BAKE));
   debug.camDir = () =>
     cam
       .getWorldDirection(new THREE.Vector3())
@@ -574,6 +581,8 @@ export function createScene(stage, { onFrame } = {}) {
     info,
     walk,
     buildPath: (vecAt) => path.build((m) => V3(vecAt(m))),
+    /** bản đồ nhỏ: nạp module dữ liệu khi cần (nướng ảnh nền theo lát) */
+    mapData: () => import('./mapdata.js'),
     clearPath: path.clear,
     renderer,
   };

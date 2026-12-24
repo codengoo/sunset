@@ -10,6 +10,7 @@ import { drawYear, initYearChart, selYear, updRange } from './charts/yearChart.j
 import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
 import { hydrateIcons, icon, setIconLabel } from './ui/icons.js';
 import { initQuality } from './ui/quality.js';
+import { createMinimap } from './ui/minimap.js';
 import { cd, initControls, renderControls, renderDay, renderTime } from './ui/controls.js';
 
 const $ = (id) => document.getElementById(id);
@@ -123,14 +124,15 @@ document.addEventListener('input', (e) => {
 });
 
 /* ---- Góc nhìn thứ nhất (nút "Đi bộ" / phím F) ---- */
-let autoMini = false;
+let autoMini = false,
+  minimap = null;
 function walkHint() {
   const h = $('walkHint'),
     w = scene && scene.walk;
   h.hidden = !(w && w.active);
   if (h.hidden) return;
   h.innerHTML = w.locked
-    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
+    ? icon('walk') + '<span>WASD di chuyển · Shift chạy · Space nhảy · lăn chuột / + − đổi tốc độ · M bản đồ · Esc thoát chuột · F về góc nhìn quỹ đạo</span>'
     : icon('mouse') + '<span>Bấm vào cảnh để nhìn bằng chuột · WASD di chuyển · F về góc nhìn quỹ đạo</span>';
 }
 function toggleWalk() {
@@ -138,6 +140,7 @@ function toggleWalk() {
   const on = scene.walk.set(!scene.walk.active);
   stage.classList.toggle('walking', on);
   $('bWalk').setAttribute('aria-pressed', on);
+  if (minimap) minimap.setWalking(on);
   // gọn bảng điều khiển khi đi bộ (vẫn mở lại được bằng nút thu gọn)
   const mini = $('bot').classList.contains('mini');
   if (on && !mini) {
@@ -217,6 +220,13 @@ addEventListener('keydown', (e) => {
   else if (e.code == 'Minus' || e.code == 'NumpadSubtract') nudgeSpeed(-0.1);
 });
 $('bWalk').onclick = toggleWalk;
+/* phím M: bật/tắt bản đồ nhỏ (chỉ khi đang đi bộ) */
+addEventListener('keydown', (e) => {
+  if (e.code != 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !minimap || !scene || !scene.walk.active) return;
+  if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) return;
+  const on = minimap.toggle();
+  toast(icon('map-pin') + '<span>Bản đồ nhỏ: ' + (on ? 'bật' : 'tắt') + ' (M)</span>');
+});
 addEventListener('keydown', (e) => {
   if (e.code != 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) return;
@@ -366,9 +376,11 @@ requestAnimationFrame(() =>
           quality.frame(n);
           if (dbg) debugFrame(n);
           if (sound && soundOn) sound.update({ ...scene.audioState(), alt: curAlt, play });
+          if (minimap) minimap.frame();
         },
       });
       quality.attach(scene.gpu);
+      minimap = createMinimap({ root: $('mmap'), store, scene });
       scene.walk.on('lock', () => {
         stage.classList.add('locked');
         walkHint();

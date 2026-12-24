@@ -1,0 +1,224 @@
+/* Dữ liệu cho bản đồ nhỏ khi đi bộ: nướng ảnh nền 2D (độ cao tô màu + đường đồng mức + đường, cầu, suối, hầm)
+ * một lần theo từng lát nhỏ (không giật khung hình), danh sách mốc và tên khu vực tại vị trí người đi. */
+import { ISLETS, hAt, isletsAt } from './terrain.js';
+import { DIRT, LH, ROUTES, STONE, STREAM, SUMMIT, TUNNEL as T, pathDist, routeAt } from './route.js';
+import { BRIDGES } from './bridges.js';
+import { MILL } from './stream.js';
+import { PIER } from './props.js';
+import { branchNear, branchPath } from './tunnel.js';
+
+const HW = T.W / 2;
+/** Vùng bản đồ (m) và độ phân giải ảnh nền */
+export const MAP = { x0: -350, x1: 320, z0: -330, z1: 240, ppm: 2 };
+const GS = 1; // lưới độ cao 1m
+
+/** Các mốc (icon Tabler) */
+export const LANDMARKS = [
+  { x: SUMMIT.x, z: SUMMIT.z, ic: 'home', name: 'Chòi đỉnh núi' },
+  { x: LH.x, z: LH.z, ic: 'building-lighthouse', name: 'Hải đăng' },
+  { x: MILL.x, z: MILL.z, ic: 'windmill', name: 'Cối xay nước' },
+  { x: PIER.x1, z: PIER.z, ic: 'anchor', name: 'Cầu tàu' },
+  { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
+  { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
+];
+
+/** Màu theo độ cao (biển xanh theo độ sâu, cát, cỏ, rừng, đá) */
+function colorH(h) {
+  if (h < 0) {
+    const k = Math.min(1, -h / 14);
+    return [52 - 30 * k, 112 - 58 * k, 140 - 60 * k];
+  }
+  const S = [
+    [0, [214, 199, 154]],
+    [1.6, [205, 192, 146]],
+    [2.6, [122, 160, 92]],
+    [14, [98, 140, 74]],
+    [30, [78, 118, 62]],
+    [45, [92, 112, 70]],
+    [60, [128, 124, 104]],
+  ];
+  for (let i = 1; i < S.length; i++)
+    if (h < S[i][0]) {
+      const [ha, ca] = S[i - 1],
+        [hb, cb] = S[i],
+        u = (h - ha) / (hb - ha);
+      return [ca[0] + (cb[0] - ca[0]) * u, ca[1] + (cb[1] - ca[1]) * u, ca[2] + (cb[2] - ca[2]) * u];
+    }
+  return S[S.length - 1][1];
+}
+
+/** Nướng ảnh nền theo lát (mỗi lát ≤ budget ms, nhường khung hình giữa các lát); trả Promise<canvas> */
+export const BAKE = { ms: 0, wall: 0, slices: 0 };
+export function bakeMap(budget = 4) {
+  const tStart = performance.now();
+  const W = Math.round((MAP.x1 - MAP.x0) / GS) + 1,
+    H = Math.round((MAP.z1 - MAP.z0) / GS) + 1,
+    hs = new Float32Array(W * H);
+  let j = 0;
+  const idle = (fn) => setTimeout(fn, 0); // nhường khung hình giữa các lát (~4ms/lát, tổng ~0.3s CPU)
+  return new Promise((done) => {
+    const slice = () => {
+      const t0 = performance.now();
+      BAKE.slices++;
+      while (j < H && performance.now() - t0 < budget) {
+        const z = MAP.z0 + j * GS;
+        for (let i = 0; i < W; i++) {
+          const x = MAP.x0 + i * GS;
+          hs[j * W + i] = hAt(x, z);
+        }
+        j++;
+      }
+      BAKE.ms += performance.now() - t0;
+      if (j < H) return idle(slice);
+      const t1 = performance.now(),
+        cv = paint(hs, W, H);
+      BAKE.paint = performance.now() - t1;
+      BAKE.wall = performance.now() - tStart;
+      done(cv);
+    };
+    idle(slice);
+  });
+}
+
+function paint(hs, W, H) {
+  /* 1) ảnh độ cao 1px/m: màu + đổ bóng địa hình (sáng từ tây bắc) + đường đồng mức */
+  const raw = document.createElement('canvas');
+  raw.width = W;
+  raw.height = H;
+  const rc = raw.getContext('2d'),
+    img = rc.createImageData(W, H),
+    d = img.data;
+  const at = (i, j) => hs[Math.min(H - 1, Math.max(0, j)) * W + Math.min(W - 1, Math.max(0, i))];
+  for (let j = 0; j < H; j++)
+    for (let i = 0; i < W; i++) {
+      const h = at(i, j),
+        c = colorH(h),
+        o = (j * W + i) * 4;
+      let k = 1;
+      if (h > 0) {
+        const gx = at(i + 1, j) - at(i - 1, j),
+          gz = at(i, j + 1) - at(i, j - 1);
+        k = Math.max(0.55, Math.min(1.25, 1 + (-gx - gz) * 0.06)); // dốc quay về tây bắc sáng hơn
+      }
+      // đường đồng mức mỗi 5m (đậm hơn mỗi 25m), viền bờ biển
+      let line = 0;
+      if (h > 0.2) {
+        const e = Math.floor(h / 5);
+        if (e != Math.floor(at(i + 1, j) / 5) || e != Math.floor(at(i, j + 1) / 5)) line = Math.floor(h / 25) != Math.floor(Math.max(at(i + 1, j), at(i, j + 1)) / 25) ? 0.32 : 0.16;
+      }
+      if ((h > 0) != (at(i + 1, j) > 0) || (h > 0) != (at(i, j + 1) > 0)) line = 0.5;
+      for (let q = 0; q < 3; q++) d[o + q] = Math.min(255, c[q] * k + (255 - c[q] * k) * line);
+      d[o + 3] = 255;
+    }
+  rc.putImageData(img, 0, 0);
+  /* 2) phóng lên ppm px/m rồi vẽ vector (đường, cầu, suối, hầm) */
+  const P = MAP.ppm,
+    cv = document.createElement('canvas');
+  cv.width = W * P;
+  cv.height = H * P;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = true;
+  c.drawImage(raw, 0, 0, cv.width, cv.height);
+  c.setTransform(P, 0, 0, P, -MAP.x0 * P, -MAP.z0 * P); // từ đây vẽ theo mét thế giới
+  c.lineCap = c.lineJoin = 'round';
+  const poly = (pts, step = 1) => {
+    c.beginPath();
+    for (let i = 0; i < pts.length; i += step) i ? c.lineTo(pts[i].x, pts[i].z) : c.moveTo(pts[i].x, pts[i].z);
+    const l = pts[pts.length - 1];
+    c.lineTo(l.x, l.z);
+  };
+  const stroke = (col, w, dash = null) => {
+    c.setLineDash(dash || []);
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+  };
+  // suối
+  for (const R of ROUTES.filter((r) => r.type == STREAM)) {
+    poly(R.pts, 4);
+    stroke('rgba(20,60,90,.55)', R.width + 0.9);
+    stroke('#6cc0e6', R.width);
+  }
+  // đường đất / đường đá (viền tối mảnh cho rõ trên nền cỏ)
+  for (const R of ROUTES.filter((r) => r.type == DIRT || r.type == STONE)) {
+    poly(R.pts, 4);
+    const w = Math.max(2, R.width);
+    stroke('rgba(40,30,20,.35)', w + 0.8);
+    stroke(R.type == DIRT ? '#c9a06a' : '#d9d3c6', w);
+  }
+  // rãnh hở hai đầu hầm chính (lát đá)
+  const line = (ax, az, bx, bz) => {
+    c.beginPath();
+    c.moveTo(ax, az);
+    c.lineTo(bx, bz);
+  };
+  for (const [a, b] of [
+    [T.s0, T.sP1],
+    [T.sP2, T.sEnd],
+  ]) {
+    line(SUMMIT.x + a, SUMMIT.z, SUMMIT.x + b, SUMMIT.z);
+    stroke('rgba(40,30,20,.4)', T.W + 1.4);
+    stroke('#d9d3c6', T.W);
+  }
+  // hầm ngầm: nét đứt (hầm chính + nhánh tới hải đăng)
+  line(SUMMIT.x + T.sP1, SUMMIT.z, SUMMIT.x + T.sP2, SUMMIT.z);
+  stroke('rgba(20,16,12,.55)', T.W + 0.6);
+  line(SUMMIT.x + T.sP1, SUMMIT.z, SUMMIT.x + T.sP2, SUMMIT.z);
+  stroke('#f2e6c8', 1.3, [3.2, 2.4]);
+  poly(branchPath.pts, 4);
+  stroke('rgba(20,16,12,.55)', T.W + 0.6);
+  poly(branchPath.pts, 4);
+  stroke('#f2e6c8', 1.3, [3.2, 2.4]);
+  // cầu gỗ dài
+  for (const B of BRIDGES) {
+    line(B.A.x, B.A.z, B.B.x, B.B.z);
+    stroke('rgba(30,20,12,.6)', 3.6);
+    stroke('#a57a4e', 2.6);
+  }
+  // cầu tàu
+  line(PIER.x0, PIER.z, PIER.x1, PIER.z);
+  stroke('rgba(30,20,12,.6)', PIER.w + 0.9);
+  stroke('#a57a4e', PIER.w);
+  // chân hải đăng, chòi, nhà cối xay
+  c.setLineDash([]);
+  c.fillStyle = '#f4f1ea';
+  c.beginPath();
+  c.arc(LH.x, LH.z, LH.R0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#9a7a55';
+  c.fillRect(SUMMIT.x - 2.6, SUMMIT.z - 2.6, 5.2, 5.2);
+  c.fillRect(MILL.x - MILL.w / 2, MILL.z - MILL.l / 2, MILL.w, MILL.l);
+  return cv;
+}
+
+/** Tên khu vực tại chỗ đứng (x, z, cao độ chân) */
+export function areaAt(x, z, feet) {
+  const dl = Math.hypot(x - LH.x, z - LH.z);
+  if (dl < LH.R0 + 0.2) return feet > LH.yt - 0.6 ? 'Đỉnh hải đăng' : feet < LH.yb + 1 ? 'Tầng hầm hải đăng' : 'Trong hải đăng';
+  const g = hAt(x, z),
+    s = x - SUMMIT.x,
+    lat = Math.abs(z - SUMMIT.z);
+  if (lat < HW + 0.4) {
+    if (s > T.sP1 && s < T.sP2 && feet < g - 1.5) return 'Trong hầm';
+    if ((s > T.s0 && s <= T.sP1) || (s >= T.sP2 && s < T.sEnd)) return 'Lối vào hầm';
+  }
+  const q = branchNear(x, z);
+  if (q && Math.abs(q.lat) < HW + 0.4 && feet < g - 1.5) return 'Hầm nhánh tới hải đăng';
+  for (const B of BRIDGES) {
+    const t = (x - B.A.x) * B.ux + (z - B.A.z) * B.uz,
+      l = Math.abs((x - B.A.x) * B.uz - (z - B.A.z) * B.ux);
+    if (t > 0 && t < B.L && l < 2 && feet > g + 0.3) return 'Trên cầu';
+  }
+  if (x < PIER.x0 + 0.5 && x > PIER.x1 - PIER.plat && Math.abs(z - PIER.z) < PIER.plat / 2 + 0.5 && feet > g + 0.3) return 'Cầu tàu';
+  if (dl < 14) return 'Hải đăng';
+  if (Math.hypot(x - MILL.x, z - MILL.z) < 10) return 'Cối xay nước';
+  if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
+  if (x < -20 && isletsAt(x, z) > -0.5) {
+    const I = ISLETS.slice(0, 2).sort((a, b) => Math.hypot(x - a.x, z - a.z) - Math.hypot(x - b.x, z - b.z))[0];
+    return I === ISLETS[0] ? 'Đảo nhỏ tây nam' : 'Đảo lớn tây bắc';
+  }
+  const R = routeAt(x, z);
+  if (R && pathDist(x, z) < R.width / 2 + 1.2) return R.type == STREAM ? 'Bên suối' : R.type == DIRT ? 'Đường mòn' : 'Đường đá';
+  if (g < 2.4) return g < 0.2 ? 'Dưới nước' : 'Bãi biển';
+  return 'Đảo chính';
+}

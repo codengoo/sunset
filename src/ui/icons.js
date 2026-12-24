@@ -24,6 +24,14 @@ import walk from '@tabler/icons/outline/walk.svg?raw';
 import mouse from '@tabler/icons/outline/mouse.svg?raw';
 import settings from '@tabler/icons/outline/settings.svg?raw';
 import gauge from '@tabler/icons/outline/gauge.svg?raw';
+import home from '@tabler/icons/outline/home.svg?raw';
+import buildingLighthouse from '@tabler/icons/outline/building-lighthouse.svg?raw';
+import windmill from '@tabler/icons/outline/windmill.svg?raw';
+import buildingTunnel from '@tabler/icons/outline/building-tunnel.svg?raw';
+import anchor from '@tabler/icons/outline/anchor.svg?raw';
+import plus from '@tabler/icons/outline/plus.svg?raw';
+import minus from '@tabler/icons/outline/minus.svg?raw';
+import navigationNorth from '@tabler/icons/outline/navigation-north.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -51,7 +59,19 @@ const RAW = {
   'mouse': mouse,
   'settings': settings,
   'gauge': gauge,
+  'home': home,
+  'building-lighthouse': buildingLighthouse,
+  'windmill': windmill,
+  'building-tunnel': buildingTunnel,
+  'anchor': anchor,
+  'plus': plus,
+  'minus': minus,
+  'navigation-north': navigationNorth,
 };
+/** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
+export function rawIcon(name) {
+  return icon(name).replace(' class="ic"', '');
+}
 const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
 const CACHE = {};
 /** Chuỗi SVG của icon (cỡ theo CSS .ic = 1.15em, nét 1.8) */
