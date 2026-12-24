@@ -25,6 +25,7 @@ export const BARN_MODELS = [
   'bench_vice_01',
   'cross_pein_hammer',
   'handsaw_wood',
+  'lightbulb_01',
 ];
 
 const HL = BARN.L / 2,
@@ -38,6 +39,56 @@ const HL = BARN.L / 2,
   OVG = 0.38, // mái chìa ở đầu hồi
   T = 0.06, // dày vách ván
   DOOR_A = (158 * Math.PI) / 180; // góc mở cánh cửa
+/* ---- ánh sáng trong kho: chỉ tác động lên bề mặt bên trong nhà (vật liệu của kho), không rò ra ngoài ----
+ * ánh trời hắt vào từ cửa lớn (mạnh gần cửa, nhạt dần vào trong), ánh xuống từ các tấm lấy sáng, ánh dội nhẹ khắp phòng,
+ * và bóng đèn treo (tính trong shader: suy giảm 1/d², chỉ mặt hướng về đèn). Nhân AO của texture. */
+const FILL = {
+  uBarnO: { value: new THREE.Vector3() },
+  uDay: { value: 1 },
+  uBulb: { value: 0.6 },
+  uBulbP: { value: new THREE.Vector3() },
+};
+function barnFill(mat) {
+  const prev = mat.onBeforeCompile,
+    prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    Object.assign(sh.uniforms, FILL);
+    sh.vertexShader =
+      'varying vec3 vBW;\n' +
+      sh.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+{vec4 bw=vec4(transformed,1.);
+#ifdef USE_INSTANCING
+bw=instanceMatrix*bw;
+#endif
+vBW=(modelMatrix*bw).xyz;}`,
+      );
+    sh.fragmentShader =
+      'varying vec3 vBW;uniform vec3 uBarnO;uniform float uDay;uniform float uBulb;uniform vec3 uBulbP;\n' +
+      sh.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+{vec3 lp=vBW-uBarnO;
+ float ins=step(abs(lp.x),4.455)*step(abs(lp.z),3.205)*step(-.3,lp.y);
+ if(ins>0.){
+  vec3 wn=inverseTransformDirection(normal,viewMatrix);
+  float door=exp(-(lp.x+4.5)/2.3)*(1.-.55*smoothstep(1.2,3.,abs(lp.z)));
+  float sky=exp(-pow(lp.x+1.77,2.)/1.3)+exp(-pow(lp.x,2.)/1.3)+exp(-pow(lp.x-1.79,2.)/1.3);
+  sky*=.45+.55*(1.-smoothstep(0.,4.8,lp.y));
+  float up=.75+.25*wn.y; // trần, mặt dưới xà nhận ít hơn sàn
+  vec3 dayC=vec3(.78,.84,.95)*(.38+1.05*door+.5*sky)*up*uDay;
+  vec3 Lb=uBulbP-vBW;float d2=dot(Lb,Lb);
+  float nl=max(dot(wn,Lb*inversesqrt(d2)),0.)*.8+.2;
+  vec3 bulbC=vec3(1.,.72,.42)*uBulb*nl/(d2+.25);
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*(dayC*.42+bulbC*.55);
+ }}`,
+      );
+  };
+  mat.customProgramCacheKey = () => prevKey + '_bfill';
+  return mat;
+}
 /** Mặt trên tôn tại |z| (tọa độ cục bộ, gốc ở mặt sàn) */
 const roofY = (az) => WH + ROOF0 + (HW - az) * TAN;
 
@@ -448,6 +499,7 @@ export function addBarn(scene) {
   stoneMat.color.setRGB(1.25, 1.22, 1.16);
   roofMat.color.setRGB(1.05, 0.95, 0.9);
   ironMat.color.setRGB(0.7, 0.62, 0.55);
+  for (const m of [sidingMat, timberMat, floorMat, stoneMat, ironMat]) barnFill(m);
   const merge = (arr) => mergeGeometries(arr.map((g) => (g.index ? g.toNonIndexed() : g)));
   for (const [arr, mat, name] of [
     [siding, sidingMat, 'barn-siding'],
@@ -474,12 +526,24 @@ export function addBarn(scene) {
   {
     const sackMat = matte(pbrMat('burlap_fabric061', S, 1), { sat: 0.5, k: 1, rough: 0.95, env: 0.25, tint: [1.2, 1.0, 0.72] });
     sackMat.color.setRGB(1.35, 1.12, 0.8);
+    barnFill(sackMat);
     const gs = SACKS.map((s) => sackGeo(s.lie, K).rotateY(s.ry).translate(s.x, s.y, s.z));
     const m = new THREE.Mesh(merge(gs), sackMat);
     m.name = 'barn-sacks';
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   }
+  /* bóng đèn treo dưới quá giang giữa nhà: dây điện + đui (model bóng Lightbulb 01 thêm khi nạp xong) */
+  const BULB = new THREE.Vector3(0.0, WH - 0.78, 0.55);
+  {
+    const cordMat = new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 0.7, metalness: 0 });
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.62, 5).translate(BULB.x, WH - 0.07 - 0.31, BULB.z), cordMat);
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.07, 10).translate(BULB.x, BULB.y + 0.085, BULB.z), cordMat);
+    group.add(cord, sock);
+  }
+  group.updateMatrixWorld(true);
+  FILL.uBarnO.value.copy(group.position);
+  FILL.uBulbP.value.copy(BULB).add(group.position);
   scene.add(group);
 
   /* va chạm (tọa độ thế giới) */
@@ -521,9 +585,11 @@ export function addBarn(scene) {
       // dựng đứng (trục dài nhất thành trục đứng) hoặc đặt nằm (trục dài nhất nằm ngang)
       const inner = new THREE.Group();
       for (const p of mdl.parts) {
-        const m = new THREE.Mesh(p.geo, p.mat);
+        // vật liệu riêng cho kho (model dùng chung với nơi khác) + ánh sáng trong kho
+        const mat = barnFill(p.mat.clone());
+        if (mat.envMapIntensity != null) mat.envMapIntensity = 0.45;
+        const m = new THREE.Mesh(p.geo, mat);
         m.castShadow = m.receiveShadow = true;
-        if (p.mat.envMapIntensity != null) p.mat.envMapIntensity = 0.45;
         inner.add(m);
       }
       const sz = mdl.size,
@@ -567,6 +633,24 @@ export function addBarn(scene) {
         tops[L.id + '_top'] = H;
       }
     }
+    // bóng đèn: thủy tinh + dây tóc phát sáng ấm (đèn thật tính trong barnFill)
+    const bm = M.lightbulb_01;
+    if (bm) {
+      const g = new THREE.Group();
+      for (const p of bm.parts) {
+        const mat = p.mat.clone();
+        if (mat.emissive) {
+          mat.emissive.setRGB(1, 0.62, 0.3);
+          mat.emissiveIntensity = 0.9;
+        }
+        g.add(new THREE.Mesh(p.geo, mat));
+      }
+      const k = 0.11 / Math.max(bm.size.y, 1e-3);
+      g.scale.setScalar(k);
+      g.rotation.x = Math.PI; // đui ở trên
+      g.position.set(BULB.x, BULB.y + 0.06, BULB.z);
+      group.add(g);
+    }
   }
 
   return {
@@ -574,5 +658,10 @@ export function addBarn(scene) {
     colliders: { segs, circles },
     zone,
     addModels,
+    /** day: 0..1 (ánh trời hắt vào), đèn sáng rõ hơn khi tối */
+    setDay(day) {
+      FILL.uDay.value = day;
+      FILL.uBulb.value = 0.55 + 1.4 * (1 - day);
+    },
   };
 }

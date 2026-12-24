@@ -123,42 +123,48 @@ function leaf(c, x, y, L, rot) {
   c.stroke();
   c.restore();
 }
-/** Bảng màu đỏ thẫm của đào bích (mỗi bông một tông) */
+/** Bảng màu đỏ thắm của đào bích: mỗi bông một tông, từ đỏ son tới đỏ thẫm, vài bông ngả hồng đỏ */
 const TONES = [
-  [200, 16, 38],
-  [186, 10, 32],
-  [214, 28, 48],
-  [176, 12, 30],
-  [222, 40, 60],
+  [206, 18, 40],
+  [190, 12, 34],
+  [218, 30, 52],
+  [178, 10, 30],
+  [228, 46, 66],
+  [236, 66, 84],
 ];
 const tone = () => TONES[Math.floor(Math.random() * TONES.length)];
 let ATLAS = null,
   PETAL = null,
   LITTER = null;
-/** Atlas 2x2: 3 chùm hoa + 1 chùm có nụ và lá non */
+/** Atlas 4x2 ô dọc (256x512): mỗi ô là một chùm hoa xếp dọc theo trục giữa (thẻ đặt dọc theo cành nên hoa
+ * nằm dọc cành), ô 6-7 có thêm nụ và lá non xanh */
 function atlas() {
   if (ATLAS) return ATLAS;
   ATLAS = tex(1024, 1024, (c) => {
-    for (let k = 0; k < 4; k++) {
-      const ox = (k % 2) * 512 + 256,
-        oy = Math.floor(k / 2) * 512 + 256;
+    for (let k = 0; k < 8; k++) {
+      const ox = (k % 4) * 256 + 128,
+        oy0 = Math.floor(k / 4) * 512,
+        leafy = k >= 6;
+      c.save();
+      c.beginPath();
+      c.rect(ox - 128, oy0, 256, 512);
+      c.clip();
       const items = [];
-      const n = k == 3 ? 5 : 7 + k;
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2,
-          r = Math.sqrt(Math.random()) * 150;
-        items.push({ x: ox + Math.cos(a) * r, y: oy + Math.sin(a) * r * 0.85, R: 62 + Math.random() * 34, o: Math.random() < 0.18 ? 0.55 : 1 });
+      // hoa nở dọc trục, so le hai bên, khoảng trống ngẫu nhiên
+      let y = oy0 + 46 + Math.random() * 30;
+      while (y < oy0 + 470) {
+        const R = 36 + Math.random() * 22,
+          side = Math.random() < 0.5 ? -1 : 1;
+        if (Math.random() < 0.86) items.push({ x: ox + side * Math.random() * 46, y, R, o: Math.random() < 0.15 ? 0.6 : 1 });
+        if (Math.random() < 0.35) items.push({ x: ox - side * (20 + Math.random() * 40), y: y + R * 0.5, R: R * 0.85, o: 1 });
+        y += R * (0.8 + Math.random() * 0.55);
       }
-      if (k == 3) {
-        for (let i = 0; i < 3; i++) leaf(c, ox + (Math.random() - 0.5) * 220, oy + 60 + Math.random() * 120, 120 + Math.random() * 50, (Math.random() - 0.5) * 2.2);
-      }
-      // nụ ở rìa chùm
-      for (let i = 0; i < (k == 3 ? 6 : 3); i++) {
-        const a = Math.random() * Math.PI * 2;
-        bud(c, ox + Math.cos(a) * 190, oy + Math.sin(a) * 170, 22 + Math.random() * 10, a + Math.PI / 2);
-      }
+      if (leafy) for (let i = 0; i < 3; i++) leaf(c, ox + (Math.random() - 0.5) * 60, oy0 + 120 + Math.random() * 300, 90 + Math.random() * 40, (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.7));
+      // nụ (đầu chùm + xen giữa)
+      for (let i = 0; i < (leafy ? 5 : 2); i++) bud(c, ox + (Math.random() - 0.5) * 80, oy0 + 30 + Math.random() * 450, 15 + Math.random() * 7, (Math.random() - 0.5) * 1.5);
       items.sort((p, q) => p.R - q.R);
       for (const f of items) flower(c, f.x, f.y, f.R, Math.random() * 6.28, f.o, tone());
+      c.restore();
     }
   });
   return ATLAS;
@@ -189,7 +195,7 @@ function petalTex() {
 function litterTex() {
   if (LITTER) return LITTER;
   LITTER = tex(512, 512, (c) => {
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 220; i++) {
       const a = Math.random() * Math.PI * 2,
         r = Math.pow(Math.random(), 0.7) * 230,
         x = 256 + Math.cos(a) * r,
@@ -310,193 +316,191 @@ function tube(pts, rads, seg, gnarl, K, out) {
   out.push(g);
 }
 
-/** Dựng một cây: trả về { bark: geo, cards: geo, tips: [Vector3] (điểm có hoa, cho cánh rơi), H } */
-function buildTree(seed, nCards) {
+/** Dựng một cây cao 4-6m: thân xù xì cong rõ, 3-4 cành chính xòe rộng và thưa, cành nhỏ khẳng khiu;
+ * hoa thành chùm dọc theo cành (thẻ đặt dọc theo cành, hai thẻ chéo nhau). Mỗi hạt giống một dáng.
+ * Trả về { bark, cards, tips (điểm có hoa, cho cánh rơi), H, R (bán kính tán) } */
+function buildTree(seed, low) {
   const K = rngKit(mulberry32(seed));
-  const S = K.r(0.88, 1.12);
+  const S = K.r(0.85, 1.15); // tỉ lệ chung (cây cao 4-6m)
+  const spread = K.r(0.85, 1.25); // độ xòe
   const branches = [];
   const up = new THREE.Vector3(0, 1, 0);
   const _d = new THREE.Vector3();
-  /** mọc một cành: đường gấp khúc uốn lượn (ngẫu nhiên + hướng sáng lên trên + cành nhỏ hơi rủ) */
-  function grow(p0, dir, len, r0, r1, depth) {
-    const step = depth == 0 ? 0.1 : depth == 1 ? 0.12 : 0.08,
+  /** mọc một cành: đường gấp khúc uốn lượn (nhiễu hướng có quán tính + hướng sáng + cành dài hơi rủ) */
+  function grow(p0, dir, len, r0, r1, depth, o = {}) {
+    const step = [0.12, 0.14, 0.1, 0.07][depth],
       n = Math.max(3, Math.round(len / step)),
       pts = [p0.clone()],
       rads = [r0],
       d = dir.clone().normalize(),
-      wig = [0.22, 0.2, 0.26, 0.3][depth],
-      trop = [0.06, 0.05, 0.035, 0.02][depth],
-      droop = [0, 0.0, 0.02, 0.035][depth];
+      wig = o.wig ?? [0.34, 0.22, 0.26, 0.3][depth],
+      trop = o.trop ?? [0.05, 0.028, 0.03, 0.025][depth],
+      droop = o.droop ?? [0, 0.012, 0.025, 0.02][depth];
     let p = p0.clone();
-    // uốn theo một đường cong mượt: nhiễu hướng có quán tính
     const turn = new THREE.Vector3();
     for (let i = 1; i <= n; i++) {
-      turn.multiplyScalar(0.6).add(_d.set(K.r(-1, 1), K.r(-1, 1), K.r(-1, 1)).multiplyScalar(wig * 0.5));
+      turn.multiplyScalar(0.72).add(_d.set(K.r(-1, 1), K.r(-0.6, 0.6), K.r(-1, 1)).multiplyScalar(wig * 0.42));
       d.add(turn).addScaledVector(up, trop).addScaledVector(up, -droop * (i / n)).normalize();
       p = p.clone().addScaledVector(d, len / n);
       pts.push(p);
-      const t = i / n;
-      rads.push(r0 + (r1 - r0) * Math.pow(t, 0.8));
+      rads.push(r0 + (r1 - r0) * Math.pow(i / n, 0.75));
     }
-    const B = { pts, rads, depth };
+    const B = { pts, rads, depth, len };
     branches.push(B);
     return B;
   }
-  const radAt = (B, t) => {
-    const f = t * (B.rads.length - 1),
-      i = Math.floor(f);
-    return B.rads[Math.min(i, B.rads.length - 1)];
-  };
+  const radAt = (B, t) => B.rads[Math.min(B.rads.length - 1, Math.floor(t * (B.rads.length - 1)))];
   const ptAt = (B, t) => B.pts[Math.round(t * (B.pts.length - 1))];
   const dirAt = (B, t) => {
     const i = Math.max(1, Math.round(t * (B.pts.length - 1)));
     return _d.subVectors(B.pts[i], B.pts[i - 1]).normalize().clone();
   };
-  /** cành con mọc lệch góc so với cành mẹ */
+  /** hướng cành con: lệch góc ang so với cành mẹ, quay az quanh cành mẹ */
   const childDir = (pd, ang, az) => {
     const a = new THREE.Vector3(1, 0, 0);
     if (Math.abs(pd.x) > 0.9) a.set(0, 0, 1);
     const n1 = a.cross(pd).normalize(),
       n2 = pd.clone().cross(n1);
-    return pd
-      .clone()
-      .multiplyScalar(Math.cos(ang))
-      .addScaledVector(n1, Math.sin(ang) * Math.cos(az))
-      .addScaledVector(n2, Math.sin(ang) * Math.sin(az))
-      .normalize();
+    return pd.clone().multiplyScalar(Math.cos(ang)).addScaledVector(n1, Math.sin(ang) * Math.cos(az)).addScaledVector(n2, Math.sin(ang) * Math.sin(az)).normalize();
   };
-  // thân: thấp, nghiêng nhẹ, xoắn u nần
-  const lean = new THREE.Vector3(K.r(-0.25, 0.25), 1, K.r(-0.25, 0.25));
-  const trunk = grow(new THREE.Vector3(0, -0.25, 0), lean, K.r(1.05, 1.45) * S, K.r(0.15, 0.19) * S, K.r(0.09, 0.11) * S, 0);
-  // cành chính: 3-5 cành xòe từ ngọn thân
-  const nL = K.i(3, 5),
+  // thân: nghiêng + cong chữ S (nhiễu hướng mạnh), chân bạnh
+  const la = K.r(0, 6.28),
+    lean = K.r(0.12, 0.45);
+  const trunk = grow(new THREE.Vector3(0, -0.25, 0), new THREE.Vector3(Math.cos(la) * lean, 1, Math.sin(la) * lean), K.r(1.5, 2.2) * S, K.r(0.17, 0.23) * S, K.r(0.1, 0.13) * S, 0, { trop: 0.035 });
+  // cành chính: 3-4 cành từ phần trên thân, xòe rộng (40-68° so với phương đứng), dài, ngọn hơi vươn lên
+  const nL = K.i(3, 4),
     az0 = K.r(0, 6.28);
   for (let i = 0; i < nL; i++) {
-    const t = i == 0 ? 1 : K.r(0.62, 0.96),
-      az = az0 + (i / nL) * Math.PI * 2 + K.r(-0.4, 0.4),
-      d = new THREE.Vector3(Math.cos(az) * K.r(0.55, 0.95), 1, Math.sin(az) * K.r(0.55, 0.95)),
-      r = radAt(trunk, t) * K.r(0.62, 0.8),
-      L1 = grow(ptAt(trunk, t), d, K.r(1.3, 1.9) * S, r, r * 0.35, 1);
-    // cành cấp 2
-    const n2 = K.i(3, 5);
+    const t = i == 0 ? 1 : K.r(0.62, 0.95),
+      az = az0 + (i / nL) * Math.PI * 2 + K.r(-0.45, 0.45),
+      el = K.r(0.7, 1.18) * spread,
+      d = new THREE.Vector3(Math.cos(az) * Math.sin(el), Math.cos(el), Math.sin(az) * Math.sin(el)),
+      r = radAt(trunk, t) * K.r(0.62, 0.78),
+      L1 = grow(ptAt(trunk, t), d, K.r(2.3, 3.3) * S, r, 0.028, 1, { trop: K.r(0.02, 0.04) });
+    // cành cấp 2: thưa, dài, mảnh
+    const n2 = K.i(4, 6);
     for (let j = 0; j < n2; j++) {
-      const t2 = K.r(0.25, 1),
-        pd = dirAt(L1, t2),
-        r2 = radAt(L1, t2) * K.r(0.55, 0.75),
-        L2 = grow(ptAt(L1, t2), childDir(pd, K.r(0.45, 0.95), K.r(0, 6.28)), K.r(0.6, 1.1) * S * (1.2 - t2 * 0.4), r2, Math.max(0.008, r2 * 0.3), 2);
-      // cành tăm (mang hoa)
-      const n3 = K.i(3, 6);
+      const t2 = K.r(0.18, 0.97),
+        r2 = Math.max(0.012, radAt(L1, t2) * K.r(0.5, 0.66)),
+        L2 = grow(ptAt(L1, t2), childDir(dirAt(L1, t2), K.r(0.45, 1.0), K.r(0, 6.28)), K.r(0.9, 1.7) * S * (1.15 - t2 * 0.45), r2, 0.006, 2);
+      // cành tăm khẳng khiu (mang hoa)
+      const n3 = K.i(5, 8);
       for (let k = 0; k < n3; k++) {
-        const t3 = K.r(0.2, 1),
-          r3 = Math.max(0.006, radAt(L2, t3) * 0.6);
-        grow(ptAt(L2, t3), childDir(dirAt(L2, t3), K.r(0.5, 1.1), K.r(0, 6.28)), K.r(0.25, 0.55) * S, r3, 0.004, 3);
+        const t3 = K.r(0.12, 1);
+        grow(ptAt(L2, t3), childDir(dirAt(L2, t3), K.r(0.45, 1.05), K.r(0, 6.28)), K.r(0.3, 0.75) * S, Math.max(0.0055, radAt(L2, t3) * 0.6), 0.0025, 3);
       }
+    }
+    // cành tăm mọc thẳng trên nửa ngoài cành chính
+    for (let k = 0, n = K.i(3, 5); k < n; k++) {
+      const t3 = K.r(0.45, 1);
+      grow(ptAt(L1, t3), childDir(dirAt(L1, t3), K.r(0.5, 1.1), K.r(0, 6.28)), K.r(0.3, 0.6) * S, 0.007, 0.0025, 3);
     }
   }
   // hình học vỏ
   const parts = [];
   const gnarlTrunk = (a, t, l, ph) => {
-    // u nần + chân bạnh rễ ở gốc
-    const flare = 1 + 0.75 * Math.exp(-(t * 1.3) / 0.12) * (0.75 + 0.25 * Math.sin(a * 5 + ph));
-    return flare * (1 + 0.1 * Math.sin(a * 3 + l * 5 + ph) + 0.06 * Math.sin(a * 7 - l * 11 + ph * 2) + 0.05 * Math.sin(l * 23 + ph));
+    const flare = 1 + 0.8 * Math.exp(-(t * 1.6) / 0.1) * (0.72 + 0.28 * Math.sin(a * 5 + ph));
+    return flare * (1 + 0.12 * Math.sin(a * 3 + l * 4 + ph) + 0.07 * Math.sin(a * 7 - l * 11 + ph * 2) + 0.06 * Math.sin(l * 19 + ph) + 0.04 * Math.sin(a * 13 + l * 31));
   };
-  const gnarlLimb = (a, t, l, ph) => 1 + 0.07 * Math.sin(a * 3 + l * 7 + ph) + 0.04 * Math.sin(a * 5 - l * 13);
-  let H = 0;
+  const gnarlLimb = (a, t, l, ph) => 1 + 0.08 * Math.sin(a * 3 + l * 6 + ph) + 0.05 * Math.sin(a * 5 - l * 13) + 0.04 * Math.sin(l * 23 + ph);
+  let H = 0,
+    R = 0;
   for (const B of branches) {
-    const seg = B.depth == 0 ? 14 : B.depth == 1 ? 9 : B.depth == 2 ? 6 : 4;
+    const seg = [14, 9, 5, 3][B.depth];
     tube(B.pts, B.rads, seg, B.depth == 0 ? gnarlTrunk : B.depth == 1 ? gnarlLimb : null, K, parts);
-    for (const p of B.pts) H = Math.max(H, p.y);
-  }
-  const bark = mergeGeometries(parts);
-  // điểm đặt hoa: dọc cành cấp 2 (phần ngoài) và cành tăm
-  const cand = [];
-  for (const B of branches) {
-    if (B.depth < 2) continue;
-    const n = B.pts.length;
-    for (let i = 1; i < n; i++) {
-      const t = i / (n - 1);
-      if (B.depth == 2 && t < 0.35) continue;
-      cand.push({ p: B.pts[i], r: B.rads[i], w: B.depth == 3 ? 1 : 0.6 });
+    for (const p of B.pts) {
+      H = Math.max(H, p.y);
+      R = Math.max(R, Math.hypot(p.x, p.z));
     }
   }
-  // thẻ hoa: quad đặt sát cành, hướng ngẫu nhiên lệch ra ngoài tán
+  const bark = mergeGeometries(parts);
+  // chùm hoa dọc cành: thẻ (dài theo cành) cách quãng không đều; cành tăm dày nhất, cành cấp 2 phía ngoài, ít trên cành chính
   const pos = [],
     nor = [],
     uvs = [],
     col = [],
     tips = [];
-  const cc = new THREE.Vector3(0, H * 0.62, 0),
-    nrm = new THREE.Vector3(),
-    tx = new THREE.Vector3(),
-    ty = new THREE.Vector3(),
-    o = new THREE.Vector3();
-  for (let i = 0; i < nCards; i++) {
-    const c = cand[Math.floor(K.rng() * cand.length)];
-    if (c.w < 1 && K.rng() > c.w) {
-      i--;
-      continue;
-    }
-    o.set(K.r(-1, 1), K.r(-1, 1), K.r(-1, 1)).multiplyScalar(0.09).add(c.p);
-    nrm.subVectors(o, cc).normalize().multiplyScalar(0.8).add(new THREE.Vector3(K.r(-1, 1), K.r(-0.6, 1), K.r(-1, 1))).normalize();
-    tx.set(0, 1, 0).cross(nrm);
-    if (tx.lengthSq() < 1e-4) tx.set(1, 0, 0);
-    tx.normalize();
-    ty.crossVectors(nrm, tx);
-    const rot = K.r(0, 6.28),
-      cs = Math.cos(rot),
-      sn = Math.sin(rot),
-      s = K.r(0.13, 0.24) * S,
-      a = tx.clone().multiplyScalar(cs).addScaledVector(ty, sn).multiplyScalar(s),
-      b = ty.clone().multiplyScalar(cs).addScaledVector(tx, -sn).multiplyScalar(s);
-    const cell = K.rng() < 0.12 ? 3 : Math.floor(K.rng() * 3),
-      u0 = (cell % 2) * 0.5,
-      v0 = 0.5 - Math.floor(cell / 2) * 0.5; // canvas trên -> v cao (flipY)
+  const cc = new THREE.Vector3(0, H * 0.6, 0),
+    tg = new THREE.Vector3(),
+    ax = new THREE.Vector3(),
+    nr = new THREE.Vector3(),
+    o = new THREE.Vector3(),
+    tmp = new THREE.Vector3();
+  const card = (c, t, ang, L, W, cell, colr) => {
+    // trục dọc thẻ = hướng cành; trục ngang quay quanh cành
+    ax.set(K.r(-1, 1), K.r(-1, 1), K.r(-1, 1)).cross(t).normalize();
+    ax.applyAxisAngle(t, ang);
+    nr.crossVectors(ax, t).normalize();
+    // pháp tuyến chiếu sáng: lệch ra ngoài tán
+    tmp.subVectors(c, cc).normalize();
+    if (nr.dot(tmp) < 0) nr.negate();
+    const u0 = (cell % 4) * 0.25,
+      v0 = cell < 4 ? 0.5 : 0;
     const P = [
       [-1, -1],
       [1, -1],
       [1, 1],
       [-1, 1],
-    ].map(([x, y]) => o.clone().addScaledVector(a, x).addScaledVector(b, y));
+    ].map(([x, y]) => c.clone().addScaledVector(ax, x * W * 0.5).addScaledVector(t, y * L * 0.5));
     const UV = [
       [u0, v0],
-      [u0 + 0.5, v0],
-      [u0 + 0.5, v0 + 0.5],
+      [u0 + 0.25, v0],
+      [u0 + 0.25, v0 + 0.5],
       [u0, v0 + 0.5],
     ];
-    const k = K.r(0.82, 1.1),
-      cr = [k * K.r(0.95, 1.05), k * K.r(0.85, 1), k * K.r(0.85, 1.05)];
     for (const q of [0, 1, 2, 0, 2, 3]) {
       pos.push(P[q].x, P[q].y, P[q].z);
-      nor.push(nrm.x, nrm.y, nrm.z);
+      nor.push(nr.x, nr.y, nr.z);
       uvs.push(UV[q][0], UV[q][1]);
-      col.push(...cr);
+      col.push(...colr);
     }
-    if (i % 4 == 0) tips.push(o.clone());
+  };
+  for (const B of branches) {
+    if (B.depth == 0) continue;
+    const pDen = B.depth == 3 ? 1 : B.depth == 2 ? 0.9 : 0.6,
+      tMin = B.depth == 3 ? 0.02 : B.depth == 2 ? 0.2 : 0.5;
+    let s = K.r(0, 0.15);
+    const n = B.pts.length;
+    while (s < B.len) {
+      const t = s / B.len,
+        L = K.r(0.24, 0.36) * (B.depth == 1 ? 1.1 : 1);
+      s += L * K.r(0.45, 0.95);
+      if (t < tMin || K.rng() > pDen * (low ? 0.75 : 1)) continue;
+      const i = Math.min(n - 1, Math.round(t * (n - 1)));
+      tg.subVectors(B.pts[Math.min(n - 1, i + 1)], B.pts[Math.max(0, i - 1)]).normalize();
+      o.copy(B.pts[i]).addScaledVector(tg, L * 0.3);
+      const cell = K.rng() < 0.12 ? 6 + K.i(0, 1) : K.i(0, 5),
+        k = K.r(0.86, 1.06),
+        colr = [k * K.r(0.93, 1.03), k * K.r(0.85, 1.05), k * K.r(0.9, 1.1)],
+        a0 = K.r(0, 3.14);
+      card(o, tg, a0, L, L * 0.6, cell, colr);
+      if (!low) card(o, tg, a0 + Math.PI / 2 + K.r(-0.3, 0.3), L, L * 0.6, cell, colr);
+      if (K.rng() < 0.3) tips.push(o.clone());
+    }
   }
   const cards = new THREE.BufferGeometry();
   cards.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   cards.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   cards.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   cards.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return { bark, cards, tips, H, R: H * 0.6 };
+  return { bark, cards, tips, H, R };
 }
-
 /* ---------- vật liệu dùng chung ---------- */
 let MATS = null;
 function mats() {
   if (MATS) return MATS;
-  const H = 3.4;
-  const bark = treeWind(matte(pbrMat('sakura_bark', 1024, 1), { sat: 0.75, k: 1, moss: 0.12, rough: 0.88, env: 0.3 }), { amp: 0.07, H });
+  const H = 5;
+  const bark = treeWind(matte(pbrMat('sakura_bark', 1024, 1), { sat: 0.75, k: 1, moss: 0.12, rough: 0.88, env: 0.3 }), { amp: 0.09, H });
   bark.color.setRGB(1.05, 0.95, 0.9);
   const blossom = new THREE.MeshStandardMaterial({ map: atlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true, envMapIntensity: 0.4 });
-  alphaKeep(foliage(treeWind(blossom, { amp: 0.07, flutter: 0.012, H }), { H, bend: 0.55, trans: 0.75, lift: 1.25 }));
+  alphaKeep(foliage(treeWind(blossom, { amp: 0.09, flutter: 0.01, H }), { H, bend: 0.3, trans: 0.62, lift: 1.15 }));
   // bóng đổ khớp với tán đang lay
   const depthOf = (m, o) => treeWind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...o }), m);
   MATS = {
     bark,
     blossom,
-    barkDepth: depthOf({ amp: 0.07, H }),
-    blossomDepth: depthOf({ amp: 0.07, flutter: 0.012, H }, { map: atlas(), alphaTest: 0.5 }),
+    barkDepth: depthOf({ amp: 0.09, H }),
+    blossomDepth: depthOf({ amp: 0.09, flutter: 0.01, H }, { map: atlas(), alphaTest: 0.5 }),
     litter: new THREE.MeshStandardMaterial({ map: litterTex(), color: 0xc8b8b8, alphaTest: 0.4, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.3 }),
   };
   return MATS;
@@ -568,7 +572,7 @@ export function addPeach(scene, level = 'mid') {
     litter = [];
   group.name = 'peach';
   PEACH.forEach(([x, z], i) => {
-    const T = buildTree(9000 + i * 17, low ? 650 : 1500);
+    const T = buildTree(9000 + i * 17, low);
     const y = meshH(x, z),
       ry = K.r(0, 6.28);
     T.bark.rotateY(ry);
@@ -587,13 +591,13 @@ export function addPeach(scene, level = 'mid') {
     cards.updateMatrixWorld(true);
     for (const p of T.tips) spawn.push(p.applyMatrix4(cards.matrixWorld));
     // lớp cánh rụng: thẻ nằm theo mặt đất, dày ở dưới tán, lệch về hướng gió
-    const nL = low ? 10 : 18;
+    const nL = low ? 22 : 40;
     for (let k = 0; k < nL; k++) {
       const a = K.r(0, 6.28),
-        r = Math.pow(K.rng(), 0.8) * T.R * 1.25,
+        r = Math.pow(K.rng(), 0.7) * T.R * 1.1,
         px = x + Math.cos(a) * r + WIND_DIR.x * K.r(0, 1.2),
         pz = z + Math.sin(a) * r + WIND_DIR.y * K.r(0, 1.2),
-        s = K.r(0.45, 0.85),
+        s = K.r(0.32, 0.62),
         e = 0.3,
         h = meshH(px, pz),
         n = new THREE.Vector3(meshH(px - e, pz) - meshH(px + e, pz), 2 * e, meshH(px, pz - e) - meshH(px, pz + e)).normalize(),

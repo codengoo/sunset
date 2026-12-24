@@ -239,6 +239,7 @@ export function createScene(stage, { onFrame } = {}) {
     paths.setNight(1 - ss(alt, -6, 1));
     tunnel.setNight(1 - ss(alt, -6, 1));
     nightK = 1 - ss(alt, -6, 1);
+    barn.setDay(1 - nightK);
     bridges.setNight(nightK);
     cable.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°

@@ -508,7 +508,7 @@ export const CLEAR_CIRCLES = []; // { x, z, r }
   CLEAR_CIRCLES.push({ x: SPRING.x, z: SPRING.z + 1.6, r: 3.6 });
   // nhà kho + sân trước cửa; gốc đào (tán đào không chen cây khác, đất dưới gốc rải cánh hoa)
   CLEAR_RECTS.push({ x: BARN.x - 0.6, z: BARN.z, hx: BARN.L / 2 + 1.6, hz: BARN.W / 2 + 0.7, rot: 0 });
-  for (const [x, z] of PEACH) CLEAR_CIRCLES.push({ x, z, r: 2.2 });
+  for (const [x, z] of PEACH) CLEAR_CIRCLES.push({ x, z, r: 2.8 });
 }
 /** Có nên để trống (không cây/cỏ) tại (x,z)? `pad`: khoảng đệm thêm (m) ngoài mép đường */
 export function isClear(x, z, pad = 0.6, summit = true) {
