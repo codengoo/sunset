@@ -4,7 +4,7 @@
  * Trả về vị trí để định vị âm thanh (tiếng suối gần nhất, thác, guồng). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ROUTES, STREAM_R as R, SPRING } from './route.js';
+import { ROUTES, STREAM_R as R, SPRING, STREAM_S } from './route.js';
 import { hAt, meshH } from './terrain.js';
 import { stoneLook } from './paths.js';
 import { WEATHERED, boxUV, matte, pbrMat, timberBox } from './props.js';
@@ -13,6 +13,23 @@ import { NOISE_GLSL, WIND, fbm } from './util.js';
 import { waterNormals } from './water.js';
 import { addGrime, skirtRect } from './groundgrime.js';
 
+/** quãng s của guồng nước trên suối (suối đã uốn khúc, neo giữ nguyên chỗ guồng) */
+const S_MILL = STREAM_S.mill;
+/** quãng s các chỗ đường mòn cắt ngang suối (cầu ván): không đặt đá tảng / cuội khúc cua ở đó */
+const BB = R.pts.reduce((b, p) => [Math.min(b[0], p.x - 2), Math.max(b[1], p.x + 2), Math.min(b[2], p.z - 2), Math.max(b[3], p.z + 2)], [1e9, -1e9, 1e9, -1e9]);
+const XS = ROUTES.filter((T) => T != R).flatMap((T) => {
+  let bd = 1.5,
+    bs = null;
+  for (const p of T.pts) {
+    if (p.x < BB[0] || p.x > BB[1] || p.z < BB[2] || p.z > BB[3]) continue;
+    for (let i = 0; i < R.pts.length; i += 2) {
+      const q = R.pts[i],
+        d = Math.hypot(p.x - q.x, p.z - q.z);
+      if (d < bd) (bd = d), (bs = q.s);
+    }
+  }
+  return bs == null ? [] : [bs];
+});
 /** Mẫu suối tại quãng đường s */
 const at = (s) => R.pts[Math.max(0, Math.min(R.pts.length - 1, Math.round((s / R.len) * (R.pts.length - 1))))];
 /* mặt nước: đáy + 0.22m, không bao giờ cao hơn đoạn phía trên (nước chỉ chảy xuống) */
@@ -31,13 +48,13 @@ export const waterY = (s) => WS[Math.max(0, Math.min(R.pts.length - 1, Math.roun
 
 /* Nhà guồng nước: bên bờ đông, guồng nằm trong lòng suối */
 export const MILL = (() => {
-  const p = at(72);
+  const p = at(S_MILL);
   return {
     x: 170.45,
     z: -113.6,
     w: 4.5,
     l: 6,
-    wheel: { x: p.x, z: p.z, y: waterY(72) + 1.7 - 0.32, r: 1.7, w: 0.7 },
+    wheel: { x: p.x, z: p.z, y: waterY(S_MILL) + 1.7 - 0.32, r: 1.7, w: 0.7 },
   };
 })();
 /* Khung nhà (dùng chung với nội thất mill.js): mặt sàn FY, cao tường WH, dày tường T, tâm cửa dX (mặt +z),
@@ -66,7 +83,7 @@ export const MILL = (() => {
     WH: 2.5,
     T,
     dX: M.x + 0.9,
-    fz: Math.sign(at(72).tz) || -1, // chiều dòng chảy dọc z tại guồng (guồng quay rotation.x = -fz·góc)
+    fz: Math.sign(at(S_MILL).tz) || -1, // chiều dòng chảy dọc z tại guồng (guồng quay rotation.x = -fz·góc)
     pit: { x0: x0 + T, x1: x0 + T + 0.7, z0: M.wheel.z - 1.42, z1: M.wheel.z + 1.42, y: M.wheel.y - 1.5 },
     win: { z: z0 + T + 1.05, w: 0.9, y0: 1.0, y1: 1.9 },
   });
@@ -278,6 +295,78 @@ export function addStream(scene, { level = 'mid' } = {}) {
     group.add(m);
   }
 
+  /* --- bãi bồi phía trong khúc cua: dải sỏi cuội khô / ẩm (Clean Pebbles, CC0) trên bờ thoải, mờ dần ra cỏ --- */
+  {
+    const pos = [],
+      uv = [],
+      wt = [],
+      idx = [],
+      C = 5;
+    let row = 0,
+      run = 0;
+    for (let i = 0; i < R.pts.length; i += 2) {
+      const p = R.pts[i],
+        w = Math.min(1, Math.max(0, (p.b - 0.2) / 0.3)),
+        sg = Math.sign(p.k) || 1;
+      if (w <= 0 || (run && sg != run)) {
+        run = 0;
+        continue;
+      }
+      const startRun = !run;
+      run = sg;
+      const o0 = 0.45,
+        o1 = 0.45 + 0.7 + 2.3 * p.b;
+      for (let c = 0; c < C; c++) {
+        const u = c / (C - 1),
+          o = (o0 + (o1 - o0) * u) * sg,
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o;
+        pos.push(x, meshH(x, z) + 0.025, z);
+        uv.push(o / 1.4, p.s / 1.4);
+        wt.push(w, u);
+      }
+      if (!startRun)
+        for (let c = 0; c < C - 1; c++) {
+          const a = (row - 1) * C + c,
+            b = a + C;
+          if (sg > 0) idx.push(a, b, a + 1, a + 1, b, b + 1);
+          else idx.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      row++;
+    }
+    if (idx.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('aW', new THREE.Float32BufferAttribute(wt, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const barMat = matte(
+        pbrMat('clean_pebbles', texSize, 1, { transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }),
+        { sat: 0.5, k: 0.72, rough: 0.8, env: 0.35 },
+      );
+      // mép trong ẩm sẫm (sát nước), mép ngoài loang vào đất theo nhiễu; độ đậm theo độ gắt khúc cua
+      barMat.onBeforeCompile = ((ob) => (sh, r) => {
+        ob(sh, r);
+        sh.vertexShader = 'attribute vec2 aW;varying vec2 vW;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvW=aW;');
+        sh.fragmentShader =
+          'varying vec2 vW;\n' +
+          sh.fragmentShader.replace(
+            '#include <alphamap_fragment>',
+            `#include <alphamap_fragment>
+{float n=fract(sin(dot(floor(vMapUv*5.),vec2(12.9898,78.233)))*43758.5453);
+float e=smoothstep(1.,.55+n*.15,vW.y)*smoothstep(0.,.12,vW.y);
+diffuseColor.a*=e*vW.x;diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,.35,vW.y));}`,
+          );
+      })(barMat.onBeforeCompile);
+      barMat.customProgramCacheKey = ((ck) => () => (ck ? ck() : '') + '_streamBar')(barMat.customProgramCacheKey);
+      const m = new THREE.Mesh(g, barMat);
+      m.receiveShadow = true;
+      m.renderOrder = 1;
+      group.add(m);
+    }
+  }
+
   /* --- đá: trong lòng suối + đá to hai bên bờ --- */
   const stoneMat = stoneLook(
     new THREE.MeshStandardMaterial({
@@ -308,6 +397,26 @@ export function addStream(scene, { level = 'mid' } = {}) {
         bank: true,
       });
     }
+    // khúc cua: đá tảng chân bờ lở phía ngoài (nước xói lộ đá), cuội nhỏ rải trên bãi bồi phía trong
+    for (let i = 0; i < R.pts.length; i += 5) {
+      const p = R.pts[i];
+      if (p.b < 0.25 || p.s < 4 || p.s > R.len - 3 || Math.abs(p.s - S_MILL) < 6 || Math.abs(p.s - STREAM_S.exit) < 4 || XS.some((q) => Math.abs(p.s - q) < 4)) continue;
+      const sg = Math.sign(p.k) || 1;
+      if (K.rng() < 0.4 + p.b * 0.5) {
+        const o = -sg * K.r(0.95, 1.5),
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o,
+          r = K.r(0.4, 0.75) * (0.85 + p.b * 0.35);
+        stones.push({ x, z, y: hAt(x, z) + r * 0.05, r, rot: K.r(0, 6.28), s: p.s, bank: true });
+      }
+      for (let n = 0; n < 4; n++) {
+        const o = sg * K.r(0.45, 0.45 + 0.6 + 2.1 * p.b),
+          x = p.x - p.tz * o,
+          z = p.z + p.tx * o,
+          r = K.r(0.06, 0.15);
+        stones.push({ x, z, y: hAt(x, z) + r * 0.2, r, rot: K.r(0, 6.28), s: p.s, bar: true });
+      }
+    }
     const geo = new THREE.IcosahedronGeometry(1, 1);
     {
       const p = geo.attributes.position;
@@ -326,7 +435,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
       _m.compose(new THREE.Vector3(st.x, st.y, st.z), _q, new THREE.Vector3(st.r * K.r(1, 1.4), st.r, st.r));
       im.setMatrixAt(i, _m);
       // đá ướt trong lòng suối sẫm hơn
-      im.setColorAt(i, _c.setScalar(st.bank ? 0.95 : 0.55));
+      im.setColorAt(i, _c.setScalar(st.bank ? 0.95 : st.bar ? 0.8 : 0.55));
       if (st.bank && st.r > 0.45) circles.push({ x: st.x, z: st.z, r: st.r * 0.8 });
     });
     im.castShadow = im.receiveShadow = true;
@@ -505,7 +614,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
   });
 
   // bụi nước quanh guồng
-  mists.push(mistPuffs(group, new THREE.Vector3(MILL.wheel.x, waterY(72) + 0.1, MILL.wheel.z), 12, 1.4, 1.3));
+  mists.push(mistPuffs(group, new THREE.Vector3(MILL.wheel.x, waterY(S_MILL) + 0.1, MILL.wheel.z), 12, 1.4, 1.3));
   let lastT = null;
   const update = (t) => {
     const dt = lastT == null ? 0 : Math.min(0.1, t - lastT);
@@ -797,9 +906,9 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
   );
   pts.frustumCulled = false;
   group.add(pts);
-  const wy = waterY(72),
+  const wy = waterY(S_MILL),
     // chiều dòng chảy dọc trục z tại guồng: đáy guồng (cánh gạt chìm) phải đi cùng chiều nước
-    fz = Math.sign(at(72).tz) || -1;
+    fz = Math.sign(at(S_MILL).tz) || -1;
 
   let angle = 0,
     last = null;

@@ -270,3 +270,6 @@ Sinh vật (src/scene/fauna/, âm thanh src/audio/faunaSound.js) — tự làm, 
 ## Bãi đáp trực thăng Vọng Hải (helipad.js)
 - Concrete Floor Worn 001 (mặt bãi đáp bê tông, nâng sáng) — Rob Tuytel — https://polyhaven.com/a/concrete_floor_worn_001 — CC0 1.0
 Tự làm: vạch sơn (vòng vàng, vòng trắng, chữ H, ô tải trọng, mạch nối, vết dầu) vẽ canvas; đèn viền xanh nhấp nháy, ống gió cam biến dạng theo gió, lan can mép vực, trực thăng (thân loft siêu elip, cánh quạt quay chậm) dựng bằng code. Icon bản đồ helicopter-landing: Tabler Icons (MIT).
+
+## Suối uốn khúc (meander.js, route.js, stream.js, lakesite.js, fallsite.js, terracesite.js)
+Dùng lại tài nguyên đã có ở trên: bãi bồi sỏi cuội phía trong khúc cua — Clean Pebbles; lòng suối — River Small Rocks; đá tảng chân bờ lở phía ngoài khúc cua + cuội trên bãi bồi — Grey Stone Path (stoneLook); đá ven suối Núi Mây — Namaqualand Boulder 02, Rock 07, Rock Face 03. Đường uốn khúc sinh bằng code (thùy nửa sóng bước ngẫu nhiên có seed, ôm đồng mức, neo cầu / guồng / bậc đá / thác / hồ).

@@ -3,6 +3,7 @@
  * Chỉ là hàm thuần (không three.js) để mtnpatch.js gọi lúc dựng độ cao + đường mòn; phần dựng hình ở lake.js. */
 import { fbm } from './util.js';
 import { fallCarve, fallClear, fallTint } from './fallsite.js';
+import { meander } from './meander.js';
 
 export const LAKE = {
   x: -1597,
@@ -45,7 +46,7 @@ export function bedH(x, z, p) {
 const bankH = (x, z, e) => LAKE.L - 0.06 + e * 0.11 + (fbm(x * 0.15 + 3, z * 0.15) - 0.5) * 0.3 * ss(1, 6, e);
 
 /* Suối nhỏ: từ mạch nước trong khe núi đông bắc chảy xuống, đổ vào hồ ở bờ đông bắc (thác bậc nhỏ) */
-export const INFLOW = [
+const INFLOW0 = [
   [-1553.5, 944],
   [-1555, 952],
   [-1557.5, 960],
@@ -56,6 +57,16 @@ export const INFLOW = [
   [-1566.5, 997],
   [-1570, 1003],
 ];
+/* uốn khúc (meander.js): giữ nguyên chỗ cầu gỗ khu cắm trại (campsite.js: tim suối (-1564, 992.8)) + cửa suối vào hồ */
+export const INFLOW = meander(INFLOW0, {
+  seed: 2291,
+  amp: 2.0,
+  lobe: [10, 15],
+  rmin: 4,
+  pinStart: 4,
+  pinEnd: 3,
+  pins: [{ x: -1564, z: 992.8, r: 3, ramp: 5 }],
+}).pts.map(([x, z]) => [x, z]);
 /** đường mòn nhánh: từ đường lên đỉnh (khúc quanh tây bắc hồ) xuống bến gỗ bờ tây, vài khúc gấp cho đỡ dốc */
 export const LAKE_TRAIL = [
   [-1650, 949],

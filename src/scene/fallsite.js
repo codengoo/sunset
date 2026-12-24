@@ -2,6 +2,7 @@
  * trong lòng chảo đá mở về phía nam -> suối chảy xuống biển). Hàm thuần: hình lòng chảo, hồ chân thác, hốc sau màn nước,
  * hai đoạn suối, bậc đá xuống chân thác. Dựng hình ở falls.js; khoét địa hình gọi từ lakesite.lakeCarve. */
 import { fbm } from './util.js';
+import { meander } from './meander.js';
 
 const ss = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -24,8 +25,9 @@ export const ALC = { hw: 2.9, h: 2.9, depth: 1.6 };
 /** mặt sàn hốc */
 ALC.y = FALL.YL + 0.05;
 
-/* Suối trên: từ hồ (trong lòng hồ) qua gờ đá bờ nam, ghềnh xuống tới gờ thác */
-export const UPPER = [
+/* Suối trên: từ hồ (trong lòng hồ) qua gờ đá bờ nam, ghềnh xuống tới gờ thác. Ghềnh dốc: uốn nhẹ (meander.js),
+ * giữ nguyên đoạn trong hồ + đoạn cuối trước gờ thác (lan can bắc qua) */
+const UPPER0 = [
   [-1600, 1078],
   [-1600, 1086],
   [-1601, 1094],
@@ -36,8 +38,10 @@ export const UPPER = [
   [-1606, 1133],
   [-1606, 1141.3],
 ];
-/* Suối dưới: từ cửa hồ chân thác xuống biển (cắt đường mòn ven biển gần z 1312) */
-export const LOWER = [
+export const UPPER = meander(UPPER0, { seed: 4407, amp: 1.3, lobe: [9, 14], rmin: 5, pinStart: 9, pinEnd: 11 }).pts.map(([x, z]) => [x, z]);
+/* Suối dưới: từ cửa hồ chân thác xuống biển (cắt đường mòn ven biển gần z 1312). Uốn khúc khi ra khỏi lòng chảo;
+ * neo chỗ cầu ván đường ven biển (cầu tự đặt theo chỗ cắt) */
+const LOWER0 = [
   [-1606, 1163],
   [-1606.5, 1170],
   [-1607.5, 1180],
@@ -55,6 +59,15 @@ export const LOWER = [
   [-1601, 1318],
   [-1601, 1336],
 ];
+export const LOWER = meander(LOWER0, {
+  seed: 5521,
+  amp: 2.8,
+  lobe: [12, 19],
+  rmin: 4,
+  pinStart: 16,
+  pinEnd: 5,
+  pins: [{ x: -1601, z: 1312, r: 3, ramp: 6 }],
+}).pts.map(([x, z]) => [x, z]);
 /* Lối bậc đá từ bờ đông suối trên (cao nguyên ~121 m) gấp khúc men sườn đông xuống, vào lòng chảo chân thác từ đông nam */
 export const STEPS_PATH = [
   [-1597, 1125],

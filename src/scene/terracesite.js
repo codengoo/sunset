@@ -311,6 +311,10 @@ function atUS(u, S) {
 }
 
 /* ---- suối: mạch nước dưới đường lên đỉnh, đổ xuống theo hướng dốc nhất của S ---- */
+const MQ = (() => {
+  const r = mulberry32(6203);
+  return [0.15 + r() * 0.08, r() * 6.28, 0.31 + r() * 0.12, r() * 6.28];
+})();
 {
   const [sx, sz] = atUS(-34, 44.5);
   BROOK.src = { x: sx, z: sz };
@@ -323,8 +327,8 @@ function atUS(u, S) {
     const gx = (sAt(x + 1.5, z) - sAt(x - 1.5, z)) / 3,
       gz = (sAt(x, z + 1.5) - sAt(x, z - 1.5)) / 3,
       l = Math.hypot(gx, gz) || 1;
-    // quán tính + uốn khúc nhẹ
-    const w = Math.sin(i * 0.21) * 0.35;
+    // quán tính + uốn khúc: hai sóng bước ngẫu nhiên có seed (không đều như hình sin), qua ruộng bậc vẫn men theo đồng mức
+    const w = (Math.sin(i * MQ[0] + MQ[1]) * 0.6 + Math.sin(i * MQ[2] + MQ[3]) * 0.4) * 0.5;
     vx = vx * 0.75 + (-gx / l + TF.ax * w) * 0.25;
     vz = vz * 0.75 + (-gz / l + TF.az * w) * 0.25;
     const vl = Math.hypot(vx, vz);

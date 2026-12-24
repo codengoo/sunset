@@ -137,7 +137,7 @@ const LH_RING = 0.22;
   addRect(SUMMIT.x + TUNNEL.s0 - 1.5, SUMMIT.x + TUNNEL.sP1 + 2.5, SUMMIT.z - TUNNEL.W / 2 - 3, SUMMIT.z + TUNNEL.W / 2 + 3);
   addRect(SUMMIT.x + TUNNEL.sP2 - 2.5, SUMMIT.x + TUNNEL.sEnd + 7, SUMMIT.z - TUNNEL.W / 2 - 3, SUMMIT.z + TUNNEL.W / 2 + 3);
   addRect(LH.x - 4.5, LH.x + 4.5, LH.z - 4.5, LH.z + 4.5);
-  for (const p of STREAM_R.pts) addRect(p.x - 3.2, p.x + 3.2, p.z - 3.2, p.z + 3.2);
+  for (const p of STREAM_R.pts) addRect(p.x - 4.4, p.x + 4.4, p.z - 4.4, p.z + 4.4); // bờ suối (bãi bồi khúc cua rộng hơn)
   for (const r of EXIT_PATCH) addRect(r[0], r[1], r[2], r[3]);
   for (const r of CABLE_PATCH) addRect(r[0], r[1], r[2], r[3]);
 }

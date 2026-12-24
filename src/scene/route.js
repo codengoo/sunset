@@ -6,6 +6,7 @@ import { SUMMIT, hBase } from './height.js';
 import { BARN, BARN_PATH, PEACH } from './barnsite.js';
 import { GIANTS, giantCrownR, giantRootR } from './giantsite.js';
 import { HARBOR_ROAD, harborClear } from './harborsite.js';
+import { meander, tagBends } from './meander.js';
 export { SUMMIT };
 
 export const LIGHTHOUSE = { x: 60, z: -58 };
@@ -370,6 +371,70 @@ const DEFS = [
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 
+/* ---- Suối uốn khúc (meander.js): đường dốc nhất ở trên chỉ là "thung lũng"; tim suối uốn lượn trong đó.
+ * Neo (độ lệch 0): mạch nước + chỗ vòng giữa cắt qua (s < 10), bậc đá + phiến đá bước qua ở lối ra hầm (s ~23.5),
+ * chỗ vòng thấp cắt qua (s ~60.7), guồng nước + nhà cối (s ~72). Không dời tim suối tới gần đường mòn chạy dọc bờ / nhà cối. */
+const STREAM_DEF = DEFS.find((d) => d.type == STREAM);
+/** điểm neo trên đường gốc (dùng lại để tìm quãng s mới) */
+export const STREAM_PINS = {};
+{
+  const base = new THREE.CatmullRomCurve3(
+    STREAM_DEF.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    false,
+    'centripetal',
+  );
+  const bl = base.getLength(),
+    dense = [];
+  for (let i = 0, n = Math.ceil(bl / 0.5); i <= n; i++) {
+    const q = base.getPointAt(i / n);
+    dense.push([q.x, q.z]);
+  }
+  const atS = (s) => {
+    const q = base.getPointAt(Math.min(1, s / bl));
+    return { x: q.x, z: q.z };
+  };
+  STREAM_PINS.exit = atS(23.5);
+  STREAM_PINS.ring = atS(60.7);
+  STREAM_PINS.mill = atS(72);
+  // tuyến khác gần suối (bỏ đảo xa): tim suối cách mép đường >= 2.6 m (lòng 0.75 + bờ), trừ chỗ cắt ngang (đã neo)
+  const near = [];
+  for (const d of DEFS) {
+    if (d == STREAM_DEF || d.far) continue;
+    for (let i = 0; i < d.pts.length - 1 + (d.closed ? 1 : 0); i++) {
+      const a = d.pts[i],
+        b = d.pts[(i + 1) % d.pts.length],
+        n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5);
+      for (let k = 0; k < n; k++) {
+        const x = a[0] + ((b[0] - a[0]) * k) / n,
+          z = a[1] + ((b[1] - a[1]) * k) / n;
+        if (x > 135 && x < 200 && z > -170 && z < -30) near.push([x, z, d.width / 2 + 2.6]);
+      }
+    }
+  }
+  const ok = (x, z) => {
+    for (const [px, pz, r] of near) if (Math.abs(px - x) < r && Math.abs(pz - z) < r && Math.hypot(px - x, pz - z) < r) return false;
+    if (Math.abs(x - 170.45) < 4.2 && Math.abs(z + 113.6) < 4.8) return false; // nhà cối nước
+    return true;
+  };
+  const M = meander(dense, {
+    seed: 7311,
+    amp: 5.2,
+    lobe: [12, 19],
+    rmin: 3.2,
+    pinStart: 10,
+    pinEnd: -8,
+    pins: [
+      { ...STREAM_PINS.exit, r: 3.5, ramp: 5 },
+      { ...STREAM_PINS.ring, r: 2.5, ramp: 4 },
+      { ...STREAM_PINS.mill, r: 4.5, ramp: 5 },
+    ],
+    h: hBase,
+    maxClimb: 0.9,
+    ok,
+  });
+  STREAM_DEF.pts = M.pts;
+}
+
 /** Các tuyến đã lấy mẫu đều: { type, width, cut, pts: [{x,z,tx,tz,s}], len } */
 export const ROUTES = DEFS.map((d) => {
   const curve = new THREE.CatmullRomCurve3(
@@ -390,6 +455,20 @@ export const ROUTES = DEFS.map((d) => {
   return { ...d, pts, len };
 });
 export const STREAM_R = ROUTES.find((r) => r.type == STREAM);
+/* mỗi mẫu suối: ex = đất phải khắc thêm (tim suối dời lên sườn), k / b = độ cong / độ gắt khúc cua (bãi bồi trong, bờ lở ngoài) */
+{
+  const C = STREAM_DEF.pts;
+  let j = 0;
+  for (const p of STREAM_R.pts) {
+    while (j < C.length - 1 && Math.hypot(C[j + 1][0] - p.x, C[j + 1][1] - p.z) <= Math.hypot(C[j][0] - p.x, C[j][1] - p.z)) j++;
+    p.ex = Math.min(1.1, C[j][2] || 0);
+  }
+  tagBends(STREAM_R.pts, 8, 10);
+}
+/** quãng s mới (theo suối đã uốn) của điểm neo */
+const sOf = (q) => STREAM_R.pts.reduce((b, p) => (Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(b.x - q.x, b.z - q.z) ? p : b)).s;
+/** quãng s trên suối của guồng nước / bậc đá lối ra hầm */
+export const STREAM_S = { mill: sOf(STREAM_PINS.mill), exit: sOf(STREAM_PINS.exit) };
 /** tuyến ở đảo xa (ngoài trường khoảng cách): để trống cây/cỏ/đá dọc tuyến bằng các hình chữ nhật */
 const FAR_RECTS = [];
 for (const R of ROUTES.filter((r) => r.far))
@@ -471,21 +550,42 @@ export const routeOf = (type) => ROUTES.find((r) => r.type == type);
 /** Độ sâu rãnh đường / lòng suối tại (x,z) */
 export function pathCut(x, z) {
   const d = pathDist(x, z);
-  if (d > 4.5) return 0;
+  if (d > 6) return 0;
   const R = routeAt(x, z);
   if (!R) return 0;
   const a = R.width * 0.5;
-  if (R.type == STREAM) {
-    // lòng suối hình máng, bờ thoải 2.2m; mạch nước bắt đầu nông rồi sâu dần
-    const p = sampleAt(x, z),
-      k = Math.min(1, 0.25 + p.s / 10),
-      t = Math.min(1, Math.max(0, (d - a) / 2.2)),
-      c = Math.min(1, d / a);
-    return R.cut * k * (d < a ? 1 - 0.45 * c * c : 0.55 * (1 - t * t * (3 - 2 * t)));
-  }
+  if (R.type == STREAM) return streamCut(R, x, z, d, a);
+  if (d > 4.5) return 0;
   const t = Math.min(1, Math.max(0, (d - a) / 1.4));
   return R.cut * (1 - t * t * (3 - 2 * t));
 }
+
+/** lòng suối hình máng; mạch nước bắt đầu nông rồi sâu dần. Ở khúc cua: lạch sâu dồn ra phía ngoài, bờ ngoài dốc đứng
+ * (bờ lở, hẹp), bờ trong thoải rộng (bãi bồi). ex: đất cao hơn tim gốc khi tim suối dời lên sườn -> khắc thêm, bờ ra mặt đất tự nhiên */
+function streamCut(R, x, z, d, a) {
+  const p = sampleAt(x, z),
+    k = Math.min(1, 0.25 + p.s / 10),
+    b = p.b || 0,
+    side = (x - p.x) * -p.tz + (z - p.z) * p.tx, // + : phía pháp tuyến trái
+    inner = b > 0.05 && side * p.k > 0,
+    dd = Math.max(0, d + (b > 0.05 ? (inner ? 0.3 : -0.3) * b : 0)), // lạch sâu lệch ra ngoài
+    wb = 2.2 * (inner ? 1 + 0.8 * b : 1 - 0.5 * b),
+    t = Math.min(1, Math.max(0, (dd - a) / wb)),
+    c = Math.min(1, dd / a);
+  let cut = R.cut * k * (dd < a ? 1 - 0.45 * c * c : 0.55 * (1 - t * t * (3 - 2 * t)));
+  // bãi bồi: phía trong khúc cua nâng nhẹ gần mép nước (sỏi lộ ra trên mặt nước)
+  if (inner && dd > a * 0.7) cut -= 0.1 * b * Math.min(1, (dd - a * 0.7) / 0.6) * (1 - t);
+  if (p.ex > 0.01) {
+    const w0 = a + 0.25,
+      w1 = w0 + (inner ? 2.4 + p.ex * 1.6 : 0.7 + p.ex * 0.5);
+    cut += p.ex * (1 - ss01(w0, w1, d));
+  }
+  return Math.max(0, cut);
+}
+const ss01 = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 /* ---- Vùng để trống khác (không cây / cỏ / đá): rãnh + cửa hầm, nhà guồng nước, đầu cầu ---- */
 export const CLEAR_RECTS = []; // { x, z, hx, hz, rot } (hình chữ nhật quay)
