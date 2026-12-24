@@ -21,6 +21,7 @@ import { BIG } from './bigbridge.js';
 import { BRIDGES } from './bridges.js';
 import { PIER, pbr, boxUV } from './props.js';
 import { CC } from './cablecar.js';
+import { HB, BW, BWC, toL, bwNear } from './harborsite.js';
 
 /** Vật cản cho thuyền do module khác thêm (bến cảng, đê chắn sóng...):
  *  { type:'seg', ax, az, bx, bz, r } | { type:'circle', x, z, r } | { type:'rect', x, z, hx, hz, rot } | { test(x, z, air) -> bool } */
@@ -170,6 +171,20 @@ function makeObstacles() {
   for (const T of CC.towers) if (T.foot != 'islet') L.push({ name: 'móng cột cáp treo', type: 'circle', x: T.x, z: T.z, r: 7.5 });
   // cầu tàu đảo chính
   L.push({ name: 'cầu tàu', type: 'rect', x: (PIER.x0 + PIER.x1) / 2 - 1, z: PIER.z, hx: (PIER.x0 - PIER.x1) / 2 + 4, hz: PIER.plat / 2 + 1, rot: 0 });
+  // bến cảng bờ đông nam: cầu tàu bê tông, cầu gỗ tàu cá, hai cánh đê chắn sóng (kể cả chân mái đá dưới nước)
+  L.push({
+    name: 'bến cảng',
+    test(x, z) {
+      if (Math.hypot(x - HB.x, z - HB.z) > 140) return false;
+      const [a, b] = toL(x, z),
+        P = HB.pier,
+        J = HB.jetty;
+      if (a > P.a0 - 1 && a < P.a1 + 0.6 && Math.abs(b - P.b) < P.hw + 0.6) return true;
+      if (a > J.a0 - 1 && a < J.a1 + 0.6 && Math.abs(b - J.b) < J.hw + 0.6) return true;
+      for (const B of BW) if (bwNear(B, a, b).d < BWC.topHW + 3) return true;
+      return false;
+    },
+  });
   // bến thuyền du lịch
   const P = BOAT_PIER;
   L.push({ name: 'bến', type: 'rect', x: (P.x0 + P.x1) / 2, z: P.z, hx: (P.x1 - P.x0) / 2, hz: P.hw + 0.25, rot: 0 });
@@ -439,8 +454,9 @@ function tourRoute(dock) {
     [-300, 425],
     [-135, 305],
     [60, 290],
-    [235, 262],
-    [405, 165],
+    [230, 300],
+    [350, 290],
+    [440, 230],
     [420, 300],
     [190, 430],
     [-200, 540],
@@ -936,6 +952,12 @@ export function addBoats(scene, { water, hud = document.body } = {}) {
     for (const p of W) p.t += dt;
     const LIFE = 38;
     while (W.length && W[W.length - 1].t > LIFE) W.pop();
+    if (!W.length) {
+      // thuyền đứng yên quá lâu: vệt sóng đã tan hết
+      wake.mesh.visible = false;
+      wakeBoat = null;
+      return;
+    }
     wake.U.vLen.value = H.xb - H.xs - 1.5;
     let dist = 0;
     for (let i = 0; i < WAKE_N; i++) {

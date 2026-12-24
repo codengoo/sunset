@@ -21,6 +21,12 @@ function std(id, size, rep, o = {}) {
   const t = pbr(id, size, rep);
   return new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0, ...o });
 }
+/** bề mặt mờ (gỗ boong phơi nắng, vải): bỏ kênh nhám của texture (bản gốc ~0.45, nhìn xiên phản chiếu như mặt nước) */
+function matte(m, r) {
+  m.roughnessMap = null;
+  m.roughness = r;
+  return m;
+}
 /** vạch màu theo độ cao (toạ độ thuyền): dưới y0 màu đáy, dải y0..y1 màu vạch */
 function bandHull(m, key, y0, y1, bottom, stripe) {
   m.onBeforeCompile = (sh) => {
@@ -69,12 +75,12 @@ export function boatMats(size = 1024) {
   if (MATS[size]) return MATS[size];
   const M = {
     // thân du thuyền: gelcoat trắng (Plastic 013B), đáy sơn chống hà xanh thẫm + vạch
-    hullA: bandHull(std('plastic013b', size, 0.35, { color: 0xf4f4f0, roughness: 0.55, envMapIntensity: 0.9 }), 'A', 0.18, 0.34, 0x0e1f3d, 0x173a74),
-    hullB: bandHull(std('plastic013b', size, 0.35, { color: 0xf4f4f0, roughness: 0.55, envMapIntensity: 0.9 }), 'B', 0.18, 0.34, 0x0d2f33, 0x0f6f73),
+    hullA: bandHull(std('plastic013b', size, 0.35, { color: 0xf4f4f0, roughness: 0.55, envMapIntensity: 0.9, side: THREE.DoubleSide }), 'A', 0.18, 0.34, 0x0e1f3d, 0x173a74),
+    hullB: bandHull(std('plastic013b', size, 0.35, { color: 0xf4f4f0, roughness: 0.55, envMapIntensity: 0.9, side: THREE.DoubleSide }), 'B', 0.18, 0.34, 0x0d2f33, 0x0f6f73),
     // thượng tầng: composite trắng nhẵn (Plastic 010)
     upper: std('plastic010', size, 0.5, { color: 0xf2f2ee, roughness: 0.6, envMapIntensity: 0.8 }),
     // boong gỗ teak (Wood Floor Deck)
-    teak: std('wood_floor_deck', size, 0.42, { color: 0xffffff }),
+    teak: matte(std('wood_floor_deck', size, 0.42, { color: 0xffffff }), 0.82),
     // kính phòng khách: kính màu khói
     glassD: glass(size, 0x2a3640, 0.62),
     glassW: glass(size, 0x9fb4b8, 0.34),
@@ -82,19 +88,19 @@ export function boatMats(size = 1024) {
     steel: std('metal027', size, 1, { color: 0xe6e8ea, metalness: 1, roughness: 0.32, envMapIntensity: 1.3 }),
     // da bọc ghế (Brown Leather), đệm vải trắng / vải mái che (Fabric 032)
     leather: std('brown_leather', size, 1.2, { color: 0xf0e6d8 }),
-    cushion: std('fabric032', size, 1.2, { color: 0xeeeae2 }),
-    canvas: std('fabric032', size, 0.8, { color: 0x24324a, side: THREE.DoubleSide }),
+    cushion: matte(std('fabric032', size, 1.2, { color: 0xeeeae2 }), 0.92),
+    canvas: matte(std('fabric032', size, 0.8, { color: 0x24324a, side: THREE.DoubleSide }), 0.92),
     // phao cứu sinh (Plastic 014A cam đỏ)
     buoy: std('plastic014a', size, 2, { color: 0xffffff, roughness: 0.7 }),
     rope: std('rope001', size, 2, { color: 0xf1efe8 }),
     // tàu gỗ: ván thân nâu (Planks Brown 10), boong (Wood Floor Worn), vách cabin (Weathered Plank Siding),
     // khung + lan can gỗ (Old Wood Floor), cột buồm (Bark Brown 02 đã bóc vỏ: dùng Raw Plank Wall), buồm vải nâu cam
-    hullW: bandHull(std('planks_brown_10', size, 0.45, { color: 0xb08868 }), 'W', 0.15, 0.22, 0x1a1410, 0x3a2416),
+    hullW: bandHull(std('planks_brown_10', size, 0.45, { color: 0xb08868, side: THREE.DoubleSide }), 'W', 0.15, 0.22, 0x1a1410, 0x3a2416),
     deckW: std('wood_floor_worn', size, 0.5, { color: 0xd8c4a8 }),
     wallW: std('weathered_plank_siding', size, 0.5, { color: 0xc89a70 }),
     trimW: std('old_wood_floor', size, 0.7, { color: 0x9a6a46 }),
     mastW: std('raw_plank_wall', size, 0.6, { color: 0xa47a54 }),
-    sail: std('fabric032', size, 0.5, { color: 0xc8642c, side: THREE.DoubleSide, roughness: 1 }),
+    sail: matte(std('fabric032', size, 0.5, { color: 0xc8642c, side: THREE.DoubleSide }), 0.95),
     batten: std('bark_brown_02', size, 1, { color: 0x6a4a30 }),
     // chi tiết tối (đế đèn, đệm cao su, bảng điều khiển)
     dark: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.55, metalness: 0.2 }),
@@ -274,7 +280,7 @@ function hullGeo(H, NX = 56, NP = 16) {
   g.computeVertexNormals();
   return g;
 }
-/** Mặt boong phẳng ở độ cao y, trong lòng thân (nửa rộng tại y trừ lề) */
+/** Mặt boong ở độ cao y, trong lòng thân (nửa rộng tại y trừ lề); ở mũi sống thuyền vồng lên cao hơn y thì sàn nâng theo sống (không hở lòng mũi) */
 function deckGeo(H, y, inset, x0 = H.xs, x1 = H.xb, N = 48) {
   const pos = [],
     uv = [],
@@ -282,8 +288,9 @@ function deckGeo(H, y, inset, x0 = H.xs, x1 = H.xb, N = 48) {
   let n = 0;
   for (let i = 0; i <= N; i++) {
     const x = x0 + ((x1 - x0) * i) / N,
-      b = Math.max(0, H.halfAt(x, y) - inset);
-    pos.push(x, y, -b, x, y, b);
+      yy = Math.max(y, H.keel(x) + 0.05),
+      b = Math.max(0, H.halfAt(x, yy) - inset);
+    pos.push(x, yy, -b, x, yy, b);
     uv.push(x, -b, x, b);
     if (i) idx.push(n - 2, n - 1, n, n - 1, n + 1, n);
     n += 2;
