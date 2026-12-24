@@ -932,7 +932,9 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
       // ghế mây góc phòng + giỏ mây
       rattanChair(kit, 1.25, F, 1.35, Math.PI * 1.15);
       CIRC(B, 1.25, 1.35, 0.45, F);
-      models.push({ id: 'wicker_basket_01', F: B, x: -1.5, y: F, z: 1.6, ry: 0.5, h: 0.3 });
+      // giỏ ~0.85 x 0.65 m (cao 0.26) đặt sát góc vách trái-trước, cạnh song song vách (trước: quay 0.5 rad -> cắm xuyên vách tre)
+      models.push({ id: 'wicker_basket_01', F: B, x: -1.42, y: F, z: 1.71, ry: 0.04, h: 0.26 });
+      SEG(B, -1.62, 1.71, -1.22, 1.71, 0.33, F + 0.27);
     }
     // hiên: ghế mây + bàn nhỏ bên phải cửa, ghế băng gỗ dọc lan can trước (chừa lối từ lối bên vào cửa)
     rattanChair(kit, 1.25, F, PZ - 0.75, -0.25);

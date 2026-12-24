@@ -205,7 +205,7 @@ Quán Cà phê Hoàng Hôn + bungalow trên Hòn Ngọc (src/scene/honngoc.js, h
 - Potted Plant 04 (chậu sen đá trên bàn, quầy) — https://polyhaven.com/a/potted_plant_04 — CC0 1.0
 - Planter Pot Clay (chậu đất nung ngoài cửa) — https://polyhaven.com/a/planter_pot_clay — CC0 1.0
 - Throw Pillows 01 (gối tựa trên hiên, trên giường) — https://polyhaven.com/a/throw_pillows_01 — CC0 1.0
-- Wicker Basket 01 (giỏ mây trên quầy, trong bungalow) — https://polyhaven.com/a/wicker_basket_01 — CC0 1.0
+- Wicker Basket 01 (giỏ mây trên quầy, trong bungalow; Kuutti Siitonen) — https://polyhaven.com/a/wicker_basket_01 — CC0 1.0. Giữ nguyên lưới 22k tam giác (sợi đan dựng bằng lưới thật, giảm lưới làm thủng thành giỏ), texture 1024
 - Vintage Electric Kettle (ấm điện trên quầy sau) — https://polyhaven.com/a/vintage_electric_kettle — CC0 1.0
 - Rough Linen (ga giường, gối, màn, rèm cửa sổ sáng ấm ban đêm, chụp đèn ngủ) — https://polyhaven.com/a/rough_linen — CC0 1.0
 - Tatami Mat (mây đan: ghế mây papasan, xích đu trứng, thảm cói) — https://polyhaven.com/a/tatami_mat — CC0 1.0
