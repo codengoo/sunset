@@ -37,6 +37,41 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
   - Dandelion 01 — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/dandelion_01 — CC0 1.0
   - Periwinkle Plant — Amal Kumar — https://polyhaven.com/a/periwinkle_plant — CC0 1.0
 
+Đợt biển / cát / cầu lớn / nhà máy phát điện / nhà kho (texture: WebP 1024+512; model: scripts/model-assets.mjs):
+- Sand 03 (cát khô bãi biển) — Charlotte Baglioni — https://polyhaven.com/a/sand_03 — CC0 1.0
+- Damp Beach Sand 02 (cát ướt mép nước) — Dimitrios Savva — https://polyhaven.com/a/damp_beach_sand_02 — CC0 1.0
+- Large Sandstone Blocks 01 (vòm + trụ cầu đá) — Rob Tuytel — https://polyhaven.com/a/large_sandstone_blocks_01 — CC0 1.0
+- Medieval Blocks 02 (lan can cầu đá, cửa vòm hầm ra suối) — Rob Tuytel — https://polyhaven.com/a/medieval_blocks_02 — CC0 1.0
+- Asphalt 02 (mặt cầu lớn) — Rob Tuytel — https://polyhaven.com/a/asphalt_02 — CC0 1.0
+- Old Wood Floor (sàn, xà nhà máy phát điện) — Guillaume Monsergent — https://polyhaven.com/a/old_wood_floor — CC0 1.0
+- Green Metal Rust (vỏ gang máy phát) — Rob Tuytel — https://polyhaven.com/a/green_metal_rust — CC0 1.0
+- Weathered Plank Siding (vách nhà kho) — Dimitrios Savva — https://polyhaven.com/a/weathered_plank_siding — CC0 1.0
+- Rusty Corrugated Iron (mái tôn gỉ nhà kho) — Charlotte Baglioni — https://polyhaven.com/a/rusty_corrugated_iron — CC0 1.0
+- Wood Floor Worn (sàn nhà kho) — Dimitrios Savva — https://polyhaven.com/a/wood_floor_worn — CC0 1.0
+- Sakura Bark (vỏ cây đào) — Charlotte Baglioni — https://polyhaven.com/a/sakura_bark — CC0 1.0
+- Metal 035 (đồng cuộn dây máy phát) — ambientCG — https://ambientcg.com/view?id=Metal035 — CC0 1.0
+- Fabric 061 (bao tải bố trong kho) — ambientCG — https://ambientcg.com/view?id=Fabric061 — CC0 1.0
+- Model:
+  - Sand Rocks Small 01 (cuội trên cát) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/sand_rocks_small_01 — CC0 1.0
+  - Lambis Shell (vỏ ốc trên cát) — Kuutti Siitonen — https://polyhaven.com/a/lambis_shell — CC0 1.0
+  - Street Lamp 01 (đèn cầu lớn) — Josh Dean — https://polyhaven.com/a/street_lamp_01 — CC0 1.0
+  - Lightbulb 01 (bóng đèn nhà máy) — Josh Dean — https://polyhaven.com/a/lightbulb_01 — CC0 1.0
+  - Wooden Table 01 — Ethan Place — https://polyhaven.com/a/WoodenTable_01 — CC0 1.0
+  - Bench Vice 01 — Yann Kervran, Antanas Kep — https://polyhaven.com/a/bench_vice_01 — CC0 1.0
+  - Adjustable Wrench — Mateusz Sadek — https://polyhaven.com/a/adjustable_wrench — CC0 1.0
+  - Cross Pein Hammer — Tics — https://polyhaven.com/a/cross_pein_hammer — CC0 1.0
+  - Handsaw Wood — Konrad Szałankiewicz — https://polyhaven.com/a/handsaw_wood — CC0 1.0
+  - Wooden Crate 01 — James Ray Cock — https://polyhaven.com/a/wooden_crate_01 — CC0 1.0
+  - Wooden Crate 02 — James Ray Cock, Jurita Burger — https://polyhaven.com/a/wooden_crate_02 — CC0 1.0
+  - Barrel 03 — Serhii Khromov — https://polyhaven.com/a/barrel_03 — CC0 1.0
+  - Barrel 01 — Jorge Camacho — https://polyhaven.com/a/Barrel_01 — CC0 1.0
+  - Metal Jerrycan — Sean Buckley — https://polyhaven.com/a/metal_jerrycan — CC0 1.0
+  - Rusted Spade 01 — Blemonade — https://polyhaven.com/a/rusted_spade_01 — CC0 1.0
+  - Wooden Axe — Ulan Cabanilla — https://polyhaven.com/a/wooden_axe — CC0 1.0
+  - Wooden Broom — Balen — https://polyhaven.com/a/wooden_broom — CC0 1.0
+  - Wooden Ladder — Miroslav Turura — https://polyhaven.com/a/wooden_ladder — CC0 1.0
+
 Tự làm (không phải tài nguyên tải về):
 - Hải âu: lưới dựng bằng code (src/scene/birds.js) + atlas lông vẽ canvas, vỗ/lượn bằng shader. Không tìm được model hải âu rigged/animated CC0 hoặc giấy phép thoáng dùng được.
-- Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá.
+- Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá, sương ở thác.
+- Đồng hồ đo trong nhà máy phát điện: dựng bằng code (Retro Multimeter của Poly Haven không nén meshopt được).
