@@ -4,7 +4,7 @@
  *   const t = loadTex(BASE + 'textures/sand_03_diffuse_1024.webp', onLoad);   // trả về Texture NGAY (như TextureLoader.load)
  *
  * - Ảnh có trong src/scene/ktx2-list.json + máy hỗ trợ WebAssembly -> tải .ktx2 (ETC1S; normal map chế độ normal, xem scripts/ktx2-textures.mjs),
- *   trả về CompressedTexture rỗng, điền dữ liệu khi tải xong (giữ nguyên wrap / repeat / anisotropy / colorSpace người gọi đặt).
+ *   trả về CompressedTexture (1 điểm ảnh tạm), điền dữ liệu khi tải xong — cả các bản sao clone() tạo trước đó (giữ nguyên wrap / repeat / anisotropy / colorSpace người gọi đặt).
  * - Còn lại, ?ktx=0, hoặc tải .ktx2 lỗi khi chưa có ảnh -> WebP qua TextureLoader như cũ.
  * - Ảnh KTX2 đã lật dọc lúc mã hoá (giống flipY = true của WebP). Ảnh cần flipY = false (UV glTF) thì gọi loadTex(url, cb, { flipY: false })
  *   -> luôn dùng WebP.
@@ -42,37 +42,69 @@ export function syncTex(dst, src) {
   if (!src.isCompressedTexture || !dst.isCompressedTexture) return;
   for (const f of FIELDS) dst[f] = src[f];
 }
+/** điểm ảnh tạm tới khi ảnh KTX2 tải xong (thay vì đen): pháp tuyến phẳng / AO 1, nhám 0.8 / xám trung tính */
+function tmpPixel(name) {
+  if (/_nor/.test(name)) return [128, 128, 255, 255];
+  if (/_arm_|_rough|_ao_/.test(name)) return [255, 204, 0, 255];
+  return [150, 150, 150, 255];
+}
 export function loadTex(url, onLoad, o = {}) {
   const name = ktx && o.flipY !== false ? ktxName(url) : null;
   if (!name) return webp.load(url, onLoad);
-  // tới khi tải xong: 1 điểm ảnh RGBA thường (người gọi / bản sao có thể đặt needsUpdate sớm — mipmaps rỗng sẽ lỗi lúc tải lên GPU).
-  // Đổi format sang dạng nén lúc tải xong -> khoá texture đổi -> three tạo texture GL mới đúng kích thước.
-  const t = new THREE.CompressedTexture([{ data: new Uint8Array([128, 128, 255, 255]), width: 1, height: 1 }], 1, 1, THREE.RGBAFormat);
+  // tới khi tải xong: 1 điểm ảnh RGBA thường (tải lên GPU ngay -> không đen lúc chờ). Đổi format sang dạng nén lúc tải xong
+  // -> khoá texture đổi -> three tạo texture GL mới đúng kích thước.
+  const t = new THREE.CompressedTexture([{ data: new Uint8Array(tmpPixel(name)), width: 1, height: 1 }], 1, 1, THREE.RGBAFormat);
   t.generateMipmaps = false;
   t.flipY = false;
   t.name = name;
+  t.needsUpdate = true;
+  // mọi bản sao (clone, cả clone của clone) tạo trước khi tải xong: nhận dữ liệu cùng lúc với bản gốc
+  // (module hay làm map.clone() để đổi repeat — trước đây bản sao giữ mãi điểm ảnh tạm)
+  const fam = [t];
+  let done = false;
+  function cloneTracked() {
+    const c = Object.getPrototypeOf(this).clone.call(this);
+    if (!done) {
+      c.clone = cloneTracked;
+      fam.push(c);
+    }
+    return c;
+  }
+  t.clone = cloneTracked;
+  const finish = () => {
+    done = true;
+    for (const x of fam) delete x.clone;
+    fam.length = 0;
+  };
   ktx.load(
     BASE + 'assets/textures/ktx2/' + name + '.ktx2',
     (k) => {
-      for (const f of FIELDS) t[f] = k[f];
-      t.image = { width: k.image.width, height: k.image.height };
-      t.needsUpdate = true;
+      t.image = { width: k.image.width, height: k.image.height }; // Source dùng chung với các bản sao
+      for (const x of fam) {
+        for (const f of FIELDS) x[f] = k[f];
+        x.needsUpdate = true;
+      }
+      finish();
       k.dispose();
       if (onLoad) onLoad(t);
     },
     undefined,
     (e) => {
       console.warn('[texload] lỗi KTX2, dùng WebP', name, e);
-      // CompressedTexture không nhận ảnh thường: tải WebP vào Texture mới rồi chép nguồn
+      // CompressedTexture không nhận ảnh thường: tải WebP rồi đổi các texture đã trả ra thành Texture thường dùng ảnh đó
       webp.load(url, (w) => {
-        Object.setPrototypeOf(t, THREE.Texture.prototype);
-        t.isCompressedTexture = false;
-        t.source = w.source;
-        t.flipY = true;
-        t.mipmaps = [];
-        t.generateMipmaps = true;
-        t.minFilter = THREE.LinearMipmapLinearFilter;
-        t.needsUpdate = true;
+        for (const x of fam) {
+          Object.setPrototypeOf(x, THREE.Texture.prototype);
+          x.isCompressedTexture = false;
+          x.source = w.source;
+          x.format = THREE.RGBAFormat;
+          x.flipY = true;
+          x.mipmaps = [];
+          x.generateMipmaps = true;
+          x.minFilter = THREE.LinearMipmapLinearFilter;
+          x.needsUpdate = true;
+        }
+        finish();
         if (onLoad) onLoad(t);
       });
     },

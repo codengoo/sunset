@@ -38,6 +38,12 @@ async function encodeOne(file) {
   const { encodeToKTX2 } = await import('ktx2-encoder');
   const src = path.join(SRC, file);
   const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const dst = path.join(OUT, file.replace(/\.webp$/, '.ktx2'));
+  // nén khối 4x4 (BC7 / ETC / ASTC): cạnh không chia hết cho 4 thì GPU không nhận -> giữ WebP
+  if (info.width % 4 || info.height % 4) {
+    if (fs.existsSync(dst)) fs.unlinkSync(dst);
+    return { file, skip: true, inKB: 0, outKB: 0 };
+  }
   const mode = modeOf(file);
   const o = {
     generateMipmap: true,
@@ -49,7 +55,6 @@ async function encodeOne(file) {
   else if (mode == 'linear') Object.assign(o, { isUASTC: false, isPerceptual: false, isSetKTX2SRGBTransferFunc: false, qualityLevel: 160, compressionLevel: 2 });
   else Object.assign(o, { isUASTC: false, isPerceptual: true, isSetKTX2SRGBTransferFunc: true, qualityLevel: 255, compressionLevel: 2 });
   const out = await encodeToKTX2(new Uint8Array(fs.readFileSync(src)), o);
-  const dst = path.join(OUT, file.replace(/\.webp$/, '.ktx2'));
   fs.writeFileSync(dst, out);
   return { file, mode, inKB: Math.round(fs.statSync(src).size / 1024), outKB: Math.round(out.length / 1024) };
 }
