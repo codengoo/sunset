@@ -10,6 +10,7 @@ import { PIER } from './props.js';
 import { ISLE_NAMES, MAP, bakeMap, colorH, drawLake, worldH } from './mapdata.js';
 import { CC } from './cablecar.js';
 import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
+import { TOWER } from './towersite.js';
 
 export { ISLE_NAMES };
 
@@ -122,6 +123,12 @@ export async function worldMap({ px = 1600 } = {}) {
   c.beginPath();
   c.arc(X(PEAK.x), Z(PEAK.z), 3, 0, Math.PI * 2);
   c.fill();
+  // tháp canh Núi Mây
+  c.fillStyle = '#c4b294';
+  c.strokeStyle = 'rgba(40,30,20,.9)';
+  c.lineWidth = 1.2;
+  c.fillRect(X(TOWER.x) - 3, Z(TOWER.z) - 3, 6, 6);
+  c.strokeRect(X(TOWER.x) - 3, Z(TOWER.z) - 3, 6, 6);
 
   const font = (s, w = 600) => (c.font = `${w} ${s}px "Segoe UI", system-ui, sans-serif`);
   const text = (t, x, y, s, col = '#1d2a33', w = 600, align = 'center', halo = 'rgba(255,255,255,.85)') => {

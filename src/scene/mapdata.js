@@ -20,6 +20,7 @@ import { DOCK, INFLOW_PTS, LAKE, lakeQ, shoreR } from './lakesite.js';
 import { GIANTS } from './giantsite.js';
 import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
 import { BEACH_C, BEACH_SETS } from './beachset.js';
+import { TOWER, towerL, towerW } from './towersite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -63,6 +64,7 @@ export const LANDMARKS = [
   { x: CC.A.x, z: CC.A.z, ic: 'aerial-lift', name: 'Ga cáp treo ' + ISLE_NAMES.main },
   { x: CC.B.x, z: CC.B.z, ic: 'aerial-lift', name: 'Ga cáp treo ' + ISLE_NAMES.mtn },
   { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: 'Chòi đỉnh ' + ISLE_NAMES.mtn },
+  { x: TOWER.x, z: TOWER.z, ic: 'building-castle', name: TOWER.name },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: DOCK.x + Math.cos(DOCK.dir) * DOCK.len, z: DOCK.z + Math.sin(DOCK.dir) * DOCK.len, ic: 'anchor', name: 'Bến thuyền hồ Núi Mây' },
@@ -276,7 +278,7 @@ export function bakeMtn(budget = 4) {
         c.strokeStyle = 'rgba(40,30,20,.35)';
         c.lineWidth = 2.8;
         c.stroke();
-        c.strokeStyle = '#c9a06a';
+        c.strokeStyle = T.name == 'tower' ? '#b9b4aa' : '#c9a06a'; // đường mòn lát đá tới tháp canh: xám đá
         c.lineWidth = 2;
         c.stroke();
       }
@@ -308,6 +310,20 @@ export function bakeMtn(budget = 4) {
       c.beginPath();
       c.arc(PEAK.x - 4.6, PEAK.z + 4.4, 1, 0, Math.PI * 2);
       c.fill();
+      // tháp canh: sân đá (bệ) + thân tháp + sàn đua chìa ra phía trước
+      const poly = (pts, fill) => {
+        c.beginPath();
+        pts.forEach(([lx, lz], i) => (i ? c.lineTo(...towerW(lx, lz)) : c.moveTo(...towerW(lx, lz))));
+        c.closePath();
+        c.fillStyle = fill;
+        c.fill();
+        c.stroke();
+      };
+      c.strokeStyle = 'rgba(40,30,20,.7)';
+      c.lineWidth = 0.5;
+      poly([[-5.4, -5.4], [5.4, -5.4], [5.4, 5.4], [-5.4, 5.4]], '#9c9a92');
+      poly([[3.4, -2.3], [8.4, -2.3], [9.4, -1.3], [9.4, 1.3], [8.4, 2.3], [3.4, 2.3]], '#8a7a66');
+      poly([[-3.8, -3.8], [3.8, -3.8], [3.8, 3.8], [-3.8, 3.8]], '#c4b294');
       done(cv);
     };
     setTimeout(slice, 0);
@@ -515,6 +531,12 @@ function placeAt(x, z, feet) {
     const h = hAt(x, z);
     if (h < 0.2) return 'Dưới nước';
     if (Math.abs(x - HUT2.x) < HUT2.S + 0.1 && Math.abs(z - HUT2.z) < HUT2.S + 0.1) return 'Chòi ngắm cảnh';
+    {
+      const [lx, lz] = towerL(x, z);
+      if (Math.abs(lx) < 4.1 && Math.abs(lz) < 4.1) return feet > TOWER.yG + 28 ? 'Đỉnh ' + TOWER.name : 'Trong ' + TOWER.name;
+      if (lx > 3 && lx < 9.6 && Math.abs(lz) < 2.5 && feet > TOWER.yG + 25) return 'Sàn đua ' + TOWER.name;
+      if (Math.abs(lx) < 5.6 && Math.abs(lz) < 5.6) return TOWER.name;
+    }
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
     {
       const q = lakeQ(x, z),

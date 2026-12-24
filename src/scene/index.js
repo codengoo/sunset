@@ -12,6 +12,7 @@ import { WIND } from './util.js';
 import { addHut } from './hut.js';
 import { addBigSummit } from './bigsummit.js';
 import { grimeGroundAt, grimeStats, initGrime, updateGrime } from './groundgrime.js';
+import { addWatchtower } from './watchtower.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
@@ -113,6 +114,9 @@ export function createScene(stage, { onFrame } = {}) {
   const lake = addLake(scene, { sea: water, level: 'mid' });
   walker.addStatic({ zones: [lake.zone] });
   lake.onColliders = () => applyColliders();
+  // tháp canh trên sườn đông Đảo núi lớn (cầu thang trong thân tháp, sàn đua, đường mòn đá)
+  const watchtower = addWatchtower(scene, { level: 'mid' });
+  walker.addStatic({ segs: watchtower.colliders.segs, circles: watchtower.colliders.circles, zones: watchtower.zones });
   // chân tường bẩn / rêu (vá shader trong từng công trình) + dải đất sỏi, cỏ dại ôm chân tường (gộp 2 lượt vẽ)
   initGrime(scene);
   // cây cổ thụ khổng lồ (dựng một lần): thân, rễ trụ, cành rơi + mặt rễ leo được
@@ -271,6 +275,7 @@ export function createScene(stage, { onFrame } = {}) {
     bigSummit.setNight(nightK);
     harbor.setNight(nightK);
     car.setNight(nightK);
+    watchtower.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -510,6 +515,7 @@ export function createScene(stage, { onFrame } = {}) {
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));
+      watchtower.update(dt / 1000, cam);
       if (veg) veg.updateGrass(cam.position);
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
@@ -668,6 +674,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.grime = grimeStats;
   debug.grimeAt = grimeGroundAt;
   debug.giants = giants;
+  debug.watchtower = watchtower;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

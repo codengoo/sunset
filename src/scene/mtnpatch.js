@@ -17,6 +17,7 @@ import { mulberry32, rngKit } from './rng.js';
 import { ISLE_NAMES } from './islenames.js';
 import { COAST_LOOP, STATION_TRAIL, SUMMIT_TRAIL } from './mtntrails.js';
 import { LAKE_TRAIL, buildInflow, lakeCarve, lakeClear, lakeTint } from './lakesite.js';
+import { TOWER_TRAIL, towerClear, towerCut } from './towersite.js';
 
 const I = ISLETS.find((q) => q.id == 'mtn');
 const B = CC.B;
@@ -73,7 +74,7 @@ function padW(x, z) {
 }
 /** mặt đất trước khi khoét đường mòn: tự nhiên + nền đỉnh + nền ga */
 export function baseH(x, z) {
-  let h = lakeCarve(x, z, natural(x, z), true); // Hồ Núi Mây + suối chảy vào (lakesite.js)
+  let h = towerCut(x, z, lakeCarve(x, z, natural(x, z), true)); // Hồ Núi Mây + suối chảy vào (lakesite.js); nền tháp canh cắt vào sườn (towersite.js)
   const dp = Math.hypot(x - PEAK.x, z - PEAK.z);
   if (dp < PEAK.r + 18) h += (PEAK.y - h) * (1 - ss(PEAK.r, PEAK.r + 18, dp));
   const w = padW(x, z);
@@ -113,6 +114,7 @@ makeTrail(STATION_TRAIL, false, 'station');
 makeTrail(SUMMIT_TRAIL, false, 'summit');
 makeTrail(COAST_LOOP, true, 'coast');
 makeTrail(LAKE_TRAIL, false, 'lake');
+makeTrail(TOWER_TRAIL, false, 'tower');
 /* tra cứu: băm đoạn thẳng theo ô 8 m (mỗi đoạn ghi vào mọi ô trong tầm ảnh hưởng) */
 const TC = 8,
   TN = Math.ceil(MTN.size / TC),
@@ -203,6 +205,7 @@ CLEAR_FNS.push((x, z, pad) => {
   const t = trailQ(x, z);
   if (t && t.d < TW / 2 + 0.9 + pad) return true;
   if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.r + 1.5 + pad) return true;
+  if (towerClear(x, z, pad)) return true;
   return padW(x, z) > 0.05;
 });
 
@@ -460,7 +463,7 @@ export function addMountainProps(scene, models, level = 'mid') {
       const [x, z] = at ? at(R) : [MTN.x0 + 30 + R.rng() * (MTN.size - 60), MTN.z0 + 30 + R.rng() * (MTN.size - 60)],
         h = mtnH(x, z);
       const sl = Math.abs(mtnH(x + 1, z) - h) + Math.abs(mtnH(x, z + 1) - h);
-      if (!test(h, sl, x, z) || padW(x, z) > 0.02 || lakeClear(x, z, 1.5)) continue;
+      if (!test(h, sl, x, z) || padW(x, z) > 0.02 || lakeClear(x, z, 1.5) || towerClear(x, z, 1.5)) continue;
       const t = trailQ(x, z);
       if (t && t.d < 2.6) continue;
       if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.r + 0.8) continue;
