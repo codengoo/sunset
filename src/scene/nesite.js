@@ -196,10 +196,18 @@ function shelfH(q, h) {
   for (const S of SHELF) {
     if (Math.sign(q.lat) != S.sd) continue;
     const a = Math.abs(q.lat);
-    if (a < S.a0 - 0.01 || q.t < S.t0 - 3 || q.t > S.t1 + 3 || a > S.a1 + 3) continue;
-    // vách sau + hai vách bên dựng đứng (8 m cao mỗi m ngang)
-    const out = Math.max(q.t - S.t1, S.t0 - q.t, a - S.a1, 0);
-    h = Math.min(h, S.Y + out * 8);
+    if (a < S.a0 - 3.5 || q.t < S.t0 - 3 || q.t > S.t1 + 3 || a > S.a1 + 3) continue;
+    // dải mép vực ngay trước mép thềm: hạ xuống bằng mặt thềm (không để gờ đất cao chắn đầu cầu)
+    if (a < S.a0) {
+      if (q.t > S.t0 - 2 && q.t < S.t1 + 2) h = Math.min(h, S.Y - 0.05);
+      continue;
+    }
+    // sát cửa hầm: dựng đứng 6 m (tường cửa đá xây che kín) rồi nghiêng ~67°; xa cửa nghiêng ~67° từ chân
+    // (vách đứng cao trên lưới 1 m sẽ thành răng cưa tam giác lớn)
+    const out = Math.max(q.t - S.t1, S.t0 - q.t, a - S.a1, 0),
+      near = 1 - ss(3.6, 5.5, Math.abs(q.t - BR.t)),
+      v = near * Math.min(out * 8, 6 + Math.max(0, out - 0.75) * 2.4) + (1 - near) * out * 2.4;
+    h = Math.min(h, S.Y + v);
   }
   return h;
 }

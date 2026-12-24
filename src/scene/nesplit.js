@@ -194,24 +194,24 @@ function groundMat() {
     ob = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     ob(sh, r);
-    sh.uniforms.tRock = { value: rk.map };
-    sh.uniforms.tRockN = { value: rk.normalMap };
-    sh.fragmentShader = 'uniform sampler2D tRock,tRockN;\n' + sh.fragmentShader.replace(
+    sh.uniforms.tNeRk = { value: rk.map };
+    sh.uniforms.tNeRkN = { value: rk.normalMap };
+    sh.fragmentShader = 'uniform sampler2D tNeRk,tNeRkN;\n' + sh.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
 {vec3 wn=normalize(inverseTransformDirection(normal,viewMatrix));
- float rk=1.-smoothstep(.3,.5,wn.y);
+ float rk=1.-smoothstep(.4,.64,wn.y); // phủ đúng vùng đá dốc của detailMat (cùng ngưỡng) bằng đá Rock Face 03 hai tỉ lệ
  if(rk>.002){
   vec3 bw=pow(abs(wn),vec3(4.));bw/=bw.x+bw.y+bw.z;
   vec2 a1=vWp.zy*.14,a2=vWp.xz*.14,a3=vWp.xy*.14,b1=vWp.zy*.031+.37,b2=vWp.xz*.031+.37,b3=vWp.xy*.031+.37;
-  vec3 c=(texture2D(tRock,a1).rgb*bw.x+texture2D(tRock,a2).rgb*bw.y+texture2D(tRock,a3).rgb*bw.z)*.62
-        +(texture2D(tRock,b1).rgb*bw.x+texture2D(tRock,b2).rgb*bw.y+texture2D(tRock,b3).rgb*bw.z)*.38;
+  vec3 c=(texture2D(tNeRk,a1).rgb*bw.x+texture2D(tNeRk,a2).rgb*bw.y+texture2D(tNeRk,a3).rgb*bw.z)*.62
+        +(texture2D(tNeRk,b1).rgb*bw.x+texture2D(tNeRk,b2).rgb*bw.y+texture2D(tNeRk,b3).rgb*bw.z)*.38;
   float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.6);c=(c-.5*l)*1.35+.5*l;c*=.92;
   // vệt ẩm sẫm + tảo sát mặt nước, rêu trên gờ hướng lên
   c*=mix(.55,1.,smoothstep(.3,3.,vWp.y));c=mix(c,c*vec3(.75,.85,.62),(1.-smoothstep(.5,2.5,vWp.y))*.6);
   c=mix(c,vec3(.06,.075,.035)+c*vec3(.35,.45,.25),smoothstep(.3,.52,wn.y)*.55);
   diffuseColor.rgb=mix(diffuseColor.rgb,c*mix(vec3(1.),vColor.rgb/max(vec3(.2),vec3(dot(vColor.rgb,vec3(.33)))),.12),rk);
-  vec3 n1=texture2D(tRockN,a1).xyz*2.-1.,n2=texture2D(tRockN,a2).xyz*2.-1.,n3=texture2D(tRockN,a3).xyz*2.-1.;
+  vec3 n1=texture2D(tNeRkN,a1).xyz*2.-1.,n2=texture2D(tNeRkN,a2).xyz*2.-1.,n3=texture2D(tNeRkN,a3).xyz*2.-1.;
   n1=vec3(n1.xy+wn.zy,abs(n1.z)*wn.x);n2=vec3(n2.xy+wn.xz,abs(n2.z)*wn.y);n3=vec3(n3.xy+wn.xy,abs(n3.z)*wn.z);
   vec3 wN=normalize(n1.zyx*bw.x+n2.xzy*bw.y+n3.xyz*bw.z);
   normal=normalize(mix(normal,(viewMatrix*vec4(wN,0.)).xyz,rk));
@@ -460,7 +460,14 @@ function swayMat(m, k = 1) {
       );
   };
   m.customProgramCacheKey = () => (ck ? ck.call(m) : '') + 'sway' + k;
+  m.userData.swayK = k;
   return m;
+}
+/** vật liệu đổ bóng cùng độ dời đung đưa (không thì mặt cầu võng xuống tự nằm trong bóng của chính nó) */
+function swayDepth(mesh) {
+  const k = mesh.material.userData.swayK;
+  if (k != null) mesh.customDepthMaterial = swayMat(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), k);
+  return mesh;
 }
 /** vật liệu PBR nhám tối thiểu (như cablecar.js), tuỳ chọn khử màu */
 function pmat(id, size, o = {}) {
@@ -517,7 +524,7 @@ function addBridge(group, ts) {
     // thép sơn xám (tháp, cột lan can thềm), thép mạ (khung mặt cầu), ván gỗ, bê tông
     tower: pmat('metal016', ts, { metal: 0.1, rmin: 0.45, color: 0xb8bcc0, env: 1.3, desat: 0.6 }),
     frame: swayMat(pmat('metal032', ts, { metal: 0.25, rmin: 0.5, color: 0xb9bbbd, env: 0.7, desat: 0.7 })),
-    plank: swayMat(matte(pbrMat('weathered_planks', ts, 1), { sat: 0.5, k: 0.95, rough: 0.85, env: 0.25 })),
+    plank: swayMat(matte(pbrMat('weathered_planks', ts, 1), { sat: 0.55, k: 1.05, rough: 0.85, env: 0.9 })),
     conc: pmat('concrete_wall_008', ts, { rmin: 0.75, color: 0xd8d4cc }),
   };
   const rt = pbr('rope001', ts),
@@ -629,6 +636,7 @@ function addBridge(group, ts) {
     m.receiveShadow = !rope;
     m.frustumCulled = false;
     m.name = 'ne-bridge-' + k;
+    swayDepth(m);
     group.add(m);
     // chân tường bẩn / ẩm / rêu: mố bê tông, chân tháp thép (groundgrime.js)
     if (k == 'conc' || k == 'tower') addGrime(m, { k: k == 'conc' ? 1 : 0.6 });
