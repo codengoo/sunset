@@ -170,7 +170,17 @@ export const LAYOUT = {
 };
 
 /* ---------------- đường dây 220 kV ---------------- */
-export const TOWERS = POWER.towers.map((t, i, A) => {
+/** dời cột dọc tuyến (m, về phía cột trước 'prev' / cột sau 'next') để chân + móng cách mép công trình đường ô tô đã dựng ≥ 1 m
+ *  (scripts/piers-check.mjs). Cột 5 (vượt biển, chân 19 m) quy hoạch đứng giữa đường Hòn Tây: lùi 26 m về phía cột 4 (khe hở 2.1 m). */
+const TOWER_SLIDE = { 4: ['prev', 26] };
+const TOWER_POS = POWER.towers.map((t, i, A) => {
+  const m = TOWER_SLIDE[i];
+  if (!m) return t;
+  const o = A[m[0] == 'prev' ? i - 1 : i + 1],
+    L = Math.hypot(o.x - t.x, o.z - t.z);
+  return { ...t, x: t.x + ((o.x - t.x) * m[1]) / L, z: t.z + ((o.z - t.z) * m[1]) / L, plan: [t.x, t.z] };
+});
+export const TOWERS = TOWER_POS.map((t, i, A) => {
   const a = A[i - 1],
     b = A[i + 1];
   const dir = (p, q) => Math.atan2(q.z - p.z, q.x - p.x);

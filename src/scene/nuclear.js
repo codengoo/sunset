@@ -570,7 +570,7 @@ export function palisade(group, F, y, colliders, gaps = []) {
     for (let s = 0; s <= Ls; s += 0.2) {
       const x = a[0] + tx * s,
         z = a[1] + tz * s;
-      const g = gaps.some((G) => Math.abs(x - G.x) < G.hw && Math.abs(z - G.z) < 4);
+      const g = gaps.some((G) => Math.abs(x - G.x) < G.hw && Math.abs(z - G.z) < 6.5); // rào chạy cách tâm cổng 4.2 m (z −58.8): trước chắn ngang lối vào đường Hòn Tây
       if (g) {
         flush(s);
         open = true;

@@ -34,3 +34,21 @@ export function countOnRoad(pts, pad = 0.5) {
     }
   return { n, bad };
 }
+
+/** Va chạm tròn của vật nằm dưới mặt đường ô tô (đá suối dưới gầm cầu bản / cầu cạn; đá ven hồ dưới vách bãi đỗ cao hơn hẳn):
+ *  chân ≥ mặt đường − 0.3 thì không chặn (top) -> xe / người trên mặt đường không vướng vật dưới gầm / dưới vách. Sửa tại chỗ.
+ *  Vật trên nền đường (cùng cao độ) giữ nguyên (scripts/piers-check.mjs báo nếu lấn mặt đường). */
+export function underDeck(circles) {
+  for (const c of circles) {
+    const q = roadQ(c.x, c.z);
+    if (q) {
+      const X = xsOf(q.w, q.k),
+        e = q.l > 0 ? X.pl + X.wl : X.pr + X.wr;
+      if (q.d < e + GUARD + c.r + 0.3 && ('cvbd'.includes(q.k) || (c.y != null && q.y - c.y > 2.5))) c.top = Math.min(c.top ?? 1e9, q.y - 0.3);
+    }
+    const a = padsNear(c.x, c.z);
+    if (a && c.y != null)
+      for (const p of a) if (padDist(p, c.x, c.z) < GUARD + c.r + 0.3 && p.y - c.y > 2.5) c.top = Math.min(c.top ?? 1e9, p.y - 0.3);
+  }
+  return circles;
+}

@@ -22,6 +22,7 @@ import { CLEAR_FNS } from './route.js';
 import { EXTRA_LINES, EXTRA_MARKS } from './mapextra.js';
 import { railClear } from './railsite.js';
 import { roadSurf } from './roadkeep.js';
+import { padDist, padsNear, roadQ, xsOf } from './roadnet.js';
 import { pathDist } from './route.js';
 
 // chừa cây trong hành lang tuyến; mốc ga + nét ray trên bản đồ
@@ -128,6 +129,89 @@ const P_KE = [
   [-8.2, -0.6],
   [-15.5, -6.5],
 ];
+/** Bỏ phần đoạn va chạm (mép dầm / lan can ray) nằm trên mặt nhựa + lề bộ hành của đường ô tô đã dựng hoặc trong nút / bãi đỗ
+ *  ở cùng cao độ (vd. mép làn ô tô Cầu Mây chạy vào ngã ba đầu cầu): lan can thật phía ô tô do roads.js dựng. */
+function offRoad(list) {
+  const out = [];
+  for (const g of list) {
+    const L = Math.hypot(g.bx - g.ax, g.bz - g.az),
+      n = Math.max(1, Math.ceil(L / 0.5)),
+      ff = (g.bot != null ? g.bot : -1e9) + 1.2;
+    const on = (t) => {
+      const x = g.ax + (g.bx - g.ax) * t,
+        z = g.az + (g.bz - g.az) * t;
+      const q = roadQ(x, z);
+      if (q && q.y > ff - 1.6 && (g.top == null || q.y < g.top - 0.6)) {
+        const X = xsOf(q.w, q.k);
+        if (q.d < (q.l > 0 ? X.pl + X.wl : X.pr + X.wr) - 0.1) return true;
+      }
+      const a = padsNear(x, z);
+      if (a) for (const p of a) if (padDist(p, x, z) < -0.3 && p.y > ff - 1.6 && (g.top == null || p.y < g.top - 0.6)) return true;
+      return false;
+    };
+    let t0 = null;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n,
+        bad = on(t);
+      if (!bad && t0 == null) t0 = t;
+      if ((bad || i == n) && t0 != null) {
+        const t1 = bad ? Math.max(t0, t - 0.5 / n) : t;
+        if (t1 - t0 > 0.05 / L) out.push(t0 == 0 && t1 == 1 ? g : { ...g, ax: g.ax + (g.bx - g.ax) * t0, az: g.az + (g.bz - g.az) * t0, bx: g.ax + (g.bx - g.ax) * t1, bz: g.az + (g.bz - g.az) * t1 });
+        t0 = null;
+      }
+    }
+  }
+  return out;
+}
+/* Kè phía đất liền chỗ đường ô tô (thấp hơn mặt kè) chạy sát: mái 1:1.2 trồi lên mặt đường (đường bắc Đảo Hoàng Hôn trước ga)
+ * -> thay bằng tường chắn đứng, mặt kè dừng cách mép công trình đường (bó vỉa / hộ lan) 0.5 m, chân tường dưới mặt đường 1 m.
+ * keAt(s) -> { c: bề rộng mặt kè phía đất liền (≤ 8.2), k: 0 mái / 1 tường, yb: chân tường (tương đối mặt ray) } */
+const KE_W = 8.2;
+let KE_G = null;
+function keAt(s) {
+  const main = TRK.main,
+    s0 = S_MAIN.cmEnd - 6,
+    s1 = main.L + 6;
+  if (!KE_G) {
+    const n = Math.ceil(s1 - s0) + 1,
+      raw = [],
+      p = {};
+    for (let i = 0; i < n; i++) {
+      main.at(s0 + i, p);
+      let hit = null;
+      for (let d = -3.0; d >= -16; d -= 0.1) {
+        const x = p.x + p.tz * d,
+          z = p.z - p.tx * d;
+        if (!roadSurf(x, z, p.y - 0.6, 0.5)) continue;
+        const q = roadQ(x, z);
+        const ry = q && q.d < 8 ? q.y : p.y;
+        if (ry > p.y - 0.6 + 0.05) continue; // mặt đường cao hơn mặt kè: kè nằm dưới đường
+        hit = { c: Math.max(3.4, Math.min(KE_W, -d)), yb: ry - p.y - 1 };
+        break;
+      }
+      raw.push(hit);
+    }
+    KE_G = raw.map((_, i) => {
+      let c = KE_W,
+        yb = 0,
+        w = 0;
+      for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) {
+        const h = raw[j];
+        if (!h) continue;
+        if (Math.abs(j - i) <= 3) c = Math.min(c, h.c);
+        yb = Math.min(yb, h.yb);
+        w = Math.max(w, 1 - Math.max(0, Math.abs(j - i) - 3) / 4);
+      }
+      return { c, k: w, yb: Math.min(-1.2, yb) };
+    });
+  }
+  const i = Math.max(0, Math.min(KE_G.length - 1, Math.round(s - s0)));
+  return KE_G[i];
+}
+const keProf = (s) => {
+  const { c, k, yb } = keAt(s);
+  return [...P_KE.slice(0, 6), [-c, -0.6], [-15.5 + (15.5 - c - 0.12) * k, -6.5 + (yb + 6.5) * k]];
+};
 // lan can thép (tay vịn) trên gờ bê tông
 const P_HANDRAIL = (d, y0) => [
   [d - 0.03, y0],
@@ -282,7 +366,7 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
     const s0 = S_MAIN.cmEnd - 2,
       s1 = main.L,
       r = R('railMain');
-    r.bin.add('ke', sweep(main, s0, s1 + 3, P_KE, { tile: tileOf('ke'), step: 4, cap0: true, cap1: true, closed: true }));
+    r.bin.add('ke', sweep(main, s0, s1 + 3, keProf, { tile: tileOf('ke'), step: 2, cap0: true, cap1: true, closed: true }));
     // lề đất trồng hoa phía đất liền (mặt kè)
     r.bin.add(
       'soil',
@@ -290,11 +374,11 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
         main,
         s0,
         s1 + 3,
-        [
-          [-8.2, -0.58],
+        (s) => [
+          [-keAt(s).c, -0.58],
           [-3.0, -0.58],
         ],
-        { tile: tileOf('soil') },
+        { tile: tileOf('soil'), step: 2 },
       ),
     );
     r.dbin.add('handrail', sweep(main, s0, s1 + 3, P_HANDRAIL(3.42, 0.95), { tile: 1, closed: true }));
@@ -392,7 +476,7 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
           ad = q.ad;
         if (sec == 'via' && ad < 2.8) take(q.y - 0.2);
         else if ((sec == 'ground' || sec == 'cut') && ad < 3.0) take(q.y - 0.2 - (ad > 1.8 ? (ad - 1.8) * 0.3 : 0));
-        else if (sec == 'ke' && q.d < 3.4 && q.d > -8.2) take(ad < 1.8 ? q.y - 0.2 : q.y - 0.58);
+        else if (sec == 'ke' && q.d < 3.4 && q.d > -keAt(q.s).c) take(ad < 1.8 ? q.y - 0.2 : q.y - 0.58);
       }
       const qs = spur.near(x, z);
       if (qs && qs.s > SPUR_SEC.sLeave - 1 && qs.ad < 2.8) take(qs.s > YARD.sIn ? (qs.ad < 1.5 ? qs.y - 0.08 : null) : qs.y - 0.2);
@@ -402,7 +486,8 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
       if (qy && qy.ad < 1.5) take(qy.y - 0.08);
       const st = stations.floor(x, z, f);
       if (st != null && f > st - 2.6) y = y == null ? st : Math.max(y, st);
-      return y;
+      // trên mặt đường ô tô đã dựng (cùng tầng): mặt đi do roads.js lo — mép dầm / mặt kè ray không đè lên nút / đường (ngã ba đầu Cầu Mây)
+      return y != null && roadSurf(x, z, y, 0) ? null : y;
     },
     ceil: () => 1e9,
     surf(x, z, g) {
@@ -413,7 +498,7 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
     },
   };
   void LOOP;
-  if (walker) walker.addStatic({ segs: segs.concat(bridges.segs, stations.segs), zones: [zone], circles: bridges.circles.concat(stations.circles) });
+  if (walker) walker.addStatic({ segs: offRoad(segs.concat(bridges.segs, stations.segs)), zones: [zone], circles: bridges.circles.concat(stations.circles) });
 
   /* ---- đoàn tàu ---- */
   const trains = addTrains(scene, { walker, hud, stations, quality });

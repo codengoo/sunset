@@ -523,8 +523,31 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     return hit;
   }
 
+  /** (kiểm thử) các vật cản (hình tròn / đoạn) chặn hình tròn bán kính r ở độ cao chân ff tại (x, z) — không đẩy */
+  function hitsAt(x, z, r, ff) {
+    const out = [],
+      ci = Math.floor(x / CELL),
+      cj = Math.floor(z / CELL),
+      seen = new Set();
+    for (let i = ci - 1; i <= ci + 1; i++)
+      for (let j = cj - 1; j <= cj + 1; j++)
+        for (const c of grid.get(i + ',' + j) || []) {
+          if (seen.has(c) || c.car) continue;
+          seen.add(c);
+          if (Math.hypot(x - c.x, z - c.z) < c.r + r && ff > c.y - 2.5 && (c.top == null || ff < c.top)) out.push(c);
+        }
+    for (const s of segs) {
+      const vx = s.bx - s.ax,
+        vz = s.bz - s.az,
+        t = Math.max(0, Math.min(1, ((x - s.ax) * vx + (z - s.az) * vz) / (vx * vx + vz * vz)));
+      if (Math.hypot(x - s.ax - vx * t, z - s.az - vz * t) < s.r + r && ff < (s.top != null ? s.top : PLAT + HUT.FL + 0.9) && (s.bot == null || ff > s.bot - 1)) out.push(s);
+    }
+    return out;
+  }
+
   const walker = {
     collideR,
+    hitsAt,
     /** vùng đặc biệt (hầm, tháp, kho, ga) — xe không được vào */
     get zones() {
       return zones;

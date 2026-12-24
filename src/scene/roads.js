@@ -187,7 +187,29 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
   const islands = []; // đảo giữa vòng xuyến (va chạm tròn)
   const piers = []; // { x, z, y (đáy dầm), g (mặt đất), yaw, w (bề rộng xà), reg, r }
 
+  /** điểm mép (x, z, y) nằm hẳn trong mặt nhựa / lề của một tuyến (thường là tuyến khác ở chỗ nối) hoặc trong nút / bãi đỗ cùng cao độ */
+  const onOther = ([x, z, y]) => {
+    const q = roadQ(x, z);
+    if (q && Math.abs(q.y - y) < 1.5) {
+      const X = xsOf(q.w, q.k);
+      if (q.d < (q.l > 0 ? X.pl + X.wl : X.pr + X.wr) - 0.3) return true;
+    }
+    const a = padsNear(x, z);
+    if (a) for (const p of a) if (padDist(p, x, z) < -0.6 && Math.abs(p.y - y) < 1.5) return true;
+    return false;
+  };
+  /** va chạm mép (lan can / gờ / hộ lan): bỏ phần chạy vào mặt tuyến khác / trong nút (đầu tuyến ở chỗ nối), rồi gộp */
   const edgeSeg = (pts, r, top, bot) => {
+    let run = [];
+    for (const q of pts) {
+      if (onOther(q)) {
+        if (run.length > 1) edgeSeg0(run, r, top, bot);
+        run = [];
+      } else run.push(q);
+    }
+    if (run.length > 1) edgeSeg0(run, r, top, bot);
+  };
+  const edgeSeg0 = (pts, r, top, bot) => {
     // Douglas–Peucker gộp đoạn gần thẳng (ít đoạn va chạm hơn)
     const keep = new Uint8Array(pts.length);
     keep[0] = keep[pts.length - 1] = 1;
@@ -547,6 +569,16 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     }
   }
   function edgeKind(w, i, side, k) {
+    // mép nằm trên mặt nhựa của tuyến khác (đoạn nhập tuyến, vd. nhánh Tây Bắc nhập đường vòng): không dựng gờ / rãnh / hộ lan
+    {
+      const p = w.P[i],
+        sd = side ? -1 : 1,
+        q = roadQ(p.x + p.tz * sd * (P + 0.3), p.z - p.tx * sd * (P + 0.3));
+      if (q && q.w !== w && Math.abs(q.y - p.y) < 1) {
+        const X = xsOf(q.w, q.k);
+        if (q.d < (q.l > 0 ? X.pl + X.wl : X.pr + X.wr)) return 'none';
+      }
+    }
     const d = w.drop[i][side];
     if (k == 'k' && d > 1.6) return 'wall';
     if (d > 1.6) return 'guard';
@@ -554,6 +586,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     return 'plain';
   }
   function edgeBuild(w, reg, i0, i1, sd, kind) {
+    if (kind == 'none') return;
     const E = P;
     // lề đất / vai đường: dải bê tông mỏng mép nhựa (bó vỉa thấp)
     extrude(B(reg, 'kerb'), w, i0, i1, [
@@ -666,18 +699,32 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     }
     return best;
   }
+  /** hướng (ux, uz) từ tâm nút p là chỗ một tuyến đường rẽ ra (mặt nhựa / lề + 0.9 m): không dựng kè + lan can mép nút cắt ngang lối */
+  function wayEntry(p, ux, uz) {
+    for (const d of [0.6, 1.5, 3]) {
+      const q = roadQ(p.x + ux * (p.r + d), p.z + uz * (p.r + d));
+      if (!q || Math.abs(q.y - p.y) > 2.5) continue;
+      const X = xsOf(q.w, q.k);
+      if (q.d < (q.l > 0 ? X.pl + X.wl : X.pr + X.wr) + 0.9) return true;
+    }
+    return false;
+  }
   function padBuild(p) {
     const reg = p.reg || (p.id == 'J_MAIN' ? 'roadMain' : 'roadMtn');
     const bin = B(reg, 'asphalt'),
       N = 48,
       y = p.y + 0.02;
     const c = bin.v(p.x, y, p.z, p.x / 3, p.z / 3);
-    const ring = [];
+    const ring = [],
+      clip = []; // đỉnh bị dây cung p.cut cắt (phía đường ray): không dựng kè / lan can ở đó
     for (let i = 0; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2,
-        x = p.x + Math.cos(a) * p.r,
+      const a = (i / N) * Math.PI * 2;
+      let x = p.x + Math.cos(a) * p.r,
         z = p.z + Math.sin(a) * p.r;
+      const o = p.cut ? (x - p.x) * p.cut.nx + (z - p.z) * p.cut.nz - p.cut.d : -1;
+      if (o > 0) (x -= p.cut.nx * o), (z -= p.cut.nz * o);
       ring.push([x, z]);
+      clip.push(o > -0.05);
     }
     const ids = ring.map(([x, z]) => bin.v(x, y, z, x / 3, z / 3));
     for (let i = 0; i < N; i++) bin.idx.push(c, ids[i + 1], ids[i]);
@@ -693,7 +740,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         ux = Math.cos(a),
         uz = Math.sin(a),
         g = hAt(x + ux * 3.5, z + uz * 3.5),
-        low = p.y - g > 1.6;
+        low = p.y - g > 1.6 && !clip[i] && !wayEntry(p, ux, uz);
       if (low && (p.kind == 'k' || p.reg == 'roadMtnUp')) { // nhánh núi: đỉnh cua trên sườn có tường đá + lan can phía thấp
         const dep = p.y - Math.min(g, p.y - 1.5) + 0.8,
           r0 = p.r + 0.6;
@@ -840,6 +887,24 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
         if (dg > 1.5 || tg < -0.2 || tg > 1.2) continue;
         const h = 1.8 / L;
         iv = iv.flatMap(([t0, t1]) => [[t0, Math.min(t1, tg - h)], [Math.max(t0, tg + h), t1]]).filter(([t0, t1]) => t1 - t0 > 0.4 / L);
+      }
+      // chừa lối chỗ tuyến đường (mặt nhựa / lề + 0.4 m) đi qua mép bãi (vd. Cầu Hòn Ngọc vào bãi Hòn Ngọc, vịnh đỗ sát mép đường)
+      {
+        const m = Math.max(2, Math.ceil(L / 0.25)),
+          on = [];
+        for (let j = 0; j <= m; j++) {
+          const t = j / m,
+            q = roadQ(ax + (bx - ax) * t - nx * 0.2, az + (bz - az) * t - nz * 0.2);
+          let hit = false;
+          if (q && Math.abs(q.y - p.y) < 1.5 && (q.w.id != p.way || q.s < q.w.L - 1.5)) {
+            const X = xsOf(q.w, q.k);
+            hit = q.d < (q.l > 0 ? X.pl + X.wl : X.pr + X.wr) + 0.4;
+          }
+          on.push(hit);
+        }
+        const cut = [];
+        for (let j = 0; j <= m; j++) if (on[j]) cut.push([(j - 0.5) / m, (j + 0.5) / m]);
+        for (const [c0, c1] of cut) iv = iv.flatMap(([t0, t1]) => [[t0, Math.min(t1, c0)], [Math.max(t0, c1), t1]]).filter(([t0, t1]) => t1 - t0 > 0.4 / L);
       }
       for (const [t0, t1] of iv) {
         const A = [ax + (bx - ax) * t0 - nx * 0.2, az + (bz - az) * t0 - nz * 0.2],

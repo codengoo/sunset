@@ -8,7 +8,7 @@
  *   b  Cầu Hòn Ngọc (dầm liên tục 5 nhịp)                                  c  cầu bản ngắn qua suối / gốc cầu tàu
  * Bảng KIND sinh bằng scripts/road-kinds.mjs (lấy mẫu độ cao tự nhiên dọc tim tuyến), sửa tay vài chỗ (ghi chú tại chỗ). */
 import { BRIDGES, NODES, ROADS } from './routes-plan.js';
-import { cmLocal, cmY } from './railsite.js';
+import { TRK, cmLocal, cmY } from './railsite.js';
 
 /** mặt cắt ngang (m) */
 export const XS = {
@@ -69,6 +69,30 @@ function westDeck() {
 export const PLANT_GATE = { x: -2877, z: -63, y: 7 };
 const westPts = [[PLANT_GATE.x, PLANT_GATE.z, PLANT_GATE.y], ...ROADS.roadHT.pts.slice().reverse().slice(1), ...westDeck(), ...ROADS.rampNW.pts];
 
+/** thay back đoạn cuối polyline [x, z, y] bằng Bézier bậc ba tiếp tuyến cả hai đầu: điểm cuối giữ nguyên, hướng cuối (ux, uz);
+ *  k1 / k2: tay đòn đầu / cuối (m) */
+function endCurve(src, [ux, uz], back, k1, k2) {
+  const i0 = src.length - 1 - back,
+    P0 = src[i0],
+    Pm = src[i0 - 1],
+    P3 = src[src.length - 1],
+    L = Math.hypot(P0[0] - Pm[0], P0[1] - Pm[1]),
+    dx = (P0[0] - Pm[0]) / L,
+    dz = (P0[1] - Pm[1]) / L,
+    C1 = [P0[0] + dx * k1, P0[1] + dz * k1],
+    C2 = [P3[0] - ux * k2, P3[1] - uz * k2],
+    out = src.slice(0, i0 + 1),
+    n = 24;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n,
+      a = (1 - t) ** 3,
+      b = 3 * (1 - t) ** 2 * t,
+      c = 3 * (1 - t) * t * t,
+      d = t ** 3;
+    out.push([a * P0[0] + b * C1[0] + c * C2[0] + d * P3[0], a * P0[1] + b * C1[1] + c * C2[1] + d * P3[1], P0[2] + (P3[2] - P0[2]) * t]);
+  }
+  return out;
+}
 /** Các tuyến. isle: lưới địa hình chứa phần nền (groundmods). walk: lề bộ hành (+1 trái / -1 phải theo hướng đi) trên phần cầu. */
 const SHIFT_CC = 5;
 const DEF = [
@@ -93,6 +117,8 @@ const DEF = [
     kinds: null, // tính trong mkWest()
     lamps: 'bridge',
     lift: [[-1, 0, 0, 125, 7]], // vuốt từ cổng nhà máy +7 lên đồng mức +13 (dốc ~5 %)
+    // nhánh Tây Bắc nhập đường vòng trước nút J_NW (mặt nhựa chồng ~30 m): 52..29 m cuối hạ dần về đúng cao độ đường vòng (dốc ~7 %)
+    merge: ['ring', 52, 29],
   },
   {
     id: 'mayBr',
@@ -103,7 +129,10 @@ const DEF = [
     lamps: 'bridge',
     walk: 0,
   },
-  { id: 'main', name: ROADS.roadMain.name, src: ROADS.roadMain.pts, isle: 'main', kinds: [K(0, 20, 'k'), K(20, 133, 'g'), K(133, 148, 'c'), K(148, 181, 'g')], lamps: [[0, 181]], lift: [[112, 135, 146, 180.5, 5.9]] }, // cầu bản cửa suối (166, -133): nước +4.6, mặt đường nâng +5.9, xuống cầu đá vòm dốc 11 %
+  // đầu cuối: vuốt cong 38 m cuối (bán kính nhỏ nhất ~10 m) cho tiếp tuyến trục Cầu đá vòm (bigbridge.js BIG.ux/uz; tuyến cũ gãy 60° ngay mố, lan can đầu cầu cắt vào mặt đường)
+  { id: 'main', name: ROADS.roadMain.name, src: endCurve(ROADS.roadMain.pts, [0.3592, -0.9333], 4, 14, 18), isle: 'main', kinds: [K(0, 20, 'k'), K(20, 133, 'g'), K(133, 148, 'c'), K(148, 181, 'g')], lamps: [[0, 181]],
+    // s 6..42: tim đường cách tim ray 7.8 m (mép nhựa sát chân kè ray, đường thấp hơn ray tới 1.5 m) -> dời 1.3 m ra xa ray
+    shift: [[6, 16, 28, 42, -1.3]], lift: [[112, 135, 146, 180.5, 5.9]], endCut: true }, // cầu bản cửa suối (166, -133): nước +4.6, mặt đường nâng +5.9, xuống cầu đá vòm dốc 11 %
   { id: 'hnW', name: ROADS.roadHN.name, src: ROADS.roadHN.pts, isle: 'main', kinds: [K(0, 26, 'k'), K(26, 84, 'g'), K(84, 94, 'c'), K(94, 109, 'k')], lamps: [[0, 109]] },
   { id: 'hnBr', name: ROADS.bridgeHN.name, src: ROADS.bridgeHN.pts, isle: 'sw', kinds: [K(0, 182.5, 'b')], lamps: 'bridge', walk: -1, hw: 4.25 },
   { id: 'hnPark', name: ROADS.parkHN.name, src: ROADS.parkHN.pts, isle: 'sw', kinds: [K(0, 19, 'k')], lamps: [[0, 19]] },
@@ -133,6 +162,17 @@ export const PADS = [
   { id: 'P_FOOT', x: -1563.1, z: 1190.6, y: 86.00, r: 13, isle: 'mtn', kind: 'g', reg: 'roadMtnUp', name: 'Bãi đỗ chân Thác Mây', bays: 6 },
   { id: 'HP_L1', x: -1381.9, z: 978.3, y: 152.96, r: 12, isle: 'mtn', kind: 'g', reg: 'roadMtnUp' },
 ];
+// Ngã ba đầu Cầu Mây: mặt nút tròn r 10 trùm lên đường ray chính ~2 m (tim ray cách tâm nút 7.9 m) -> cắt theo dây cung song song
+// tim ray, cách tim ray 3.6 m (mép nền ray phía đất liền); padDist / san nền / mặt nhựa theo dây cung
+{
+  const p = PADS.find((q) => q.id == 'J_MAIN'),
+    T = TRK.main,
+    f = T.at(T.near(p.x, p.z).s),
+    dx = f.x - p.x,
+    dz = f.z - p.z,
+    L = Math.hypot(dx, dz);
+  p.cut = { nx: dx / L, nz: dz / L, d: L - 3.6 };
+}
 /** bãi đỗ: hình chữ nhật quay (tâm, hướng dài u, nửa dài / nửa rộng), cao độ mặt */
 export const PARKS = [
   { id: 'hn', name: 'Bãi đỗ Hòn Ngọc', x: -135.5, z: 120.2, y: 3.65, ang: Math.atan2(-1.4, -9.5), hl: 13, hw: 8, isle: 'sw', kind: 'k', bays: 8 },
@@ -270,6 +310,22 @@ for (const w of WAYS) {
       p.y = y0[i] + eB * fB * (1 - fF) + eF * fF * (1 - fB) + fB * fF * (eB + ((eF - eB) * dB) / (dB + dF));
     });
   }
+  // nhập tuyến (merge: [tuyến, s0, s1] tính từ cuối): đoạn chồng lên mặt tuyến kia đi đúng cao độ tuyến kia (vuốt s0..s1), không thành gờ
+  if (w.merge) {
+    const [into, b0, b1] = w.merge,
+      W2 = WAY[into];
+    w.P.forEach((p, i) => {
+      const s = w.S[i] - (w.L - b0);
+      if (s <= 0) return;
+      let bd = 1e9,
+        y2 = p.y;
+      for (const q of W2.P) {
+        const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+        if (d < bd) (bd = d), (y2 = q.y);
+      }
+      p.y += (y2 - p.y) * sm(0, b0 - b1, s);
+    });
+  }
   // hướng + pháp tuyến (trái theo hướng đi, nhìn từ trên: n = (tz, -tx))
   for (let i = 0; i < n; i++) {
     const a = w.P[Math.max(0, i - 1)],
@@ -321,7 +377,7 @@ for (const p of [...PADS, ...PARKS]) {
 }
 /** khoảng cách tới mép mặt nhựa của nút / bãi đỗ (âm = bên trong) */
 export function padDist(p, x, z) {
-  if (p.r) return Math.hypot(x - p.x, z - p.z) - p.r;
+  if (p.r) return p.cut ? Math.max(Math.hypot(x - p.x, z - p.z) - p.r, (x - p.x) * p.cut.nx + (z - p.z) * p.cut.nz - p.cut.d) : Math.hypot(x - p.x, z - p.z) - p.r;
   const c = Math.cos(p.ang),
     s = Math.sin(p.ang),
     dx = x - p.x,
@@ -336,6 +392,18 @@ let qx = NaN,
   qOk = false;
 /** tim tuyến gần nhất quanh (x, z) trong tầm REACH: { w, i, s, l (lệch ngang có dấu, + trái), y, k, d = |l| } hoặc null.
  *  Kết quả dùng lại cho lần gọi cùng toạ độ (walker gọi floor + surf liên tiếp). */
+/** điểm đã vượt mặt phẳng đầu mút cuối tuyến (tuyến có endCut: đoạn cuối uốn cong, chiếu vào đỉnh gấp phía trong thành mặt đường ma) */
+function pastEnd(w, x, z, s) {
+  const P = w.P,
+    n = P.length - 1;
+  if (s > w.S[n] - 12) {
+    const e = P[n],
+      f = P[n - 1],
+      L = Math.hypot(e.x - f.x, e.z - f.z) || 1;
+    if (((x - e.x) * (e.x - f.x) + (z - e.z) * (e.z - f.z)) / L > 0.01) return true;
+  }
+  return false;
+}
 export function roadQ(x, z) {
   if (x === qx && z === qz) return qOk ? Q : null;
   qx = x;
@@ -361,6 +429,7 @@ export function roadQ(x, z) {
       const along = t == 0 ? (x - p.x) * dx + (z - p.z) * dz : (x - q.x) * dx + (z - q.z) * dz;
       if ((t == 0 && along < -0.01) || (t == 1 && along > 0.01)) continue;
     }
+    if (w.endCut && pastEnd(w, x, z, w.S[i] + t * Math.sqrt(L2))) continue;
     if (d < best) {
       best = d;
       Q.w = w;

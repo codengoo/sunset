@@ -61,6 +61,7 @@ import { PERF, createPerf } from './perf.js';
 import { createLoader, deferBuild } from './loader.js';
 import { addPower } from './power.js';
 import { addRoads } from './roads.js';
+import { underDeck } from './roadkeep.js';
 import { initTexLoad, loadTex } from './texload.js';
 import { ISLETS } from './terrain.js';
 
@@ -524,7 +525,7 @@ export function createScene(stage, { onFrame } = {}) {
     const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake ? lake.colliders() : {}, tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders, neProps || {}, village ? village.colliders : {}, falls ? falls.colliders() : {}],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
-      circles: cat('circles'),
+      circles: underDeck(cat('circles')), // vật dưới gầm cầu / dưới vách bãi đỗ không chặn mặt đường (roadkeep.js)
       segs: cat('segs'),
       decks: cat('decks'),
     });

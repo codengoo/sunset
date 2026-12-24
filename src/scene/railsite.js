@@ -4,7 +4,7 @@
  *  - Phân đoạn tuyến (cầu cạn / cầu dây văng / nền đào-đắp / cầu vòm + dầm hộp / kè) theo s, trụ cầu cạn, khung toạ độ Cầu Tây và Cầu Mây.
  *  - Lịch chạy: vị trí tàu là hàm thuần của đồng hồ chung (paxAt / freightAt) — vùng 'train' cập nhật thưa vẫn đúng chỗ.
  * Quy ước: y của polyline là mặt ray (TOR). d > 0 = bên trái hướng đi (n = (tz, -tx)): Cầu Tây = phía đông bắc (ô tô), Cầu Mây = phía bắc (ray). */
-import { RAIL, RAIL_SPUR, STATIONS, BRIDGES, cumLen } from './routes-plan.js';
+import { RAIL, RAIL_SPUR, ROADS, STATIONS, BRIDGES, cumLen } from './routes-plan.js';
 import { COAST_LOOP } from './mtntrails.js';
 
 /** Cao độ theo mặt ray (TOR) */
@@ -392,16 +392,63 @@ function trailDist(x, z) {
   }
   return b;
 }
-/** các trụ trong [s0, s1] nhịp ~span (né đường mòn ven biển + kè đường vòng) */
+/* Trụ không đứng trên đường ô tô: bệ trụ (4.2 dọc × 5.2 ngang) cách tim tuyến đường quy hoạch (ROADS, cao độ thấp hơn đỉnh trụ)
+ * ≥ nửa mặt nhựa 4.25 + bó vỉa / hộ lan 0.55 + khe hở 1.0 + dư 0.6 (tuyến dựng lệch quy hoạch ít; scripts/piers-check.mjs đo trên
+ * mạng đường đã dựng). Đường cao ngang mặt ray (mặt cầu chung) không tính. */
+const ROAD_PTS = (() => {
+  const out = [];
+  for (const r of Object.values(ROADS)) {
+    const P = r.pts;
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i],
+        b = P[i + 1],
+        n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+      for (let j = 0; j <= n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n, a[2] + ((b[2] - a[2]) * j) / n]);
+    }
+  }
+  return out;
+})();
+const PIER_HL = 2.1,
+  PIER_HW = 2.6,
+  ROAD_CLEAR = 4.25 + 0.55 + 1.0 + 0.6;
+/** true nếu trụ ray tại s của tuyến T lấn hành lang đường ô tô */
+export function pierOnRoad(T, s) {
+  const p = T.at(s),
+    top = p.y - 4;
+  for (const [x, z, y] of ROAD_PTS) {
+    const dx = x - p.x,
+      dz = z - p.z;
+    if (Math.abs(dx) > 14 || Math.abs(dz) > 14 || y > top - 0.3) continue;
+    const u = Math.max(0, Math.abs(dx * p.tx + dz * p.tz) - PIER_HL),
+      v = Math.max(0, Math.abs(-dx * p.tz + dz * p.tx) - PIER_HW);
+    if (Math.hypot(u, v) < ROAD_CLEAR) return true;
+  }
+  return false;
+}
+/** các trụ trong [s0, s1] nhịp ~span (né đường mòn ven biển + điểm tránh + đường ô tô: trụ giữa dời dọc tuyến ≤ 0.4 nhịp) */
 function piers(T, s0, s1, span, avoid = []) {
   const n = Math.max(1, Math.round((s1 - s0) / span)),
-    out = [];
+    out = [],
+    free = (s) => {
+      const p = T.at(s);
+      return trailDist(p.x, p.z) > 4.5 && !avoid.some((a) => Math.hypot(p.x - a[0], p.z - a[1]) < a[2]);
+    };
   for (let i = 0; i <= n; i++) {
     let s = lerp(s0, s1, i / n);
     for (let it = 0; it < 6; it++) {
-      const p = T.at(s);
-      if (trailDist(p.x, p.z) > 4.5 && !avoid.some((a) => Math.hypot(p.x - a[0], p.z - a[1]) < a[2])) break;
+      if (free(s)) break;
       s += i == n ? -2 : 2;
+    }
+    if (i > 0 && i < n && pierOnRoad(T, s)) {
+      const s00 = lerp(s0, s1, i / n),
+        lim = ((s1 - s0) / n) * 0.4;
+      for (let d = 1; d <= lim; d++) {
+        const c = [s00 + d, s00 - d].find((v) => free(v) && !pierOnRoad(T, v));
+        if (c != null) {
+          s = c;
+          break;
+        }
+      }
     }
     out.push(s);
   }
