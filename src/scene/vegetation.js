@@ -491,6 +491,21 @@ function layout() {
 
 /* ---- Cây lớn làm điểm nhấn (dựng bằng code, tán xòe rộng): 2 cây hai bên khung nhìn hoàng hôn mặc định,
  * 2 cây cạnh đường mòn, 1 cây gần đỉnh ---- */
+/** Vật liệu vỏ cây: normal map mạnh hơn mặc định cho vân sâu, AO + độ nhám từ kênh ARM */
+function barkMat(bt) {
+  return new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: bt.map,
+    normalMap: bt.normalMap,
+    normalScale: new THREE.Vector2(1.6, 1.6),
+    roughnessMap: bt.arm,
+    aoMap: bt.arm,
+    aoMapIntensity: 0.9,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.5,
+  });
+}
 const BIG = [
   { x: 27, z: -24, H: 19, w: 1.35, rot: 0.6, seed: 3 },
   { x: 25, z: 25, H: 17, w: 1.4, rot: 2.1, seed: 8 },
@@ -711,24 +726,13 @@ export function buildVegetation(level = 'mid') {
       H = G.height;
     const stiff = S.kind == 'palm' ? 2.4 : 2,
       amp = S.sway / Math.pow(Math.max(H, 1), stiff);
-    // vỏ cây CC0 (dừa: Palm Tree Bark có vòng; còn lại: Bark Brown 02), màu đỉnh từng loài nhân lên texture
-    const bt = pbr(S.kind == 'palm' ? 'palm_tree_bark' : 'bark_brown_02', Q.q == 0 ? 512 : 1024);
-    const woodMat = windy(
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        map: bt.map,
-        normalMap: bt.normalMap,
-        roughnessMap: bt.arm,
-        roughness: 1,
-        metalness: 0,
-        envMapIntensity: 0.45,
-      }),
-      amp,
-      stiff,
-    );
-    // bù độ tối do nhân 2 lần màu; cây chết: xám bạc, lạnh hơn
-    if (S.key == 'dead') woodMat.color.setRGB(1.55, 1.58, 1.65);
-    else woodMat.color.setScalar(S.kind == 'palm' ? 1.5 : 1.9);
+    // vỏ cây CC0: dừa Palm Tree Bark; cây lá rộng Japanese Camphor Bark; lá kim và cây chết Bark Brown 02
+    const broad = S.kind == 'broad' && S.key != 'dead',
+      bt = pbr(S.kind == 'palm' ? 'palm_tree_bark' : broad ? 'japanese_camphor_bark' : 'bark_brown_02', Q.q == 0 ? 512 : 1024);
+    const woodMat = windy(barkMat(bt), amp, stiff);
+    // cây lá rộng: màu đỉnh chỉ là sắc nhẹ (trees.js barkTint); dừa / lá kim vẫn dùng màu đỉnh tối cũ nên bù sáng
+    if (S.key == 'dead') woodMat.color.setRGB(0.42, 0.42, 0.44);
+    else woodMat.color.setScalar(S.kind == 'palm' ? 1.5 : broad ? 1.0 : 1.9);
     const meshes = [new THREE.InstancedMesh(G.wood, woodMat, n)];
     mats.push(woodMat);
     if (G.leaf) {
@@ -775,25 +779,13 @@ export function buildVegetation(level = 'mid') {
 
   // cây lớn: mỗi hạt giống một dáng, thân / lá cùng gió như cây thường
   {
-    const bt = pbr('bark_brown_02', Q.q == 0 ? 512 : 1024);
+    const bt = pbr('japanese_camphor_bark', Q.q == 0 ? 512 : 1024);
     for (const seed of [...new Set(BIG.map((b) => b.seed))]) {
       const G = (GEO['big' + seed + Q.q] ||= broadleaf(BIG_P, Q.q, 400 + seed)),
         list = bigPos().filter(([, , b]) => b.seed == seed),
         amp = 0.1 / Math.pow(G.height, 2);
-      const woodMat = windy(
-        new THREE.MeshStandardMaterial({
-          vertexColors: true,
-          map: bt.map,
-          normalMap: bt.normalMap,
-          roughnessMap: bt.arm,
-          roughness: 1,
-          metalness: 0,
-          envMapIntensity: 0.45,
-        }),
-        amp * 0.5,
-        2,
-      );
-      woodMat.color.setScalar(1.9);
+      const woodMat = windy(barkMat(bt), amp * 0.5, 2);
+      woodMat.color.setScalar(1.0);
       const leafMat = windy(
         new THREE.MeshStandardMaterial({
           map: T.sprig,

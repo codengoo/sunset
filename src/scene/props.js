@@ -437,6 +437,7 @@ export function addProps(scene, M, level) {
       sat: 0.2,
       k: 1.25,
     });
+    barkM.normalScale.set(1.6, 1.6); // vân vỏ sâu hơn khi nhìn gần
     const stump = new THREE.Mesh(boxUV(g, 1), barkM);
     stump.castShadow = stump.receiveShadow = true;
     group.add(stump);

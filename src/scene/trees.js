@@ -38,7 +38,78 @@ function seg(a, b, ra, rb, radial, col) {
   _q.setFromUnitVectors(UP, _v.copy(b).sub(a).normalize());
   g.applyQuaternion(_q);
   g.translate(a.x, a.y, a.z);
-  return colorize(g, col);
+  return colorize(g.toNonIndexed(), col);
+}
+/** Màu đỉnh vỏ cây: chỉ giữ sắc độ của màu loài (pha 30% vào trắng) để texture vỏ không bị nhân tối */
+function barkTint(hex) {
+  const c = new THREE.Color(hex),
+    m = Math.max(c.r, c.g, c.b, 1e-4);
+  c.multiplyScalar(1 / m);
+  return new THREE.Color(1, 1, 1).lerp(c, 0.3);
+}
+/** Ống liên tục qua các điểm `pts` (bán kính `rads`): mỗi điểm một vòng đỉnh, hai đoạn kề nhau dùng chung vòng nên
+ * không hở ở chỗ gập. Hệ trục vòng chuyển song song dọc ống (không xoắn). `bump(i, ang)` (tuỳ chọn) nhân bán kính
+ * (gốc loe / rễ nổi). UV: u quanh thân lặp theo chu vi thật, v theo chiều dài cung (mét / tile). */
+function tube(pts, rads, radial, col, tile, bump) {
+  const n = pts.length,
+    T = [],
+    N = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)],
+      b = pts[Math.min(n - 1, i + 1)];
+    T.push(new THREE.Vector3().subVectors(b, a).normalize());
+  }
+  N.push(perp(T[0], 0));
+  for (let i = 1; i < n; i++) {
+    const v = N[i - 1].clone().addScaledVector(T[i], -N[i - 1].dot(T[i]));
+    N.push(v.lengthSq() > 1e-8 ? v.normalize() : perp(T[i], 0));
+  }
+  let rAvg = 0;
+  for (const r of rads) rAvg += r / n;
+  const ku = Math.max(1, Math.round((2 * Math.PI * rAvg) / tile)),
+    pos = [],
+    uv = [],
+    idx = [];
+  let s = 0;
+  const B = new THREE.Vector3(),
+    q = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    if (i) s += pts[i].distanceTo(pts[i - 1]);
+    B.crossVectors(T[i], N[i]);
+    for (let j = 0; j <= radial; j++) {
+      const ang = (j / radial) * Math.PI * 2,
+        r = rads[i] * (bump ? bump(i, ang) : 1);
+      q.copy(pts[i])
+        .addScaledVector(N[i], Math.cos(ang) * r)
+        .addScaledVector(B, Math.sin(ang) * r);
+      pos.push(q.x, q.y, q.z);
+      uv.push((j / radial) * ku, s / tile);
+    }
+  }
+  const W = radial + 1;
+  for (let i = 0; i < n - 1; i++)
+    for (let j = 0; j < radial; j++) {
+      const a = i * W + j,
+        b = a + 1,
+        c = a + W,
+        d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // nối mượt pháp tuyến ở đường may (đỉnh j=0 và j=radial trùng chỗ)
+  const nr = g.attributes.normal;
+  for (let i = 0; i < n; i++) {
+    const a = i * W,
+      b = a + radial;
+    q.set(nr.getX(a) + nr.getX(b), nr.getY(a) + nr.getY(b), nr.getZ(a) + nr.getZ(b)).normalize();
+    nr.setXYZ(a, q.x, q.y, q.z);
+    nr.setXYZ(b, q.x, q.y, q.z);
+  }
+  return colorize(g.toNonIndexed(), col);
 }
 /** Thẻ lá: gốc ở `base`, trải theo trục `axis` (thân nhánh của thẻ là trục Y hoặc X của texture) */
 function card(base, axis, roll, w, h, alongX, col) {
@@ -206,16 +277,24 @@ export function broadleaf(P, q, seed) {
   const K = rngKit(mulberry32(seed)),
     wood = [],
     tips = [];
-  const radial = [4, 5, 7][q],
-    bark = new THREE.Color(P.bark || 0x4a3626);
+  // số cạnh quanh ống theo cấp cành (thân nhiều cạnh nhất để vân vỏ và rễ tròn trịa khi nhìn gần)
+  const RADIAL = [
+      [6, 4, 3, 3],
+      [10, 6, 4, 3],
+      [14, 8, 5, 4],
+    ][q],
+    bark = barkTint(P.bark || 0x4a3626);
   const extraKids = q == 2 ? 1 : 0,
-    fewer = q == 0 ? 1 : 0;
-  function grow(start, dir, len, rad, depth) {
+    fewer = q == 0 ? 1 : 0,
+    tile = P.barkTile || 1.5; // Japanese Camphor Bark: mẫu ~1.8m, lặp 1.5m cho vân rõ
+  function grow(start, dir, len, rad, depth, sunk = 0) {
     const last = depth == P.depth,
-      nSeg = depth == 0 ? 4 : last ? 1 : 2;
+      nSeg = depth == 0 ? 4 : last ? 1 : 2,
+      ground = start.y < 0.01; // thân mọc từ đất: gốc loe + rễ nổi
     let p = start.clone(),
       r = rad;
     const d = dir.clone().normalize(),
+      d0 = d.clone(),
       pts = [p.clone()],
       rads = [r];
     for (let i = 0; i < nSeg; i++) {
@@ -225,12 +304,61 @@ export function broadleaf(P, q, seed) {
       d.normalize();
       const np = p.clone().addScaledVector(d, len / nSeg),
         nr = Math.max(0.012, rad * (1 - ((i + 1) / nSeg) * 0.55));
-      wood.push(seg(p, np, r, nr, Math.max(3, radial - depth), bark));
       p = np;
       r = nr;
       pts.push(p.clone());
       rads.push(r);
     }
+    // ống liền: làm mượt đường tâm (Catmull-Rom) để chỗ gập không gãy khúc
+    const sub = depth == 0 ? 3 : last ? 1 : 2,
+      curve = new THREE.CatmullRomCurve3(pts),
+      tp = [],
+      tr = [];
+    const m = nSeg * sub;
+    for (let i = 0; i <= m; i++) {
+      const f = (i / m) * nSeg,
+        i0 = Math.min(nSeg - 1, Math.floor(f));
+      tp.push(curve.getPoint(i / m));
+      tr.push(rads[i0] + (rads[i0 + 1] - rads[i0]) * (f - i0));
+    }
+    // gốc cành: thêm một vòng nhỏ chôn trong lõi cành mẹ, để chỗ tách liền mà vòng không lòi ra ngoài
+    if (sunk) {
+      tp.unshift(tp[0].clone().addScaledVector(d0, -sunk));
+      tr.unshift(rad * 0.45);
+    }
+    let bump = null;
+    if (ground) {
+      // vài vòng dày ở gốc: loe theo hàm mũ, cắm xuống đất 0.35m để không hở chân
+      const r0 = rad,
+        hs = [0.12, 0.3, 0.6, 1.0, 1.6].map((k) => k * r0).filter((h) => h < tp[1].y * 0.9);
+      const extra = hs.map((h) => {
+        const k = h / tp[1].y;
+        return tp[0].clone().lerp(tp[1], k);
+      });
+      tp.splice(1, 0, ...extra);
+      tr.splice(1, 0, ...extra.map(() => r0));
+      tp.unshift(tp[0].clone().add(new THREE.Vector3(0, -0.35, 0)));
+      tr.unshift(r0);
+      const nRoot = K.i(4, 6),
+        ph = K.r(0, 6.283),
+        flare = tp.map((v) => Math.exp(-Math.max(0, v.y) / (r0 * 0.9))),
+        rootW = Array.from({ length: nRoot }, () => K.r(0.6, 1.2));
+      for (let i = 0; i < tr.length; i++) tr[i] *= 1 + 0.5 * flare[i];
+      bump = (i, ang) => {
+        const f = flare[i];
+        if (f < 0.02) return 1;
+        const a = ((ang + ph) / 6.283) * nRoot,
+          k = Math.floor(a),
+          c = Math.cos((a - k - 0.5) * Math.PI); // 1 ở giữa mỗi rễ, 0 ở khe giữa hai rễ
+        return 1 + f * (0.65 * rootW[k % nRoot] * Math.pow(Math.max(0, c), 3) - 0.12);
+      };
+    }
+    // đầu cành khép lại thành chóp nhỏ (không hở miệng ống)
+    if (last) {
+      tp.push(p.clone().addScaledVector(d, r * 1.5));
+      tr.push(r * 0.15);
+    }
+    wood.push(tube(tp, tr, RADIAL[Math.min(3, depth)], bark, tile, bump));
     if (last) {
       tips.push({ p, d: d.clone() });
       return;
@@ -250,7 +378,8 @@ export function broadleaf(P, q, seed) {
       cd.y += P.up * 0.5;
       cd.normalize();
       const clen = len * P.ratio * K.r(0.75, 1.2) * (depth == 0 ? 1.25 - 0.45 * (t - P.trunkFrom) / (1 - P.trunkFrom) : 1);
-      grow(at, cd, clen, Math.min(rAt * 0.95, rad * P.radRatio), depth + 1);
+      // gốc cành bắt đầu ở trục cành mẹ (bán kính nhỏ hơn cành mẹ nên nằm gọn bên trong), thêm vòng chôn sâu hơn
+      grow(at, cd, clen, Math.min(rAt * 0.85, rad * P.radRatio), depth + 1, rAt * 0.6);
     }
     // ngọn chính (cây dáng cao): tiếp tục thân
     if (depth == 0 && P.leader) grow(p, d, len * P.leader, r, 1);
@@ -309,13 +438,14 @@ export function conifer(P, q, seed) {
     yb = H * P.base;
   // thân
   const tp = [0, 0.35, 0.7, 1].map((u) => new THREE.Vector3(K.r(-0.04, 0.04) * u, u * H, K.r(-0.04, 0.04) * u));
-  for (let i = 0; i < 3; i++) wood.push(seg(tp[i], tp[i + 1], P.r0 * (1 - i * 0.3), P.r0 * (1 - (i + 1) * 0.3) + 0.02, [5, 6, 8][q], bark));
+  tp.unshift(new THREE.Vector3(0, -0.3, 0));
+  wood.push(tube(tp, [P.r0, P.r0, P.r0 * 0.7 + 0.02, P.r0 * 0.4 + 0.02, P.r0 * 0.1 + 0.02], [5, 6, 8][q], bark, BARK_TILE));
   // lõi nón (đặc, màu tối) để tán liền mạch, không thủng
   if (P.core) {
     const hc = (H - yb) * 0.94,
       g = new THREE.ConeGeometry(P.R * 0.42, hc, [6, 8, 12][q], 1, true);
     g.translate(0, yb + hc / 2 + 0.1, 0);
-    wood.push(colorize(g, coreC));
+    wood.push(colorize(g.index ? g.toNonIndexed() : g, coreC));
   }
   const gap = P.gap * [1.35, 1, 0.75][q],
     per = Math.round(P.per * [0.8, 1, 1.25][q]),
