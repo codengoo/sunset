@@ -25,11 +25,28 @@ const _m = new THREE.Matrix4(),
 /* ---- texture PBR (WebP 1024 / 512) ---- */
 const texLoader = new THREE.TextureLoader();
 const TEX = {};
+/* ảnh dùng chung theo URL: cùng ảnh khác repeat -> bản sao Texture chung Source (GPU chỉ nạp một lần, không tốn thêm bộ nhớ) */
+const SRC = {};
+function loadShared(url) {
+  let e = SRC[url];
+  if (!e) {
+    e = SRC[url] = { users: [], loaded: false };
+    e.base = texLoader.load(url, () => {
+      e.loaded = true;
+      for (const u of e.users) u.needsUpdate = true;
+    });
+    return e.base;
+  }
+  const t = e.base.clone();
+  if (e.loaded) t.needsUpdate = true;
+  else e.users.push(t);
+  return t;
+}
 export function pbr(id, size, repeat = 1) {
   const k = id + size + repeat;
   if (TEX[k]) return TEX[k];
   const load = (kind, srgb) => {
-    const t = texLoader.load(`${BASE}textures/${id}_${kind}_${size}.webp`);
+    const t = loadShared(`${BASE}textures/${id}_${kind}_${size}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat, repeat);
     t.anisotropy = 8;

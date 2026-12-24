@@ -770,6 +770,8 @@ export function buildVegetation(level = 'mid') {
   let bigNear = null;
   const LOD_R = Q.q == 2 ? 220 : 170,
     LOD_F = 600, // xa hơn: khối tán đơn giản (nón / khối cầu thô, vài chục tam giác)
+    LOD_RM = 320, // đảo chính / Hòn Ngọc: đủ chi tiết trong bán kính này quanh điểm LOD
+    LOD_FM = 950,
     lodAt = new THREE.Vector3(1e9, 0, 1e9),
     FAR2 = [new THREE.MeshStandardMaterial({ color: 0x35512b, roughness: 1 }), new THREE.MeshStandardMaterial({ color: 0x4a6a33, roughness: 1 })];
   mats.push(...FAR2);
@@ -849,7 +851,10 @@ export function buildVegetation(level = 'mid') {
     }
     // khu trồng thêm có LOD (Đảo núi lớn, rộng ~1 km): cây trong bán kính LOD_R quanh máy quay dựng đủ, xa hơn bản hình
     // đơn giản (mức 0, không đổ bóng); chia lại hai nhóm khi máy quay đi quá 15 m (chép ma trận, không dựng lại)
-    if (S.lod && Q.q > 0) {
+    // đảo chính + Hòn Ngọc (hiệu năng bản đồ rộng): cùng cơ chế nhưng bán kính rộng hơn — trong 320 m quanh điểm LOD
+    // (đi bộ / xoay quanh đảo: cả đảo) vẫn đủ chi tiết; nhìn từ đảo khác (> 1 km) là bản hình / khối tán thô
+    const lodMain = !S.lod && (!S.area || S.area == 'islets') && Q.q > 0;
+    if ((S.lod || lodMain) && Q.q > 0) {
       const F = geoFor(S, 0),
         far = [new THREE.InstancedMesh(F.wood, meshes[0].material, n)];
       if (F.leaf && meshes[1]) far.push(new THREE.InstancedMesh(F.leaf, meshes[1].material, n));
@@ -857,11 +862,12 @@ export function buildVegetation(level = 'mid') {
       far.forEach((m, j) => {
         if (j == 1 && srcC) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
         m.receiveShadow = true;
+        m.castShadow = lodMain; // đảo chính: tán bản hình vẫn đổ bóng (khung bóng phủ cả đảo khi xoay quanh)
         m.count = 0;
         group.add(m);
       });
       // cây bụi / cây non: xa quá 420 m thì bỏ hẳn (không thấy được); dừa xa quá LOD_F cũng bỏ
-      const cut = ['bush', 'shrub', 'young', 'dead'].includes(S.geo || S.key) ? 420 : S.kind == 'palm' ? LOD_F : 1e9;
+      const cut = ['bush', 'shrub', 'young', 'dead'].includes(S.geo || S.key) ? (lodMain ? 700 : 420) : S.kind == 'palm' ? (lodMain ? LOD_FM : LOD_F) : 1e9;
       let far2 = null;
       if (S.kind != 'palm' && F.leaf) {
         const g = (GEO['far2' + (S.geo || S.key)] ||= farGeo(S.kind == 'conifer', F.leaf));
@@ -870,7 +876,7 @@ export function buildVegetation(level = 'mid') {
         far2.count = 0;
         group.add(far2);
       }
-      TREE_LOD.push({ near: meshes, far, far2, src: meshes[0].instanceMatrix.array.slice(), srcC, xz: all.slice(0, n).map((a) => [a.x, a.z]), n, cut2: cut * cut });
+      TREE_LOD.push({ near: meshes, far, far2, src: meshes[0].instanceMatrix.array.slice(), srcC, xz: all.slice(0, n).map((a) => [a.x, a.z]), n, cut2: cut * cut, R2: lodMain ? LOD_RM * LOD_RM : 0, F2: lodMain ? LOD_FM * LOD_FM : 0 });
       for (const m of meshes) m.count = 0;
     }
     inst += n;
@@ -1001,9 +1007,11 @@ export function buildVegetation(level = 'mid') {
     ng = 0;
   /** Gọi mỗi khung hình: đổ lại cỏ khi máy quay sang ô khác hoặc đi xa > 6m */
   function lodSplit(cp) {
-    const R2 = LOD_R * LOD_R,
-      F2 = LOD_F * LOD_F;
+    const R2d = LOD_R * LOD_R,
+      F2d = LOD_F * LOD_F;
     for (const E of TREE_LOD) {
+      const R2 = E.R2 || R2d,
+        F2 = E.F2 || F2d;
       let a = 0,
         b = 0,
         c2 = 0;

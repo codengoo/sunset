@@ -599,6 +599,8 @@ export function addDive(scene, { cam, walker, composer, water, stage, sunL, hemi
     /** cho âm thanh */
     audio: () => ({ on: S.active, under: S.under, depth: S.depth, breath: S.breath, splash: S.splash, speed: S.v.length(), surface: S.active && !S.under }),
     stats: () => ({ reef: reef && reef.stats(), fish: life && life.count, built: !!reef }),
+    /** kiểm thử (?debug): vào bơi tại (x,z) */
+    tryEnter,
     build,
     /** (kiểm thử) đặt người lặn tại (x,z), độ sâu d m dưới mặt nước, nhìn về (tx,ty,tz) */
     tp(x, z, d = 0, tx, ty, tz) {

@@ -50,7 +50,11 @@ import { VILLAGE_MODELS, addVillage } from './village.js';
 import { addFalls } from './falls.js';
 import { addFauna } from './fauna/index.js';
 import { addHelipad } from './helipad.js';
-import { createOrbitPan } from './orbitpan.js';
+import { createOrbitPan, groundH } from './orbitpan.js';
+import { createRegions, registerRegion } from './regions.js';
+import { addTunnelPortals } from './portals.js';
+import { createLightPool } from './lightpool.js';
+import { PERF, createPerf } from './perf.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -463,6 +467,21 @@ export function createScene(stage, { onFrame } = {}) {
     }
   }
 
+  // vùng / culling (regions.js): nhóm gốc của cảnh tự thành vùng; ẩn khi bị núi che, khi ở trong hầm mà không lọt qua cửa;
+  // mesh nhỏ hơn ~1 điểm ảnh bỏ vẽ, vật nhỏ ở xa thôi đổ bóng / giản lược hình; mô phỏng xa chạy thưa (REG.step)
+  const REG = createRegions({ scene, cam, renderer, hAt: groundH, quality: () => quality });
+  addTunnelPortals();
+  registerRegion({ name: 'mainIsland', center: { x: IC.x, z: IC.y }, radius: 260, occlude: false });
+  // bể 8 đèn điểm (lightpool.js): mỗi điểm ảnh chỉ lặp 8 đèn thay vì ~18; chọn đèn đang bật có tầm chiếu trong khung nhìn
+  const lightPool = createLightPool(scene, cam, 8);
+  {
+    // lượt phản chiếu mặt biển (texture 1024): bỏ thêm vật nhỏ hơn 1 texel phản chiếu
+    const br = water.onBeforeRender;
+    water.onBeforeRender = function (...a) {
+      REG.reflect(() => br.apply(this, a));
+    };
+  }
+
   /* Chất lượng: 'low' | 'mid' (mặc định) | 'high' */
   let quality = null,
     frame = 0,
@@ -552,21 +571,33 @@ export function createScene(stage, { onFrame } = {}) {
   new ResizeObserver(resize).observe(stage);
   resize();
 
+  // đo hiệu năng: overlay ?perf / F3, __perf.snapshot()
+  const perf = createPerf({ renderer, scene, stage, regions: REG });
   let last = performance.now();
   function start() {
     renderer.setAnimationLoop((t) => {
       const dt = Math.min(100, t - last);
       last = t;
       frame++;
+      perf.frameStart();
+      let sd; // dt cộng dồn của mô phỏng chạy thưa (REG.step)
       if (onFrame) onFrame(dt);
       // nội suy/giảm chấn theo thời gian thực (không phụ thuộc FPS)
       const k60 = dt / 16.667;
       ctl.dampingFactor = 1 - Math.pow(1 - 0.06, k60);
       // cáp treo chạy + lên / xuống cabin; đang ngồi cabin thì máy quay theo cabin (chuột vẫn nhìn quanh)
+      PERF.b('cable');
       const riding = cable.update(dt / 1000, cam, walker);
+      PERF.e();
+      PERF.b('zipline');
       const zipping = zipline.update(dt / 1000, cam, walker);
+      PERF.e();
+      PERF.b('car');
       const driving = car.update(dt / 1000, cam, riding || zipping);
+      PERF.e();
+      PERF.b('boats');
       const onBoat = boats.update(dt / 1000, cam, walker, riding || driving || zipping);
+      PERF.e();
       if (walker.active) {
         if (!riding && !driving && !onBoat && !zipping) walker.update(dt / 1000);
       } else if (goal) {
@@ -583,34 +614,82 @@ export function createScene(stage, { onFrame } = {}) {
       // thuỷ triều: mực biển theo giờ + ngày đang xem; lưới nước đi theo máy quay (sóng tính theo tọa độ thế giới nên không bị trượt)
       const sea = updateTide(dt / 1000);
       water.position.set(cam.position.x, sea, cam.position.z);
+      PERF.b('tideProps');
       if (tideProps) tideProps.update();
+      PERF.e();
+      PERF.b('mtn');
       mtn.update(lp);
+      PERF.e();
+      PERF.b('lake');
       lake.update(WIND.value, cam.position);
+      PERF.e();
       updateGrime();
+      PERF.b('ne');
       ne.update(cam.position, WIND.value, dt / 1000, walker.active);
+      PERF.e();
+      PERF.b('terraces');
       terraces.update(cam.position);
-      village.update(t / 1000, cam.position);
+      PERF.e();
+      PERF.b('village');
+      if (REG.step('village', dt / 1000) !== null) village.update(t / 1000, cam.position);
+      PERF.e();
+      PERF.b('falls');
       falls.update(WIND.value, cam);
-      heli.update(WIND.value, cam.position);
+      PERF.e();
+      PERF.b('heli');
+      if (REG.step('helipad', dt / 1000) !== null) heli.update(WIND.value, cam.position);
+      PERF.e();
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(lp, 1000);
+      PERF.b('bigSummit');
       bigSummit.update(cam, mtn.near(lp, 1000));
-      watchtower.update(dt / 1000, cam);
-      camp.update(WIND.value, cam, renderer.domElement.height);
-      honNgoc.update(cam, dt / 1000);
+      PERF.e();
+      PERF.b('watchtower');
+      if ((sd = REG.step('watchtower', dt / 1000)) !== null) watchtower.update(sd, cam);
+      PERF.e();
+      PERF.b('camp');
+      if (REG.step('camp', dt / 1000) !== null) camp.update(WIND.value, cam, renderer.domElement.height);
+      PERF.e();
+      PERF.b('honNgoc');
+      if ((sd = REG.step('honngoc', dt / 1000)) !== null) honNgoc.update(cam, sd);
+      PERF.e();
+      PERF.b('pagoda');
       pagoda.update(cam, mtn.near(lp, 1000), walker);
+      PERF.e();
+      PERF.b('grass');
       if (veg) veg.updateGrass(lp);
+      PERF.e();
+      PERF.b('flowers');
       if (flowers) flowers.update(lp);
+      PERF.e();
       water.material.uniforms.gCam.value.copy(cam.position);
       WIND.value += dt / 1000;
+      PERF.b('lighthouse');
       lighthouse.update(dt / 1000, lhNight, cam, weather.params);
+      PERF.e();
+      PERF.b('dive');
       dive.update(dt / 1000, nightK, scene.fog.color);
+      PERF.e();
+      PERF.b('birds');
       birds.update(WIND.value);
+      PERF.e();
+      PERF.b('fauna');
       fauna.update(dt / 1000, WIND.value, cam.position, { px: renderer.domElement.height / (2 * Math.tan((cam.fov * Math.PI) / 360)) });
-      stream.update(WIND.value);
-      harbor.update(WIND.value);
-      mill.update(WIND.value, stream.wheelAngle, cam.position);
+      PERF.e();
+      // suối + guồng nước + trong nhà cối: chạy thưa khi máy quay / tâm nhìn xa đảo chính
+      const mainSim = REG.step('mainIsland', dt / 1000) !== null;
+      PERF.b('stream');
+      if (mainSim) stream.update(WIND.value);
+      PERF.e();
+      PERF.b('harbor');
+      if (REG.step('harbor', dt / 1000) !== null) harbor.update(WIND.value);
+      PERF.e();
+      PERF.b('mill');
+      if (mainSim) mill.update(WIND.value, stream.wheelAngle, cam.position);
+      PERF.e();
+      PERF.b('weather');
       weather.update(dt / 1000);
+      PERF.e();
       if (weather.takeEnvDirty()) envDirty = true;
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
         envDirty = false;
@@ -622,8 +701,15 @@ export function createScene(stage, { onFrame } = {}) {
         orbit.post(dt / 1000, !!goal);
         if (cam.position.y < SEA.value + 1.2) cam.position.y = SEA.value + 1.2;
       } else orbit.post(0);
+      PERF.b('regions');
+      REG.update(dt / 1000, { walking: walker.active, focus: orbit.focus });
+      lightPool.update();
+      PERF.e();
       renderer.info.reset();
+      PERF.b('render');
       composer.render();
+      PERF.e();
+      perf.frameEnd();
     });
   }
 
@@ -823,6 +909,8 @@ export function createScene(stage, { onFrame } = {}) {
   debug.bake = () => import('./mapdata.js').then((m) => m.bakeMap(1e6).then(() => m.BAKE));
   debug.worldMap = (o) => import('./worldmap.js').then((m) => m.worldMap(o));
   debug.orbit = orbit;
+  debug.regions = REG;
+  debug.lights = lightPool;
   debug.camDir = () =>
     cam
       .getWorldDirection(new THREE.Vector3())

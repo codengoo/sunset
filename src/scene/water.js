@@ -1,5 +1,6 @@
 /* Biển (Water + normal map tự sinh) và bọt sóng vỗ bờ */
 import * as THREE from 'three';
+import { registerGeoLod } from './regions.js';
 import { Water } from 'three/examples/jsm/objects/Water.js';
 import { seabedAt } from './terrain.js';
 import { NOISE_GLSL, WIND } from './util.js';
@@ -399,6 +400,8 @@ export function addSurf(scene) {
   surf.position.set(HX, 0, HZ);
   surf.renderOrder = 1;
   scene.add(surf);
+  // ở xa: lưới thưa (sai số: đỉnh sóng ~0.4 m + độ sâu nội suy trên ô lớn -> vạch bọt lệch ~1 m; dưới nửa điểm ảnh khi xa > ~2.5 km)
+  registerGeoLod(surf, new THREE.PlaneGeometry(HS, HS, 100, 100), 1.2);
   // bọt sóng quanh bãi đáp đảo đông bắc (cùng shader, bản đồ độ sâu riêng)
   {
     const m2 = surf.material.clone();
@@ -408,6 +411,7 @@ export function addSurf(scene) {
     s2.position.set(H2.x, 0, H2.z);
     s2.renderOrder = 1;
     scene.add(s2);
+    registerGeoLod(s2, new THREE.PlaneGeometry(H2.s, H2.s, 100, 100), 1.2);
   }
   // bọt sóng vỗ bãi cát quanh Đảo núi lớn (tây nam xa, mtnpatch.js)
   {
@@ -419,6 +423,7 @@ export function addSurf(scene) {
     s3.position.set(H3.x, 0, H3.z);
     s3.renderOrder = 1;
     scene.add(s3);
+    registerGeoLod(s3, new THREE.PlaneGeometry(H3.s, H3.s, 120, 120), 1.5);
   }
   return { surf, surfU };
 }

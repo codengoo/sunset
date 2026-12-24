@@ -21,6 +21,8 @@ import { cd, initControls, renderControls, renderDay, renderTime } from './ui/co
 const $ = (id) => document.getElementById(id);
 // ?debug: đọc ngay lúc tải (URL sẽ được viết lại theo trạng thái)
 const DEBUG = new URLSearchParams(location.search).has('debug');
+// ?perf: overlay hiệu năng (scene/perf.js đọc cờ này vì URL bị viết lại trước khi cảnh dựng xong)
+if (new URLSearchParams(location.search).has('perf')) window.__perfOn = true;
 const stage = $('stage');
 const store = {
   get: (k, d) => {

@@ -347,7 +347,9 @@ export const TERRAIN_DETAIL = {
 };
 /* Mặt đất: vân texture CC0 nhân lên màu đỉnh; cát khô sáng / cát ướt sẫm và bóng hơn ở dải 0–0.9m (sóng tràn tới),
  * vân gợn cát (normal map + gợn sóng thủ tục vuông góc hướng gió), chuyển sang cỏ mềm theo nhiễu */
-export function detailMat(mat) {
+export function detailMat(mat, { beach = true } = {}) {
+  // beach=false: mặt đất trên cao (ruộng bậc thang...) không bao giờ có cát / cát ướt -> bỏ 4 texture cát (tiết kiệm texture unit:
+  // vật liệu đã có nhiều texture riêng + bóng + thời tiết dễ vượt giới hạn 16 sampler, chương trình không link được -> mặt ruộng biến mất)
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.dK = TERRAIN_DETAIL.k;
     sh.uniforms.tGrass = TERRAIN_DETAIL.grass;
@@ -362,7 +364,8 @@ export function detailMat(mat) {
     sh.vertexShader =
       'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader =
-      'varying vec3 vWp;uniform float dK,cT,uSea,uWet;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN,tRock;float sK,wK,dF,stK;\n' +
+      (beach ? '' : '#define TD_NOBEACH\n') +
+      'varying vec3 vWp;uniform float dK,cT,uSea,uWet;uniform sampler2D tGrass,tRock;\n#ifndef TD_NOBEACH\nuniform sampler2D tSand,tSandN,tWet,tWetN;\n#endif\nfloat sK,wK,dF,stK;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -375,10 +378,16 @@ export function detailMat(mat) {
          vec3 rk=texture2D(tRock,vWp.zy*.3).rgb*bw.x+texture2D(tRock,vWp.xz*.3).rgb*bw.y+texture2D(tRock,vWp.xy*.3).rgb*bw.z;
          stK=1.-smoothstep(.4,.64,abs(fn.y));vec2 a=vWp.xz*.33,b=vWp.xz*.071;
          vec3 g=texture2D(tGrass,a).rgb*.6+texture2D(tGrass,b).rgb*.4,ga=texture2D(tGrass,a,14.).rgb+.03;
+         #ifndef TD_NOBEACH
          vec3 s=texture2D(tSand,a*.7).rgb*.65+texture2D(tSand,b).rgb*.35,sa=texture2D(tSand,a,14.).rgb+.03;
          vec3 w=texture2D(tWet,a*.6).rgb*.7+texture2D(tWet,b*.9).rgb*.3,wa=texture2D(tWet,a,14.).rgb+.03;
+         #else
+         vec3 s=vec3(1.),sa=vec3(1.),w=vec3(1.),wa=vec3(1.);
+         #endif
          float nz=texture2D(tGrass,vWp.xz*.013,5.).g/(ga.g)-1.;
+         #ifndef TD_NOBEACH
          sK=1.-smoothstep(1.6,3.8,vWp.y+nz*1.4);
+         #endif
          // cát ướt: dải sóng tràn trên mực triều hiện tại + vùng nước vừa rút (dưới mức cao nhất ~3 giờ qua)
          wK=max(1.-smoothstep(.12,.95,vWp.y-uSea+nz*.25),1.-smoothstep(-.05,.3,vWp.y-uWet+nz*.12))*sK;
          vec3 sd=mix(s/sa,w/wa,wK),d=mix(g/ga,sd,sK);
@@ -396,17 +405,19 @@ export function detailMat(mat) {
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
+        #ifndef TD_NOBEACH
         if(dF>0.&&sK>.01&&stK<.99){vec2 a=vWp.xz*.33;
          vec3 n1=texture2D(tSandN,a*.7).xyz*2.-1.,n2=texture2D(tWetN,a*.6).xyz*2.-1.;vec3 nt=mix(n1,n2,wK);
          // gợn cát gió: sóng nhỏ ~14cm vuông góc hướng tây nam, chỉ trên cát khô
          vec2 rd=normalize(vec2(.8,.6));float rp=dot(vWp.xz,rd)*44.+sin(dot(vWp.xz,vec2(-.6,.8))*3.)*2.;
          float rip=cos(rp)*.35*(1.-wK)*(1.-smoothstep(25.,60.,distance(vWp,cameraPosition)));
          vec3 pw=vec3(nt.x*.8+rd.x*rip,0.,nt.y*.8+rd.y*rip)*dF*sK*(1.-stK);
-         normal=normalize(normal+(viewMatrix*vec4(pw,0.)).xyz);}`,
+         normal=normalize(normal+(viewMatrix*vec4(pw,0.)).xyz);}
+        #endif`,
         )
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,wK);');
   };
-  mat.customProgramCacheKey = () => 'terrainDetail4';
+  mat.customProgramCacheKey = () => (beach ? 'terrainDetail4' : 'terrainDetail4nb');
   return mat;
 }
 

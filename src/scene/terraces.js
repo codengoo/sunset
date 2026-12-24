@@ -213,7 +213,7 @@ function fieldMat(level) {
   U.tMud.value = pbr('brown_mud_03', size).map;
   U.tDirt.value = pbr('dry_ground_01', size).map;
   U.tRkB.value = pbr('rocks_ground_02', size).map;
-  const mat = detailMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }));
+  const mat = detailMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }), { beach: false });
   const ob = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     ob.call(mat, sh, r);
