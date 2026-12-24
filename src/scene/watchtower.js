@@ -946,7 +946,7 @@ export function addWatchtower(scene, { level = 'mid' } = {}) {
       if (inWell(lx, lz) && feet > yF + 0.6) return true;
       // gầm cầu thang / gầm sàn đỉnh (đầu chạm đáy bậc phía trên)
       for (const S of STEPS) if (S.top > feet + 0.45 && S.top < feet + 2.4 && lx >= S.x0 && lx <= S.x1 && lz >= S.z0 && lz <= S.z1) return true;
-      if (yD > feet + 0.45 && yD < feet + 2.4 && !inOpening(lx, lz)) return true;
+      if (yD > feet + 0.45 && yD < feet + 2.2 && !inOpening(lx, lz)) return true;
       return false;
     },
   };
