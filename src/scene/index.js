@@ -45,6 +45,7 @@ import { addDive } from './dive.js';
 import { addNeSplit } from './nesplit.js';
 import { addHonNgoc } from './honngoc.js';
 import { addHnTunnel } from './hntunnel.js';
+import { addMetro } from './metro.js';
 import { addBoats } from './boats.js';
 import { addTerraces } from './terraces.js';
 import { VILLAGE_MODELS, addVillage } from './village.js';
@@ -173,6 +174,10 @@ export function createScene(stage, { onFrame } = {}) {
   // dựng trễ (loader.js): tuyến qua 3 đảo, ga Hoàng Hôn trên đảo chính -> tâm giữa tuyến, bán kính phủ cả 3 ga
   let rail = null;
   deferBuild({ name: 'rail', center: { x: -1200, z: 250 }, radius: 1500, build() { rail = addRail(scene, { walker, hud: stage }); rail.setNight(nightK); } });
+  // tàu điện ngầm M1 (metro.js / metrosite.js): 4 ga ngầm, hầm, đoàn tàu tự động, thang máy kiốt — tự addStatic + registerRegion.
+  // Dựng trễ (loader.js): tuyến Hòn Tây – Bến Mây – Hoàng Hôn, tâm giữa tuyến; xong thì áp lại va chạm vật dựng (metro bọc walker.setProps)
+  let metro = null;
+  deferBuild({ name: 'metro', center: { x: -1150, z: 420 }, radius: 1450, build() { metro = addMetro(scene, { walker, cam, water, renderer }); applyColliders(); } });
 
   /* Đảo khác: dựng trễ (loader.js deferBuild) — lúc rảnh sau khi đảo chính đã hiện, hoặc ngay khi máy quay tới gần.
    * Biến = null tới khi dựng xong: mọi chỗ dùng phải chịu được null (?.). afterBuild(): áp lại trạng thái hiện tại (mặt trời, chất lượng, model, va chạm). */
@@ -843,6 +848,9 @@ export function createScene(stage, { onFrame } = {}) {
     get rail() {
       return rail;
     },
+    get metro() {
+      return metro;
+    },
     cam(px, py, pz, tx, ty, tz) {
       goal = null;
       cam.position.set(px, py, pz);
@@ -921,6 +929,7 @@ export function createScene(stage, { onFrame } = {}) {
       village: village?.audio,
       falls: falls?.audio(cam.position),
       train: rail?.audio(cam),
+      metro: metro?.audio(),
       fauna: fauna.audio(p),
       power: power?.audio(cam),
     };
