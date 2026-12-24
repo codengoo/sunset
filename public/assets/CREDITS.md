@@ -22,7 +22,7 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 - Plaster Stone Wall 01 (tường trong hải đăng) — Charlotte Baglioni — https://polyhaven.com/a/plaster_stone_wall_01 — CC0 1.0
 - Grass Medium 01 (cụm cỏ 3D + atlas thẻ cỏ, scripts/grass-assets.mjs) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/grass_medium_01 — CC0 1.0
 - Japanese Camphor Bark (vỏ cây lá rộng dựng bằng code + 5 cây lớn) — Charlotte Baglioni — https://polyhaven.com/a/japanese_camphor_bark — CC0 1.0
-- Rock Face 03 (vách đá trong hầm, suối nguồn) — Dario Barresi, Rico Cilliers — https://polyhaven.com/a/rock_face_03 — CC0 1.0
+- Rock Face 03 (vách đá trong hầm, suối nguồn; mặt dốc đứng của địa hình, chiếu ba mặt) — Dario Barresi, Rico Cilliers — https://polyhaven.com/a/rock_face_03 — CC0 1.0
 - Castle Wall Slates (tường hào hầm, cổng hầm) — Rob Tuytel — https://polyhaven.com/a/castle_wall_slates — CC0 1.0
 - Roof Slates 02 (mái nhà cối xay) — Rob Tuytel — https://polyhaven.com/a/roof_slates_02 — CC0 1.0
 - River Small Rocks (lòng suối) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/river_small_rocks — CC0 1.0

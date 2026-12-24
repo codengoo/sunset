@@ -339,6 +339,7 @@ export function createScene(stage, { onFrame } = {}) {
       ['sandN', 'sand_03', 'nor_gl'],
       ['wet', 'damp_beach_sand_02', 'diffuse'],
       ['wetN', 'damp_beach_sand_02', 'nor_gl'],
+      ['rock', 'rock_face_03', 'diffuse'],
     ];
     const done = () => ++n == L.length && (TERRAIN_DETAIL.k.value = 1);
     for (const [k, id, map] of L) {

@@ -82,9 +82,10 @@ function hMain(x, z) {
   if (lat < T.W / 2 + 0.3 && ((s > T.s0 - 0.3 && s < T.sP1 + 0.6) || (s > T.sP2 - 0.6 && s < T.sEnd + 6))) h = Math.min(h, tunnelFloor(s, PLAT) - 0.03);
   h = exitCut(x, z, h); // rãnh + sân + bậc lối ra bờ suối (exitroute.js)
   h = cableCut(x, z, h); // rãnh + cầu thang + chiếu nghỉ hầm ga cáp treo (cableroute.js)
-  // lòng hải đăng: khoét xuống dưới sàn tầng hầm (mép khoét nằm trong bề dày tường tháp nên không lộ)
+  // lòng hải đăng: khoét xuống dưới sàn tầng hầm. Vách khoét dựng đứng (dl ~3.0–3.3) nằm trọn trong vành ô lưới mịn bị bỏ
+  // giữa vách trong / vách ngoài tháp (LH_RING), nên không chui vào ống hầm nhánh, không lộ qua lỗ hầm hay lối cửa
   const dl = Math.hypot(x - LH.x, z - LH.z);
-  if (dl < LH.R0 - 0.15) h = Math.min(h, LH.yb - 0.8 + Math.max(0, dl - LH.RI - 0.3) * 30);
+  if (dl < LH.R0 - 0.15) h = Math.min(h, LH.yb - 0.8 + Math.max(0, dl - LH.RI - 0.6) * 30);
   // lối cửa + bậc đá ngoài cửa: hạ đất xuống dưới mặt sàn cửa
   if (dl < LH.R0 + 2.1) {
     const ux = Math.cos(LH.aDoor),
@@ -118,6 +119,8 @@ for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) GH[j * GN + i] = hMain
  * thay bằng lưới mịn ${PN}x${PN} mỗi ô; đỉnh trên cạnh giáp ô thường lấy theo lưới thô để không hở mép */
 const PN = 6,
   PCELL = new Set();
+/** lùi tâm ô lưới mịn khỏi hai vách tháp hải đăng (nửa đường chéo ô ~0.2m): ô có tâm trong vành [RI+, R0-] bị bỏ */
+const LH_RING = 0.22;
 {
   const cell = (x, z) => [Math.floor((x - GX0) / STEP), Math.floor((z - GZ0) / STEP)];
   const addRect = (x0, x1, z0, z1) => {
@@ -257,6 +260,9 @@ export function addTerrain(scene) {
             if (lat < TUNNEL.W / 2 + 0.45 && ((s > TUNNEL.sP2 - 0.85 && s < TUNNEL.sP2 + 0.15) || (s > TUNNEL.sP1 - 0.15 && s < TUNNEL.sP1 + 0.85))) continue;
             if (exitSkipCell(s + SUMMIT.x, GZ0 + ((fj + 0.5) / PN) * STEP)) continue;
             if (cableSkipCell(s + SUMMIT.x, GZ0 + ((fj + 0.5) / PN) * STEP)) continue;
+            // trong bề dày tường hải đăng: bỏ ô (vách khoét lòng tháp); tường trong / ngoài, lối cửa, ống hầm nhánh che kín
+            const dl = Math.hypot(s + SUMMIT.x - LH.x, GZ0 + ((fj + 0.5) / PN) * STEP - LH.z);
+            if (dl > LH.RI + LH_RING && dl < LH.R0 - LH_RING) continue;
           }
           const v00 = vid(fi, fj),
             v10 = vid(fi + 1, fj),
@@ -331,6 +337,7 @@ export const TERRAIN_DETAIL = {
   sandN: { value: null },
   wet: { value: null }, // cát ướt sát mép nước (Damp Beach Sand 02, có vân gợn)
   wetN: { value: null },
+  rock: { value: null }, // vách dốc đứng (Rock Face 03, chiếu ba mặt)
 };
 /* Mặt đất: vân texture CC0 nhân lên màu đỉnh; cát khô sáng / cát ướt sẫm và bóng hơn ở dải 0–0.9m (sóng tràn tới),
  * vân gợn cát (normal map + gợn sóng thủ tục vuông góc hướng gió), chuyển sang cỏ mềm theo nhiễu */
@@ -342,17 +349,23 @@ export function detailMat(mat) {
     sh.uniforms.tSandN = TERRAIN_DETAIL.sandN;
     sh.uniforms.tWet = TERRAIN_DETAIL.wet;
     sh.uniforms.tWetN = TERRAIN_DETAIL.wetN;
+    sh.uniforms.tRock = TERRAIN_DETAIL.rock;
     sh.uniforms.cT = WIND;
     sh.vertexShader =
       'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader =
-      'varying vec3 vWp;uniform float dK,cT;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN;float sK,wK,dF;\n' +
+      'varying vec3 vWp;uniform float dK,cT;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN,tRock;float sK,wK,dF,stK;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-        sK=0.;wK=0.;dF=0.;
-        if(dK>0.){vec2 a=vWp.xz*.33,b=vWp.xz*.071;
+        sK=0.;wK=0.;dF=0.;stK=0.;
+        if(dK>0.){
+         // mặt dốc đứng (vách khoét, rãnh hầm, bờ taluy): vân cỏ/cát chiếu theo xz bị kéo thành sọc dọc ->
+         // thay bằng đá Rock Face 03 chiếu ba mặt (triplanar) theo pháp tuyến mặt tam giác
+         vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp))),bw=pow(abs(fn),vec3(4.));bw/=bw.x+bw.y+bw.z;
+         vec3 rk=texture2D(tRock,vWp.zy*.3).rgb*bw.x+texture2D(tRock,vWp.xz*.3).rgb*bw.y+texture2D(tRock,vWp.xy*.3).rgb*bw.z;
+         stK=1.-smoothstep(.4,.64,abs(fn.y));vec2 a=vWp.xz*.33,b=vWp.xz*.071;
          vec3 g=texture2D(tGrass,a).rgb*.6+texture2D(tGrass,b).rgb*.4,ga=texture2D(tGrass,a,14.).rgb+.03;
          vec3 s=texture2D(tSand,a*.7).rgb*.65+texture2D(tSand,b).rgb*.35,sa=texture2D(tSand,a,14.).rgb+.03;
          vec3 w=texture2D(tWet,a*.6).rgb*.7+texture2D(tWet,b*.9).rgb*.3,wa=texture2D(tWet,a,14.).rgb+.03;
@@ -368,22 +381,23 @@ export function detailMat(mat) {
          if(uw>.01){vec2 q=vWp.xz*1.25,q2=vWp.xz*2.1+vec2(3.1,-1.7);
           float c1=sin(q.x+sin(q.y*.83+cT*.9)*1.4)*sin(q.y*1.13+sin(q.x*.71-cT*.8)*1.4);
           float c2=sin(q2.x+sin(q2.y*.9-cT*1.1)*1.3)*sin(q2.y*1.07+sin(q2.x*.77+cT*.7)*1.3);
-          diffuseColor.rgb*=1.+(pow(1.-abs(c1),8.)*.6+pow(1.-abs(c2),8.)*.4)*uw*.6;}}`,
+          diffuseColor.rgb*=1.+(pow(1.-abs(c1),8.)*.6+pow(1.-abs(c2),8.)*.4)*uw*.6;}
+         diffuseColor.rgb=mix(diffuseColor.rgb,rk*vec3(.9,.84,.76),stK);}`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-        if(dF>0.&&sK>.01){vec2 a=vWp.xz*.33;
+        if(dF>0.&&sK>.01&&stK<.99){vec2 a=vWp.xz*.33;
          vec3 n1=texture2D(tSandN,a*.7).xyz*2.-1.,n2=texture2D(tWetN,a*.6).xyz*2.-1.;vec3 nt=mix(n1,n2,wK);
          // gợn cát gió: sóng nhỏ ~14cm vuông góc hướng tây nam, chỉ trên cát khô
          vec2 rd=normalize(vec2(.8,.6));float rp=dot(vWp.xz,rd)*44.+sin(dot(vWp.xz,vec2(-.6,.8))*3.)*2.;
          float rip=cos(rp)*.35*(1.-wK)*(1.-smoothstep(25.,60.,distance(vWp,cameraPosition)));
-         vec3 pw=vec3(nt.x*.8+rd.x*rip,0.,nt.y*.8+rd.y*rip)*dF*sK;
+         vec3 pw=vec3(nt.x*.8+rd.x*rip,0.,nt.y*.8+rd.y*rip)*dF*sK*(1.-stK);
          normal=normalize(normal+(viewMatrix*vec4(pw,0.)).xyz);}`,
         )
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,wK);');
   };
-  mat.customProgramCacheKey = () => 'terrainDetail3';
+  mat.customProgramCacheKey = () => 'terrainDetail4';
   return mat;
 }
 

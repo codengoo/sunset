@@ -181,6 +181,54 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   const pm = new THREE.Mesh(mergeGeometries(passage), plaster);
   group.add(pm);
 
+  let tunFloor;
+  /* ---- lối hầm nhánh xuyên tường (tầng hầm): ống vòm trát vữa từ mặt tường trong tới đầu ống hầm nhánh
+   * (ống đá dừng ở 2.2m từ tâm, mặt tường trong cong nên hai bên chân vòm hở ~0.4m) + sàn đá liền ---- */
+  {
+    const TE = 2.3, // vượt đầu ống hầm (2.2m) một chút, lọt trong ống
+      ux = Math.cos(aTun),
+      uz = Math.sin(aTun),
+      prof = [[HW, -0.05]];
+    for (let i = 0; i <= 12; i++) {
+      const a = (i / 12) * Math.PI;
+      prof.push([Math.cos(a) * HW, WALL_H + Math.sin(a) * HW]);
+    }
+    prof.push([-HW, -0.05]);
+    const per = [0];
+    for (let i = 1; i < prof.length; i++) per.push(per[i - 1] + Math.hypot(prof[i][0] - prof[i - 1][0], prof[i][1] - prof[i - 1][1]));
+    const pos = [],
+      uv = [],
+      P = (al, l, h) => [CX + ux * al - uz * l, yb + h, CZ + uz * al + ux * l];
+    for (let i = 0; i < prof.length - 1; i++) {
+      const v = [i, i + 1].map((k) => {
+        const [l, h] = prof[k],
+          lk = l * 0.994, // lùi vào trong ống đá vài mm: không nhấp nháy chỗ chồng
+          a0 = Math.min(TE, Math.sqrt(Math.max(0, RI * RI - l * l)) - 0.03);
+        return { lk, h: h * 0.997, a0, p: per[k] };
+      });
+      if (v[0].a0 >= TE - 1e-3 && v[1].a0 >= TE - 1e-3) continue;
+      const q = [P(v[0].a0, v[0].lk, v[0].h), P(TE, v[0].lk, v[0].h), P(TE, v[1].lk, v[1].h), P(v[1].a0, v[1].lk, v[1].h)],
+        t = [
+          [v[0].a0 / 1.6, v[0].p / 1.6],
+          [TE / 1.6, v[0].p / 1.6],
+          [TE / 1.6, v[1].p / 1.6],
+          [v[1].a0 / 1.6, v[1].p / 1.6],
+        ];
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        pos.push(...q[k]);
+        uv.push(...t[k]);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    const sl = new THREE.Mesh(g, plaster);
+    sl.receiveShadow = true;
+    group.add(sl);
+    tunFloor = atAngle(new THREE.BoxGeometry(2 * HW, 0.3, TE - (RI - 0.6)).translate(0, -0.154, 0), aTun, (TE + RI - 0.6) / 2, yb);
+  }
+
   /* ---- bậc thang xoắn + sàn hầm + cột giữa: đá ---- */
   const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.45), 0.72);
   {
@@ -238,6 +286,7 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
       atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.3, len).translate(0, -0.15, 0), aDoor, mid, yD),
       // ba bậc đá ngoài cửa (mỗi bậc thấp 0.12m) xuống mặt đường mòn
       ...[1, 2, 3].map((k) => atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.45, 0.5).translate(0, -0.225, 0), aDoor, R0 + 0.62 + 0.45 * k, yD - 0.12 * k)),
+      tunFloor,
     ];
     const m = new THREE.Mesh(mergeGeometries(g), stoneM);
     m.receiveShadow = true;
