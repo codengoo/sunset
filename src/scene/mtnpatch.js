@@ -8,6 +8,7 @@
  *   cây cùng loài với đảo chính (vegetation.js: gần dựng đủ, xa bản đơn giản), đá CC0 (Rock 07, Namaqualand Boulder 02). */
 import * as THREE from 'three';
 import { fbm } from './util.js';
+import { applyGround } from './groundmods.js';
 import { CLEAR_CIRCLES, CLEAR_FNS } from './route.js';
 import { EXTRA_GROUND, ISLETS, ISLET_SHAPE, detailMat, isletH } from './terrain.js';
 import { CC, stL, stW } from './cablecar.js';
@@ -181,7 +182,7 @@ export function detailH(x, z) {
     h += (ty - h) * w;
   }
   for (const f of MTN_MODS) h = f(x, z, h);
-  return h;
+  return applyGround('mtn', x, z, h); // san nền công trình mới (groundmods.js)
 }
 /* lưới độ cao mịn: tính dần khi cần (Float32, NaN = chưa tính) */
 const GH = new Float32Array(GN * GN).fill(NaN);

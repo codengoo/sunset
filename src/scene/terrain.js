@@ -1,5 +1,7 @@
 /* Đảo chính và các đảo xa (hải đăng: lighthouse.js) */
+import './groundsites.js'; // san nền công trình mới (groundmods.js) — nạp trước khi tính lưới đảo chính
 import * as THREE from 'three';
+import { applyGround } from './groundmods.js';
 import { WIND, fbm } from './util.js';
 import { SEA, WET_TOP } from './sealevel.js';
 import { DIRT, LAND, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
@@ -19,7 +21,7 @@ export const PLAT = H0.PLAT;
 export const ISLETS = [
   { id: 'sw', x: -120, z: 170, r: 55, H: 15, seed: 1.3, seg: 110, walk: true },
   { id: 'mtn', x: -1500, z: 900, r: 520, H: 190, seed: 7.7, seg: 96 },
-  { id: 'west', x: -2600, z: -80, r: 380, H: 110, seed: 5.2, seg: 96 },
+  { id: 'west', x: -2600, z: -80, r: 380, H: 110, seed: 5.2, seg: 240, walk: true }, // đi bộ được: đường ô tô, ray, nhà máy điện
   { id: 'ne', x: 430, z: -720, r: 300, H: 144, k: 1, hk: 1.6, x0: 500, z0: -900, r0: 300, H0: 90, seed: 9.4, seg: 300, walk: true, big: true },
 ];
 /** Độ cao đảo I tại (x,z) (âm ngoài bờ; vành ngoài chìm sâu để không lộ mép lưới vuông dưới nước) */
@@ -61,7 +63,7 @@ export const ISLET_H = {};
 /** Độ cao đảo lân cận (đi bộ được) — -99 nếu xa các đảo */
 export function isletsAt(x, z) {
   let h = -99;
-  for (const I of WALK_ISLETS) if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, ISLET_H[I.id] ? ISLET_H[I.id](x, z) : isletH(I, x, z));
+  for (const I of WALK_ISLETS) if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, applyGround(I.id, x, z, ISLET_H[I.id] ? ISLET_H[I.id](x, z) : isletH(I, x, z)));
   return h;
 }
 /* Bãi ngầm ngoài khơi tây bắc hải đăng (đỉnh chỉ sâu ~0.5m, nổi vòng bọt trắng giữa biển): hạ xuống ~3.2m.
@@ -100,7 +102,7 @@ function hMain(x, z) {
       side = Math.abs(-(x - LH.x) * uz + (z - LH.z) * ux);
     if (along > 0 && side < LH.doorW / 2 + 0.38) h = Math.min(h, LH.yD - 0.35 - 0.12 * Math.max(0, Math.ceil((dl - LH.R0 - 0.84) / 0.45)));
   }
-  return h;
+  return applyGround('main', x, z, h); // san nền công trình mới (groundmods.js)
 }
 /** Mặt đất thêm do module khác dựng (vd. ô lưới chi tiết quanh ga cáp treo trên Đảo núi lớn): f(x,z) -> độ cao, -99 nếu ngoài */
 export const EXTRA_GROUND = [];
@@ -468,7 +470,7 @@ function islet(scene, I) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i),
-      h = isletH(I, x, z);
+      h = I.walk ? applyGround(I.id, x, z, isletH(I, x, z)) : isletH(I, x, z);
     p.setY(i, h);
     if (I.walk) {
       const n = fbm(x * 0.05, z * 0.05);

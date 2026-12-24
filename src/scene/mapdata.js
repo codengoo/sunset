@@ -30,6 +30,7 @@ import { BOAT_PIER } from './boatdata.js';
 import { PAGODA } from './pagoda.js';
 import { TERRACE_MARKS, drawTerraces, terracePlace } from './terracemap.js';
 import { HN, HN_HW, hnNear } from './hnroute.js';
+export { EXTRA_MARKS, EXTRA_LINES } from './mapextra.js'; // mốc + nét của module mới (đường, ray, metro, điện)
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */

@@ -282,6 +282,18 @@ export function createBigMap({ scene, onToggle, onIsle }) {
       ctx.beginPath();
       pts.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](X(q.x), Z(q.z)));
     };
+    // nét của module mới (đường ô tô, ray...): mapextra.js EXTRA_LINES, vẽ dưới cầu
+    for (const L of m.EXTRA_LINES || []) {
+      path(L.pts);
+      ctx.setLineDash(L.dash || []);
+      ctx.strokeStyle = L.edge || 'rgba(20,16,12,.7)';
+      ctx.lineWidth = Math.max((L.min || 2) + 1.6, L.w * k + 1.6);
+      ctx.stroke();
+      ctx.strokeStyle = L.col;
+      ctx.lineWidth = Math.max(L.min || 2, L.w * k);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // cầu (tối thiểu ~3 px để thấy ở toàn cảnh)
     for (const B of m.bridgeLines()) {
       path([B.A, B.B]);
@@ -335,7 +347,7 @@ export function createBigMap({ scene, onToggle, onIsle }) {
     });
     isleHits = isles.map(({ I, r }) => ({ ...r, id: I.id }));
     // mốc: icon Tabler trên nền tròn + tên (tên ẩn nếu đè chữ khác)
-    const marks = m.LANDMARKS.slice().sort((a, b) => PRI.indexOf(a.ic) - PRI.indexOf(b.ic)),
+    const marks = m.LANDMARKS.concat(m.EXTRA_MARKS || []).sort((a, b) => PRI.indexOf(a.ic) - PRI.indexOf(b.ic)),
       placed = [];
     ctx.font = `600 12px ${FONT}`;
     ctx.textBaseline = 'middle';
@@ -352,7 +364,7 @@ export function createBigMap({ scene, onToggle, onIsle }) {
       ctx.strokeStyle = 'rgba(255,190,130,.9)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      const im = icons[L.ic];
+      const im = icons[L.ic] || (icons[L.ic] = iconImage(L.ic));
       if (im && im.complete) ctx.drawImage(im, sx - 7.5, sy - 7.5, 15, 15);
       if (L.small && k < 5) continue; // biển chỉ đường: tên chỉ hiện khi phóng rất gần
       const tw = ctx.measureText(L.name).width;

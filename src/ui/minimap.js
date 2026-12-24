@@ -142,7 +142,7 @@ export function createMinimap({ root, store, scene, onOpen }) {
     const cr = Math.cos(rot),
       sr = Math.sin(rot);
     // đường vẽ đè (tuyến cáp treo): theo toạ độ thế giới, cùng phép xoay với nền
-    for (const Ln of data.LINES || []) {
+    for (const Ln of (data.EXTRA_LINES || []).map((L) => ({ pts: L.pts, dash: L.dash, col: L.col, w: Math.max(L.min || 2, L.w * k) })).concat(data.LINES || [])) {
       ctx.beginPath();
       Ln.pts.forEach((q, i) => {
         const wx = (q.x - p.x) * k,
@@ -159,7 +159,7 @@ export function createMinimap({ root, store, scene, onOpen }) {
       ctx.setLineDash([]);
     }
     const placed = [];
-    for (const L of data.LANDMARKS) {
+    for (const L of data.LANDMARKS.concat(data.EXTRA_MARKS || [])) {
       const wx = (L.x - p.x) * k,
         wz = (L.z - p.z) * k,
         sx = R + wx * cr - wz * sr,
@@ -174,7 +174,7 @@ export function createMinimap({ root, store, scene, onOpen }) {
       ctx.strokeStyle = 'rgba(255,190,130,.85)';
       ctx.lineWidth = 1;
       ctx.stroke();
-      const im = icons[L.ic];
+      const im = icons[L.ic] || (icons[L.ic] = iconImg(L.ic));
       if (im.complete) ctx.drawImage(im, sx - ir + 3, sy - ir + 3, 2 * ir - 6, 2 * ir - 6);
     }
     // ô tô đang đỗ

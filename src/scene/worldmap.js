@@ -4,6 +4,7 @@ import { ISLETS } from './terrain.js';
 import { IC } from './height.js';
 import { LH, SUMMIT } from './route.js';
 import { BRIDGES } from './bridges.js';
+import { EXTRA_LINES, EXTRA_MARKS } from './mapextra.js';
 import { BIG } from './bigbridge.js';
 import { MILL } from './stream.js';
 import { PIER } from './props.js';
@@ -83,6 +84,19 @@ export async function worldMap({ px = 1600 } = {}) {
     c.lineWidth = w;
     c.stroke();
   };
+  // nét của module mới (đường ô tô, ray...: mapextra.js), to hơn tỉ lệ
+  for (const L of EXTRA_LINES) {
+    c.beginPath();
+    L.pts.forEach((p, i) => (i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z))));
+    c.setLineDash(L.dash || []);
+    c.strokeStyle = L.edge || 'rgba(30,20,12,.8)';
+    c.lineWidth = Math.max(3.4, L.w * S + 1.8);
+    c.stroke();
+    c.strokeStyle = L.col;
+    c.lineWidth = Math.max(1.8, L.w * S);
+    c.stroke();
+    c.setLineDash([]);
+  }
   // cầu (to hơn tỉ lệ để nhìn thấy ở toàn cảnh)
   for (const B of BRIDGES) {
     seg(B.A.x, B.A.z, B.B.x, B.B.z, 'rgba(30,20,12,.8)', 4.5);
@@ -226,6 +240,7 @@ export async function worldMap({ px = 1600 } = {}) {
   pin((BIG.A.x + BIG.B.x) / 2, (BIG.A.z + BIG.B.z) / 2, 'Cầu đá vòm', '#a08050', 8);
   pin(BRG.A.x + BRG.ux * BRG.L * 0.5, BRG.A.z + BRG.uz * BRG.L * 0.5, 'Cầu treo', '#5c6268', 8);
   pin(HELI.x, HELI.z, 'Bãi trực thăng', '#3f8f4e', 8);
+  for (const M of EXTRA_MARKS) if (!M.small) pin(M.x, M.z, M.name, M.col || '#3a3d42', 8);
   for (const [B, n] of [
     [BRIDGES[0], 'Cầu gỗ (' + ISLE_NAMES.sw + ')'],
   ])
