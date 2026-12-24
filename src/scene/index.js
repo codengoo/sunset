@@ -16,6 +16,7 @@ import { addHut } from './hut.js';
 import { addBigSummit } from './bigsummit.js';
 import { grimeGroundAt, grimeStats, initGrime, updateGrime } from './groundgrime.js';
 import { addWatchtower } from './watchtower.js';
+import { addZipline } from './zipline.js';
 import { addCamp } from './camp.js';
 import { addPagoda } from './pagoda.js';
 import { addPaths } from './paths.js';
@@ -149,6 +150,9 @@ export function createScene(stage, { onFrame } = {}) {
   // chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (cổng tam quan, bậc đá, sân, chính điện, tháp chuông: E thỉnh chuông)
   const pagoda = addPagoda(scene, { hud: stage });
   walker.addStatic({ segs: pagoda.colliders.segs, circles: pagoda.colliders.circles, zones: pagoda.zones });
+  // zipline từ sàn đua tháp canh xuống bãi biển
+  const zipline = addZipline(scene, { level: 'mid', hud: stage });
+  walker.addStatic({ segs: zipline.colliders.segs, circles: zipline.colliders.circles, zones: zipline.zones });
   // chân tường bẩn / rêu (vá shader trong từng công trình) + dải đất sỏi, cỏ dại ôm chân tường (gộp 2 lượt vẽ)
   initGrime(scene);
   // cây cổ thụ khổng lồ (dựng một lần): thân, rễ trụ, cành rơi + mặt rễ leo được
@@ -328,6 +332,7 @@ export function createScene(stage, { onFrame } = {}) {
     harbor.setNight(nightK);
     car.setNight(nightK);
     watchtower.setNight(nightK);
+    zipline.setNight(nightK);
     camp.setNight(nightK);
     ne.setNight(nightK);
     honNgoc.setSun(alt);
@@ -549,10 +554,11 @@ export function createScene(stage, { onFrame } = {}) {
       ctl.dampingFactor = 1 - Math.pow(1 - 0.06, k60);
       // cáp treo chạy + lên / xuống cabin; đang ngồi cabin thì máy quay theo cabin (chuột vẫn nhìn quanh)
       const riding = cable.update(dt / 1000, cam, walker);
-      const driving = car.update(dt / 1000, cam, riding);
-      const onBoat = boats.update(dt / 1000, cam, walker, riding || driving);
+      const zipping = zipline.update(dt / 1000, cam, walker);
+      const driving = car.update(dt / 1000, cam, riding || zipping);
+      const onBoat = boats.update(dt / 1000, cam, walker, riding || driving || zipping);
       if (walker.active) {
-        if (!riding && !driving && !onBoat) walker.update(dt / 1000);
+        if (!riding && !driving && !onBoat && !zipping) walker.update(dt / 1000);
       } else if (goal) {
         const a = 1 - Math.pow(1 - 0.08, k60);
         cam.position.lerp(goal.pos, a);
@@ -689,6 +695,7 @@ export function createScene(stage, { onFrame } = {}) {
       cable: cable.audio(cam),
       lake: lake.audio(cam.position),
       car: car.audio(),
+      zip: zipline.audio(),
       camp: camp.audio,
       dive: dive.audio(),
       wx: weather.audio(),
@@ -714,6 +721,7 @@ export function createScene(stage, { onFrame } = {}) {
       cable.abort();
       car.abort();
       boats.abort();
+      zipline.abort();
       const pose = walker.exit();
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
@@ -774,6 +782,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.grimeAt = grimeGroundAt;
   debug.giants = giants;
   debug.watchtower = watchtower;
+  debug.zipline = zipline;
   debug.camp = camp;
   debug.dive = dive;
   debug.ne = ne;

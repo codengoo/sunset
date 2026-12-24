@@ -9,6 +9,7 @@
 import { createMillSound } from './millSound.js';
 import { createLakeSound } from './lakeSound.js';
 import { createCarSound } from './carSound.js';
+import { createZipSound } from './zipSound.js';
 import { createCampfireSound } from './campfireSound.js';
 import { createDiveSound } from './diveSound.js';
 import { createWeatherSound } from './weatherSound.js';
@@ -386,6 +387,7 @@ export function createSound() {
   const lakeSnd = createLakeSound(ctx, master, noise); // Hồ Núi Mây: ếch, côn trùng, suối nhỏ
   // ô tô điện khi đang lái
   const carSnd = createCarSound(ctx, master, noise);
+  const zipSnd = createZipSound(ctx, master, noise); // zipline tháp canh
   // lửa trại khu cắm trại ven hồ Núi Mây
   const fireSnd = createCampfireSound(ctx, master, noise);
   // nhạc acoustic + tiếng ly tách ở quán cà phê Hòn Ngọc
@@ -546,6 +548,7 @@ export function createSound() {
       ccLfo.frequency.setTargetAtTime(6 + 6 * Math.min(2, sp), now, 0.2);
     }
     if (s.car) carSnd.update(s.car);
+    if (s.zip) zipSnd.update(s.zip);
     diveSnd.update(s.dive);
     boatSnd.update(s, s.boat);
     if (now > nextGull) {

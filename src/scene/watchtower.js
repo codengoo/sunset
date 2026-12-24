@@ -10,7 +10,7 @@
  * đèn pha quét chậm (chùm sáng cộng màu), đèn tầng đỉnh. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { TOWER, towerL, towerW } from './towersite.js';
+import { TOWER, ZIP, towerL, towerW } from './towersite.js';
 import { TRAILS, mtnH } from './mtnpatch.js';
 import { boxUV, matte, pbr, pbrMat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
@@ -41,6 +41,7 @@ const DK = { x0: PI_, x1: 9.4, xc: 8.4, hw: 2.3 };
 const deckHalf = (lx) => (lx < DK.xc ? DK.hw : DK.hw - (lx - DK.xc));
 /** kính sàn ở mũi */
 const GL = { x0: 7.1, x1: 9.15, hw: 1.15 };
+export const ZG = 0.78; // nửa bề rộng ô cổng zipline ở lan can mũi sàn đua
 
 /* ---------------- cầu thang: danh sách bậc / chiếu nghỉ (hình chữ nhật cục bộ + cao độ mặt trên) ---------------- */
 const STEPS = [];
@@ -74,7 +75,7 @@ const inOpening = (lx, lz) => lx > -WELL && lx < WELL && lz > -SA && lz < WELL;
 const inWell = (lx, lz) => Math.abs(lx) < WELL && Math.abs(lz) < WELL;
 
 /* ---------------- vật liệu ---------------- */
-function metalMat(id, size, o = {}) {
+export function metalMat(id, size, o = {}) {
   const t = pbr(id, size);
   const m = new THREE.MeshStandardMaterial({
     map: t.map,
@@ -170,7 +171,7 @@ function glassMat(size) {
 }
 
 /* ---------------- hình học ---------------- */
-const fix = (g) => (g.index ? g.toNonIndexed() : g);
+export const fix = (g) => (g.index ? g.toNonIndexed() : g);
 /** pháp tuyến ngoài + hướng "phải" (nhìn từ ngoài vào) của mặt s: 0:+x 1:+z 2:-x 3:-z */
 const faceN = (s) => [Math.round(Math.cos((s * Math.PI) / 2)), Math.round(Math.sin((s * Math.PI) / 2))];
 const faceT = (s) => {
@@ -252,7 +253,7 @@ function faceBox(s, u, y, d, wu, h, wd) {
   return g;
 }
 /** thanh nối 2 điểm (hộp tiết diện w x h, trục dọc theo AB) */
-function bar(a, b, w, h) {
+export function bar(a, b, w, h) {
   const A = new THREE.Vector3(...a),
     B = new THREE.Vector3(...b),
     L = A.distanceTo(B);
@@ -262,7 +263,7 @@ function bar(a, b, w, h) {
   g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
   return g;
 }
-function tube(a, b, r, seg = 8) {
+export function tube(a, b, r, seg = 8) {
   const A = new THREE.Vector3(...a),
     B = new THREE.Vector3(...b),
     L = A.distanceTo(B);
@@ -724,25 +725,29 @@ export function addWatchtower(scene, { level = 'mid' } = {}) {
     const RH = 1.1,
       rp = edgePts.map(([x, z]) => [x, z * 0.985 - Math.sign(z) * 0.04]);
     rp[0][0] = rp[5][0] = DK.x0 + 0.02;
-    for (let i = 0; i < rp.length - 1; i++) {
-      const [x0, z0] = rp[i],
-        [x1, z1] = rp[i + 1];
+    const railRun = (x0, z0, x1, z1) => {
       put('rail', tube([x0, yD + RH, z0], [x1, yD + RH, z1], 0.032, 10), 0);
       for (const h of [0.15, 0.4, 0.65, 0.9]) put('rail', tube([x0, yD + h, z0], [x1, yD + h, z1], 0.009, 5));
       const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.1));
       for (let k = 0; k <= n; k++)
         put('rail', new THREE.BoxGeometry(0.05, RH, 0.05).translate(x0 + ((x1 - x0) * k) / n, yD + RH / 2, z0 + ((z1 - z0) * k) / n));
+    };
+    for (let i = 0; i < rp.length - 1; i++) {
+      const [x0, z0] = rp[i],
+        [x1, z1] = rp[i + 1];
+      // mũi sàn: chừa ô cổng zipline (|z| < ZG, hai cánh cổng dựng ở zipline.js); va chạm vẫn chặn cả đoạn
+      if (i == 2) {
+        railRun(x0, z0, x1, -ZG);
+        railRun(x0, ZG, x1, z1);
+      } else railRun(x0, z0, x1, z1);
       seg(x0, z0, x1, z1, { bot: yD - 0.7, top: yD + 3, r: 0.05 });
     }
   }
 
-  /* ---- đèn pha quét (đặt trên giá ngoài mũi sàn đua) + đèn hắt chân tháp ---- */
+  /* ---- đèn pha quét (đặt trên xà khung cổng zipline ở mũi sàn đua) + đèn hắt chân tháp ---- */
   const spot = new THREE.Group();
   {
-    const bx = DK.x1 + 0.3;
-    put('beam', new THREE.BoxGeometry(0.5, 0.08, 0.3).translate(DK.x1 + 0.12, yD - 0.08, 0), 0.6);
-    put('beam', new THREE.CylinderGeometry(0.06, 0.08, 0.45, 8).translate(bx, yD + 0.15, 0), 0.6);
-    spot.position.set(bx, yD + 0.48, 0);
+    spot.position.set(ZIP.lx0, yD + ZIP.gy + 0.5, 0.85);
     const body = [
       new THREE.CylinderGeometry(0.27, 0.23, 0.55, 16).rotateZ(Math.PI / 2),
       new THREE.TorusGeometry(0.27, 0.035, 6, 20).rotateY(Math.PI / 2).translate(0.28, 0, 0),

@@ -155,6 +155,12 @@ lan can thép, tay vịn cầu thang, khung kính, cột cờ — Metal 032; vá
 kính cường lực sàn mũi (vết bẩn / độ nhám) — Surface Imperfections 003; mái — Roof Slates 02; vỏ đèn pha + hộp đèn hắt — Metal Plate 02;
 thớ vải cờ — Fabric 061; đường mòn lát đá nhánh tới tháp — Grey Stone Path. Cờ vẽ bằng canvas. Đèn hắt thân tháp ban đêm tô trong shader.
 
+Zipline Núi Mây (src/scene/zipline.js, towersite.js, src/audio/zipSound.js — dùng lại tài nguyên CC0 đã có ở trên; âm thanh tổng hợp bằng Web Audio):
+cáp thép chính + cáp neo — Rope 001 (khử màu); khung cổng xuất phát, thanh chống, xà — Painted Metal 004 (xám chì; viền bục sơn cam, lò xo hãm sơn đỏ);
+bục xuất phát thép gân — Metal Plate 02; cổng lan can, tay nắm ròng rọc — Metal 032; vỏ ròng rọc — Metal Plate; bánh xe, kẹp cáp, bu lông — Metal 016;
+cột neo cuối tuyến — Metal 027; dây đai — Fabric 039 (nhuộm cam); đệm cao su hãm + bọc tay nắm — Plastic 006; sàn + bậc bục hạ — Weathered Planks;
+cột, dầm, lan can gỗ bục hạ — Raw Plank Wall; móng cột + khối neo — Concrete Layers 02.
+
 Khu cắm trại ven hồ Núi Mây (src/scene/camp.js, campsite.js, src/audio/campfireSound.js; texture WebP 1024+512, ARM ghép từ AO/Roughness/Metalness cho ambientCG; model: scripts/model-assets.mjs):
 - Fabric 030 (vải bạt lều chữ A + 3 lều vòm, nhuộm màu theo từng lều) — ambientCG — https://ambientcg.com/view?id=Fabric030 — CC0 1.0
 - Fabric 039 (vải bố ghế xếp, túi ngủ, ba lô, bạt sàn lều) — ambientCG — https://ambientcg.com/view?id=Fabric039 — CC0 1.0

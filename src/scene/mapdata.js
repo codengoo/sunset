@@ -22,7 +22,7 @@ import { CAMP, campArea, drawCamp } from './campsite.js';
 import { GIANTS } from './giantsite.js';
 import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
 import { BEACH_C, BEACH_SETS } from './beachset.js';
-import { TOWER, towerL, towerW } from './towersite.js';
+import { TOWER, ZIP, towerL, towerW, zipL, zipW } from './towersite.js';
 import { DIVE_SITES } from './divesite.js';
 import { NE_MARKS, drawNeMap, neArea } from './nesite.js';
 import { BUNGALOWS, CAFE, honNgocArea } from './honngocsite.js';
@@ -76,6 +76,7 @@ export const LANDMARKS = [
   { x: BOAT_PIER.x0 + 6, z: BOAT_PIER.z, ic: 'sailboat', name: BOAT_PIER.name },
   { x: PAGODA.x, z: PAGODA.z, ic: 'bell', name: PAGODA.name },
   { x: PAGODA.gate.x, z: PAGODA.gate.z, ic: 'building-arch', name: 'Cổng tam quan', small: true },
+  { x: zipW(ZIP.sS)[0], z: zipW(ZIP.sS)[1], ic: 'aerial-lift', name: 'Trạm đích zipline', small: true },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: CAMP.x, z: CAMP.z, ic: 'tent', name: CAMP.name },
@@ -172,6 +173,8 @@ export const LINES = [-1, 1].map((sd) => ({
   dash: [5, 3],
   pts: CC.line.map((p) => ({ x: p.x - CC.uz * CC.hs * sd, z: p.z + CC.ux * CC.hs * sd })),
 }));
+// tuyến zipline: mũi sàn đua tháp canh -> cột neo trên bãi biển
+LINES.push({ col: '#f39a2e', w: 1.4, dash: [3, 2], pts: [0, ZIP.sP].map((sv) => ({ x: zipW(sv)[0], z: zipW(sv)[1] })) });
 
 /** Màu theo độ cao (biển xanh theo độ sâu, cát, cỏ, rừng, đá) */
 export function colorH(h) {
@@ -600,6 +603,11 @@ function placeAt(x, z, feet) {
       if (Math.abs(lx) < 5.6 && Math.abs(lz) < 5.6) return TOWER.name;
       const w = PAGODA.where(x, z);
       if (w) return { hall: 'Chính điện chùa Vân Sơn', yard: 'Sân chùa Vân Sơn', stair: 'Bậc đá lên chùa Vân Sơn', gate: 'Cổng tam quan chùa Vân Sơn' }[w];
+      {
+        const [sv, b] = zipL(x, z);
+        if (sv > ZIP.sS - 3 && sv < ZIP.sS + 4 && Math.abs(b) < 6) return 'Trạm đích zipline';
+        if (sv > 0 && sv < ZIP.sS && Math.abs(b) < 2.5 && feet > h + 3.5) return 'Trên zipline';
+      }
     }
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
     const ca = campArea(x, z);

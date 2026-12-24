@@ -67,3 +67,41 @@ export const TOWER_TRAIL = [
   towerW(-0.5, -12.5),
   towerW(0, -6.6),
 ];
+
+/* ---- Zipline từ mũi sàn đua tháp canh xuống bãi biển phía đông nam ----
+ * Tuyến thẳng (nhìn từ trên) theo góc ZIP.ang trong hệ cục bộ tháp, bắt đầu ở mũi sàn đua (lx = ZIP.lx0).
+ * s: khoảng cách ngang (m) từ điểm xuất phát dọc tuyến. Trạm đích: bục hạ (sS) trên bãi cát, cột neo cáp (sP) ở mép nước,
+ * khối neo bê tông (sC) dưới nước nông. Độ cao cáp tính ở zipline.js theo địa hình. */
+const ZA = (-28 * Math.PI) / 180;
+export const ZIP = {
+  ang: ZA,
+  lx0: 9.0, // điểm treo ròng rọc ở trạm xuất phát (giữa khung cổng trên mũi sàn đua)
+  sS: 286, // điểm dừng (bục hạ)
+  sP: 292, // cột neo cáp
+  sC: 298, // khối neo đầu cáp
+  sag: 8, // độ võng giữa nhịp (m)
+  hp: 2.4, // bục hạ cao hơn cát (m)
+  gz: 1.35, // nửa khoảng cách hai cột khung cổng
+  gy: 3.42, // đỉnh xà khung cổng (trên mặt sàn đua)
+  name: 'Zipline Núi Mây',
+};
+ZIP.ux = TOWER.fx * Math.cos(ZA) + TOWER.nx * Math.sin(ZA);
+ZIP.uz = TOWER.fz * Math.cos(ZA) + TOWER.nz * Math.sin(ZA);
+/** điểm trên tuyến (thế giới) tại khoảng cách ngang s, lệch ngang b (bên phải khi nhìn xuống tuyến) */
+export function zipW(s, b = 0) {
+  const [x, z] = towerW(ZIP.lx0, 0);
+  return [x + ZIP.ux * s - ZIP.uz * b, z + ZIP.uz * s + ZIP.ux * b];
+}
+/** thế giới -> (s, b) theo tuyến */
+export function zipL(x, z) {
+  const [x0, z0] = towerW(ZIP.lx0, 0),
+    dx = x - x0,
+    dz = z - z0;
+  return [dx * ZIP.ux + dz * ZIP.uz, -dx * ZIP.uz + dz * ZIP.ux];
+}
+/** tỉa cây dưới tuyến (hành lang ~7 m) + quanh trạm đích */
+export function zipClear(x, z, pad = 0) {
+  const [s, b] = zipL(x, z);
+  if (s > 4 && s < ZIP.sS - 6 && Math.abs(b) < 3.5 + pad) return true;
+  return s > ZIP.sS - 6 && s < ZIP.sC + 3 && Math.abs(b) < 8 + pad;
+}
