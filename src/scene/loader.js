@@ -36,6 +36,7 @@
  *   (nên ~0; xem __sx.loader.lazyList() để biết vật liệu nào).
  * ======================================================================================================================================== */
 import * as THREE from 'three';
+import { texHot, texRegion, texStats } from './texload.js';
 
 const deferred = [];
 let active = null;
@@ -348,11 +349,13 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
     if (d.done) return;
     d.done = true;
     const t = performance.now();
+    texRegion(d.name); // texture yêu cầu trong lúc dựng thuộc vùng này (ưu tiên tải khi máy quay ở gần)
     try {
       d.build();
     } catch (e) {
       console.error('[loader] dựng lỗi', d.name, e);
     }
+    texRegion(null);
     buildLog.push([d.name, Math.round(performance.now() - t)]);
     if (deferred.every((x) => x.done)) mark('built');
   }
@@ -375,9 +378,14 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
     );
   }
   /** mỗi khung: vùng có máy quay ở gần -> dựng ngay, không chờ rảnh */
+  let hotKey = '';
   function near() {
-    if (!marks.main) return;
     const p = cam.position;
+    // vùng ở gần máy quay: texture của chúng tải trước (texload.js)
+    let hk = '';
+    for (const d of deferred) if (d.center && Math.hypot(d.center.x - p.x, d.center.z - p.z) < d.radius + 250) hk += d.name + ',';
+    if (hk !== hotKey) texHot((hotKey = hk).split(',').filter(Boolean));
+    if (!marks.main) return;
     for (const d of deferred)
       if (!d.done && d.center && Math.hypot(d.center.x - p.x, d.center.z - p.z) < d.radius + 250) {
         _run(d);
@@ -411,6 +419,8 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
       return items.some((it) => !it.c || Math.hypot(it.c.x - p.x, it.c.z - p.z) - it.c.r < r);
     },
     stats: () => ({
+      tex: texStats(),
+      hot: hotKey,
       parallel,
       pending: items.filter((i) => i.state == 'wait').length,
       compiling: items.filter((i) => i.state == 'comp').length,

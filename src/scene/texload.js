@@ -23,7 +23,8 @@ export function initTexLoad(renderer) {
   if (new URLSearchParams(location.search).get('ktx') === '0') return;
   try {
     ktx = new KTX2Loader().setTranscoderPath(BASE + 'basis/').detectSupport(renderer);
-    ktx.setWorkerLimit(Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)));
+    MAXT = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
+    ktx.setWorkerLimit(MAXT);
   } catch (e) {
     console.warn('[texload] KTX2 không dùng được, dùng WebP', e);
     ktx = null;
@@ -42,6 +43,84 @@ export function syncTex(dst, src) {
   if (!src.isCompressedTexture || !dst.isCompressedTexture) return;
   for (const f of FIELDS) dst[f] = src[f];
 }
+/* Giải mã KTX2 có ưu tiên. Tải mạng: mọi file bắt đầu ngay (song song, trình duyệt lo; preload.js đã tải trước đảo chính).
+ * Giải mã (worker Basis, ~4 luồng) mới là chỗ xếp hàng: trước đây KTX2Loader giải theo thứ tự yêu cầu -> vùng dựng trễ như ga
+ * ngầm chờ sau ~200 ảnh (đã tải xong từ lâu). Nay chọn file đã tải theo ưu tiên: 0 = vùng gần máy quay (loader.js báo qua texHot),
+ * 1 = đảo chính (dựng đồng bộ, không thuộc vùng nào), 2 = vùng dựng lúc rảnh. Cùng mức 0: yêu cầu MỚI nhất trước (vùng vừa dựng
+ * khi máy quay tới — vùng lớn như metro làm nhiều vùng khác cũng tính là gần); mức 1, 2: yêu cầu trước giải trước. */
+let MAXT = 4;
+const Q = [];
+let inflight = 0,
+  seq = 0,
+  region = null,
+  hot = new Set();
+/** loader.js: vùng đang dựng (deferBuild name) — texture yêu cầu trong lúc này gắn với vùng đó */
+export function texRegion(name) {
+  region = name;
+}
+/** loader.js: các vùng máy quay đang ở gần -> texture của chúng lên đầu hàng */
+export function texHot(names) {
+  hot = new Set(names);
+}
+/** gỡ lỗi: số file đang giải mã, chờ giải mã theo mức ưu tiên, đang tải mạng */
+export function texStats() {
+  const w = [0, 0, 0];
+  let net = 0;
+  for (const e of Q) e.buf ? w[pri(e)]++ : net++;
+  return { decoding: inflight, wait: w, net, done: seq - Q.length - inflight };
+}
+const pri = (e) => (e.region == null ? 1 : hot.has(e.region) ? 0 : 2);
+function enqueue(e) {
+  e.seq = seq++;
+  Q.push(e);
+  fetch(e.url, { priority: pri(e) == 2 ? 'low' : 'auto' })
+    .then((r) => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.arrayBuffer();
+    })
+    .then((b) => {
+      e.buf = b;
+      pump();
+    })
+    .catch((err) => {
+      const i = Q.indexOf(e);
+      if (i >= 0) Q.splice(i, 1);
+      e.err(err);
+    });
+}
+function pump() {
+  while (inflight < MAXT) {
+    let b = -1;
+    for (let i = 0; i < Q.length; i++) {
+      if (!Q[i].buf) continue;
+      if (b < 0) {
+        b = i;
+        continue;
+      }
+      const d = pri(Q[i]) - pri(Q[b]);
+      // cùng mức: vùng gần máy quay -> mới nhất trước (vùng vừa dựng khi máy quay tới); còn lại -> cũ nhất trước
+      if (d < 0 || (d == 0 && (pri(Q[b]) == 0 ? Q[i].seq > Q[b].seq : Q[i].seq < Q[b].seq))) b = i;
+    }
+    if (b < 0) return;
+    const e = Q.splice(b, 1)[0];
+    inflight++;
+    const end = () => {
+      inflight--;
+      pump();
+    };
+    ktx._createTexture(e.buf).then(
+      (k) => {
+        end();
+        e.ok(k);
+      },
+      (err) => {
+        end();
+        e.err(err);
+      },
+    );
+  }
+}
+
 /** điểm ảnh tạm tới khi ảnh KTX2 tải xong (thay vì đen): pháp tuyến phẳng / AO 1, nhám 0.8 / xám trung tính */
 function tmpPixel(name) {
   if (/_nor/.test(name)) return [128, 128, 255, 255];
@@ -76,9 +155,10 @@ export function loadTex(url, onLoad, o = {}) {
     for (const x of fam) delete x.clone;
     fam.length = 0;
   };
-  ktx.load(
-    BASE + 'assets/textures/ktx2/' + name + '.ktx2',
-    (k) => {
+  enqueue({
+    url: BASE + 'assets/textures/ktx2/' + name + '.ktx2',
+    region,
+    ok: (k) => {
       t.image = { width: k.image.width, height: k.image.height }; // Source dùng chung với các bản sao
       for (const x of fam) {
         for (const f of FIELDS) x[f] = k[f];
@@ -88,8 +168,7 @@ export function loadTex(url, onLoad, o = {}) {
       k.dispose();
       if (onLoad) onLoad(t);
     },
-    undefined,
-    (e) => {
+    err: (e) => {
       console.warn('[texload] lỗi KTX2, dùng WebP', name, e);
       // CompressedTexture không nhận ảnh thường: tải WebP rồi đổi các texture đã trả ra thành Texture thường dùng ảnh đó
       webp.load(url, (w) => {
@@ -108,6 +187,6 @@ export function loadTex(url, onLoad, o = {}) {
         if (onLoad) onLoad(t);
       });
     },
-  );
+  });
   return t;
 }
