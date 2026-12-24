@@ -73,6 +73,8 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 
 Lối ra bờ suối từ hầm (src/scene/streamexit.js, dùng lại tài nguyên đã có ở trên): vách/trần hầm + phiến đá bước qua suối — Rock Face 03; sàn lát, sân, bậc xuống mép nước — Grey Stone Path; tường cửa vòm + vòng đá cuốn — Medieval Blocks 02; tường chắn rãnh — Castle Wall Slates; giá đèn — Rusty Metal 02; đèn lồng — Wooden Lantern 01.
 
+Hầm nhánh tới ga cáp treo (src/scene/cabletunnel.js + cableroute.js, dùng lại tài nguyên đã có ở trên): vách/trần hầm — Rock Face 03; sàn lát, cầu thang, chiếu nghỉ — Grey Stone Path; tường cửa vòm + vòng đá cuốn — Medieval Blocks 02; tường chắn rãnh — Castle Wall Slates; giá đèn — Rusty Metal 02; đèn lồng — Wooden Lantern 01.
+
 Tự làm (không phải tài nguyên tải về):
 - Hoa đào đỏ (src/scene/peach.js): thân / cành dựng bằng code (vỏ Sakura Bark), thẻ hoa 5 cánh + nụ + lá non, cánh rơi và lớp cánh rụng vẽ bằng canvas (không tìm được texture hoa đào đỏ có alpha CC0 phù hợp). Bao tải trong nhà kho dựng bằng code (texture Fabric 061).
 - Hải âu: lưới dựng bằng code (src/scene/birds.js) + atlas lông vẽ canvas, vỗ/lượn bằng shader. Không tìm được model hải âu rigged/animated CC0 hoặc giấy phép thoáng dùng được.

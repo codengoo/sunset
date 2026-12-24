@@ -1,0 +1,370 @@
+/* Hầm nhánh tới ga cáp treo A: ống hầm (vách / trần Rock Face 03, sàn Grey Stone Path lát kín + lớp lót vữa),
+ * rẽ từ vách nam hầm nhánh hải đăng (vòng đá cuốn ở ngã ba), cửa vòm đá đẽo (Medieval Blocks 02) ở sườn ngay sau ga,
+ * rãnh có tường chắn đá phiến (Castle Wall Slates, nhám, không kim loại), cầu thang đá đều bậc lên mặt đất,
+ * chiếu nghỉ lát đá nối sang chân bậc lối vào sau ga. Đèn lồng trên giá sắt gỉ do tunnel.js dựng chung.
+ * Hình học ở cableroute.js; được gọi từ addTunnel (dùng chung vật liệu / ánh đèn hầm). */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CAB, CAB_FP, CAB_GT, CAB_HW as HW, CAB_J, CAB_LAND_V, CAB_TP, CAB_U_END, CAB_U_TOP, CJ_T, cabAt, cabF, cabFL, cabNear, cabRollK, cabStepTop, cabXZ } from './cableroute.js';
+import { hAt } from './terrain.js';
+import { hBase } from './height.js';
+import { stoneLook } from './paths.js';
+import { matte, pbrMat } from './props.js';
+import { mulberry32, rngKit } from './rng.js';
+import { fbm } from './util.js';
+
+const WALL_H = 2.2,
+  ARCH_TOP = WALL_H + HW;
+const CP = CAB.pts;
+const nonIdx = (g) => (g.index ? g.toNonIndexed() : g);
+
+/**
+ * @param group nhóm của đường hầm
+ * @param o { texSize, tunnelLight, profile, archRing, underlay, mortarM, BP (đường tâm hầm nhánh hải đăng) }
+ * @returns { segs, zone, lamps }
+ */
+export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRing, underlay, mortarM, BP }) {
+  const K = rngKit(mulberry32(5521)),
+    segs = [],
+    lamps = [];
+  const Pp = cabAt(CAB_TP),
+    f = (v) => v.toFixed(3),
+    // ánh sáng trời trong hầm: tối dần khi đi sâu vào từ cửa vòm (theo trục vào núi ở cửa)
+    insExpr = `smoothstep(-0.5,7.,dot(vTL.xz-vec2(${f(Pp.x)},${f(Pp.z)}),vec2(${f(-Pp.tx)},${f(-Pp.tz)})))`;
+  const rockM = tunnelLight(matte(pbrMat('rock_face_03', texSize, 1, { side: THREE.DoubleSide }), { sat: 0.45, k: 0.9, moss: 0.15, rough: 0.85, env: 0.2 }), insExpr);
+  const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.5), insExpr);
+  // đá lát ngoài trời (rãnh, bậc, chiếu nghỉ): xám ấm, mỗi phiến đậm nhạt / bám rêu bẩn khác nhau (màu đỉnh)
+  const outM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.3, vertexColors: true }), texSize, 0.55, 0.9), insExpr);
+  const _tc = new THREE.Color(),
+    _moss = new THREE.Color(0.3, 0.36, 0.22),
+    _mud = new THREE.Color(0.36, 0.3, 0.22);
+  const grime = (g, dark = 0) => {
+    _tc.setHSL(0.08 + K.r(0, 0.04), 0.05 + K.r(0, 0.06), K.r(0.56, 0.72) - dark, THREE.SRGBColorSpace);
+    const r = K.rng();
+    if (r < 0.3) _tc.lerp(_moss, K.r(0.12, 0.3));
+    else if (r < 0.5) _tc.lerp(_mud, K.r(0.1, 0.22));
+    const P = g.attributes.position,
+      c = [];
+    let y1 = -1e9;
+    for (let i = 0; i < P.count; i++) y1 = Math.max(y1, P.getY(i));
+    for (let i = 0; i < P.count; i++) {
+      const k = 0.62 + 0.38 * Math.min(1, Math.max(0, 1 - (y1 - P.getY(i)) / 0.25));
+      c.push(_tc.r * k, _tc.g * k, _tc.b * k);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    return g;
+  };
+  const blockM = tunnelLight(
+    stoneLook(new THREE.MeshStandardMaterial({ color: 0xa29d94, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }), texSize, 0.5, 0.45, 'medieval_blocks_02'),
+    insExpr,
+  );
+  // tường rãnh ngoài trời: đá phiến xây, nhám hẳn, không kim loại, sáng như đá thật (không tối đen)
+  const wallM = stoneLook(
+    new THREE.MeshStandardMaterial({ color: 0xaca79e, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.6 }),
+    texSize,
+    0.45,
+    0.5,
+    'castle_wall_slates',
+  );
+
+  /* --- ống đá theo đường tâm (đỉnh lồi lõm chỉ đẩy ra ngoài; phẳng ở ngã ba và ở cửa vòm) --- */
+  const tEnd = CAB_TP + 0.15;
+  {
+    const P = profile(),
+      pos = [],
+      uv = [],
+      idx = [],
+      per = [0];
+    for (let i = 1; i < P.length; i++) per.push(per[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const rings = CP.filter((p) => p.t < tEnd).map((p) => ({ ...p, F: cabF(p.t) }));
+    rings.push({ ...cabAt(tEnd), t: tEnd, F: cabF(tEnd) });
+    rings.forEach((p, k) => {
+      P.forEach(([l, h], i) => {
+        const nl = h > WALL_H ? Math.cos(Math.atan2(h - WALL_H, l)) : Math.sign(l),
+          nh = h > WALL_H ? Math.sin(Math.atan2(h - WALL_H, l)) : 0,
+          edge = Math.max(0, Math.min(1, p.t / 2.2, (tEnd - p.t) / 1.5)),
+          o = Math.max(0, fbm(p.t * 0.45 + i * 0.37 + 41, i * 0.61 + p.t * 0.13) - 0.32) * 0.55 * (h < 0 ? 0.3 : 1) * edge,
+          L = l + nl * o;
+        pos.push(p.x + p.nx * L, p.F + CAB_J.sB * l * cabRollK(p.t) + h + nh * o, p.z + p.nz * L);
+        uv.push(p.t / 2.2, per[i] / 2.2);
+      });
+      if (k)
+        for (let i = 0; i < P.length - 1; i++) {
+          const a = (k - 1) * P.length + i,
+            b = a + P.length;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, rockM);
+    m.receiveShadow = true;
+    group.add(m);
+    // vách va chạm hai bên (mỗi 1m) từ mép hầm nhánh hải đăng tới cửa vòm
+    for (let k = 2; k < rings.length; k += 2) {
+      const a = rings[k - 2],
+        b = rings[k];
+      for (const sd of [-1, 1]) segs.push({ ax: a.x + a.nx * sd * HW, az: a.z + a.nz * sd * HW, bx: b.x + b.nx * sd * HW, bz: b.z + b.nz * sd * HW, r: 0.05, top: Math.max(a.F, b.F) + ARCH_TOP });
+    }
+    // lớp lót liền dưới sàn trong lòng núi (vữa tối): không hở khe
+    group.add(new THREE.Mesh(underlay(rings.map((p) => ({ x: p.x, z: p.z, y: p.F - 0.1 - Math.abs(CAB_J.sB) * (HW + 0.05) * cabRollK(p.t), nx: p.nx, nz: p.nz }))), mortarM));
+  }
+
+  /* --- vách hầm nhánh hải đăng hai bên lỗ rẽ (tunnel.js bỏ vách va chạm cả đoạn quanh lỗ): đoạn ngắn tới sát mép ống mới --- */
+  if (BP) {
+    const at = (t) => {
+      const i = THREE.MathUtils.clamp(t / 0.5, 0, BP.length - 1),
+        a = BP[Math.floor(i)],
+        b = BP[Math.min(BP.length - 1, Math.floor(i) + 1)],
+        u = i - Math.floor(i);
+      return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, nx: a.nx, nz: a.nz, F: a.F };
+    };
+    // vách bên -n (phía nam) quanh lỗ: từ mốc 1m chẵn ngoài lỗ tới mép lỗ
+    const h0 = CJ_T - HW + 0.05,
+      h1 = CJ_T + HW - 0.05;
+    for (const [ta, tb] of [
+      [Math.floor((CJ_T - HW) / 1) * 1 - 1, h0],
+      [h1, Math.ceil((CJ_T + HW) / 1) * 1 + 1],
+    ]) {
+      const a = at(ta),
+        b = at(tb);
+      segs.push({ ax: a.x - a.nx * HW, az: a.z - a.nz * HW, bx: b.x - b.nx * HW, bz: b.z - b.nz * HW, r: 0.05, top: Math.max(a.F, b.F) + ARCH_TOP });
+    }
+  }
+
+  /* --- sàn lát: 4 dải phiến đá mỗi 0.9m từ ngã ba ra tới chân cầu thang --- */
+  {
+    const parts = [],
+      outP = [];
+    const slab = (x, z, y, yaw, w, d, slope, th, out, roll = 0) => {
+      const b = new THREE.BoxGeometry(w, th, d);
+      b.rotateX(-Math.atan(slope));
+      if (roll) b.rotateZ(-Math.atan(roll)); // +x cục bộ = -n
+      b.rotateY(yaw + K.r(-0.03, 0.03));
+      b.translate(x + K.r(-0.015, 0.015), y - th / 2 + K.r(-0.008, 0.008), z + K.r(-0.015, 0.015));
+      if (out) outP.push(grime(b.toNonIndexed()));
+      else parts.push(b.toNonIndexed());
+    };
+    for (let t = 0.12; t < CAB.tS - 0.02; t += 0.9) {
+      const d = Math.min(0.9, CAB.tS - t),
+        p = cabAt(t + d / 2),
+        q = cabAt(Math.min(CAB.tS, t + d / 2 + 0.5)),
+        slope = (cabF(q.t) - cabF(p.t)) / Math.max(0.05, q.t - p.t),
+        yaw = Math.atan2(p.tx, p.tz),
+        F = cabF(t + d / 2),
+        open = t > CAB_TP - 1;
+      const rk = CAB_J.sB * cabRollK(t + d / 2);
+      for (const l of [-1.26, -0.42, 0.42, 1.26]) slab(p.x + p.nx * l, p.z + p.nz * l, F + rk * l, yaw, 0.87, open ? d + 0.06 : d - 0.03, slope, open ? 0.35 : 0.16, t > CAB_TP + 0.3, rk);
+    }
+    const fl = new THREE.Mesh(mergeGeometries(parts), stoneM);
+    fl.receiveShadow = true;
+    group.add(fl);
+
+    /* cầu thang: mỗi bậc một khối đá nguyên bề ngang rãnh, cắm xuống dưới sàn rãnh (không hở chân) */
+    const yaw = Math.atan2(Pp.tx, Pp.tz);
+    for (let k = 0; k < CAB.nS; k++) {
+      const u = CAB.tS - CAB_TP + (k + 0.5) * CAB.run,
+        q = cabXZ(u, 0),
+        top = cabStepTop(k),
+        th = top - (CAB_FP - 0.35),
+        b = new THREE.BoxGeometry(2 * HW + 0.02, th, CAB.run + 0.05);
+      b.rotateY(yaw + K.r(-0.012, 0.012));
+      b.translate(q.x, top - th / 2 + K.r(-0.006, 0.006), q.z);
+      outP.push(grime(b.toNonIndexed(), 0.04 * (1 - k / CAB.nS)));
+    }
+    /* chiếu nghỉ đỉnh cầu thang: phiến lớn, một bên kéo dài sang chân bậc sau ga; dày xuống tận đất */
+    {
+      const [v0, v1] = CAB_LAND_V,
+        u0 = CAB_U_TOP,
+        u1 = CAB_U_END,
+        nu = 2,
+        nv = Math.max(1, Math.round((v1 - v0) / 0.82));
+      for (let i = 0; i < nu; i++)
+        for (let j = 0; j < nv; j++) {
+          const du = (u1 - u0) / nu,
+            dv = (v1 - v0) / nv,
+            u = u0 + (i + 0.5) * du,
+            v = v0 + (j + 0.5) * dv,
+            q = cabXZ(u, v),
+            g = Math.min(hAt(q.x, q.z), hBase(q.x, q.z)),
+            th = Math.max(0.3, CAB_GT - g + 0.3);
+          slab(q.x, q.z, CAB_GT, yaw, dv - 0.03, du - 0.03, 0, th, true);
+        }
+    }
+    const fo = new THREE.Mesh(mergeGeometries(outP), outM);
+    fo.castShadow = fo.receiveShadow = true;
+    group.add(fo);
+  }
+
+  /* --- vòng đá cuốn ở ngã ba (trên vách nam hầm nhánh hải đăng) --- */
+  const dressed = [];
+  {
+    const g1 = archRing();
+    g1.rotateY(Math.atan2(CAB_J.dx, CAB_J.dz));
+    g1.translate(CAB_J.x + CAB_J.dx * (HW - 0.02), CAB_J.F, CAB_J.z + CAB_J.dz * (HW - 0.02));
+    dressed.push(g1);
+  }
+
+  /* --- cửa vòm: mặt tường đá đẽo có lỗ vòm + vòng đá cuốn + đá khóa; đỉnh tường theo mặt đất --- */
+  const F = cabF(CAB_TP),
+    yawP = Math.atan2(Pp.tx, Pp.tz),
+    // khung cửa: X ngang (theo -n), Z dọc ra ngoài
+    toW = (X, Z) => ({ x: Pp.x - Pp.nx * X + Pp.tx * Z, z: Pp.z - Pp.nz * X + Pp.tz * Z });
+  {
+    const outer = HW + 2.4,
+      nat = (X, Z) => {
+        const q = toW(X, Z);
+        return hBase(q.x, q.z);
+      },
+      topAt = (X) => Math.max(nat(X, -0.4), nat(X, 0.2)) + 0.35,
+      archMin = F + ARCH_TOP + 0.6;
+    let top = 0;
+    const shape = new THREE.Shape();
+    shape.moveTo(-outer, -0.9);
+    shape.lineTo(outer, -0.9);
+    for (let i = 0; i <= 16; i++) {
+      const X = outer - (i / 16) * 2 * outer,
+        y = Math.max(topAt(X), Math.abs(X) < HW + 0.9 ? archMin : 0);
+      top = Math.max(top, y);
+      shape.lineTo(X, y - F);
+    }
+    shape.closePath();
+    const hole = new THREE.Path(),
+      P = profile();
+    hole.moveTo(P[0][0], -0.9);
+    for (const [l, h] of P.slice(1, -1)) hole.lineTo(l, h);
+    hole.lineTo(-HW, -0.9);
+    hole.closePath();
+    shape.holes.push(hole);
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.1, bevelEnabled: false, curveSegments: 12 });
+    g.translate(0, 0, -0.9);
+    g.rotateY(yawP);
+    g.translate(Pp.x, F, Pp.z);
+    g.deleteAttribute('uv');
+    const wm = new THREE.Mesh(g, blockM);
+    wm.castShadow = wm.receiveShadow = true;
+    group.add(wm);
+    const rg = archRing();
+    rg.rotateY(yawP);
+    rg.translate(Pp.x + Pp.tx * 0.3, F, Pp.z + Pp.tz * 0.3);
+    dressed.push(rg);
+    // từ đường mòn / mặt núi phía trên cửa không rơi xuống rãnh (chắn trong bề dày tường, trước mép khoét)
+    const a = toW(-outer, -0.75),
+      b = toW(outer, -0.75);
+    segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, r: 0.1, top: top + 1, bot: F + ARCH_TOP + 0.3 });
+  }
+
+  /* --- tường chắn hai bên rãnh (đỉnh theo mặt đất tự nhiên) + gờ lan can; pháp tuyến đặt tay hướng ra mặt lộ --- */
+  {
+    const parts = [],
+      ts = CP.filter((p) => p.t > CAB_TP - 0.2 && p.t < CAB.tTop - 0.05);
+    ts.push({ ...cabAt(CAB.tTop), t: CAB.tTop - 0.05 });
+    for (const sd of [-1, 1]) {
+      const pos = [],
+        nor = [],
+        rowsP = [];
+      // mặt cắt mỗi hàng: [l, y] từ chân trong lên gờ lan can rồi ra ngoài xuống đất
+      for (const p of ts) {
+        const nat = (l) => hAt(p.x + p.nx * sd * l, p.z + p.nz * sd * l),
+          fl = Math.min(cabF(p.t - 0.3), cabF(p.t + 0.3)),
+          top = Math.max(nat(HW + 1.0), nat(HW + 1.4), cabF(p.t) + 0.25) + 0.12,
+          bot = Math.min(fl - 0.6, nat(HW + 0.4) - 0.6),
+          out = nat(HW + 0.85) - 0.4;
+        rowsP.push({
+          p,
+          top,
+          sec: [
+            [HW, bot],
+            [HW, top + 0.7],
+            [HW + 0.42, top + 0.7],
+            [HW + 0.42, top],
+            [HW + 0.85, top],
+            [HW + 0.85, Math.min(out, top - 0.1)],
+          ],
+        });
+      }
+      const W = (p, l, y) => [p.x + p.nx * sd * l, y, p.z + p.nz * sd * l];
+      const quad = (A, B, C, D, n) => {
+        // A,B hàng trước; C,D hàng sau (cùng thứ tự trên mặt cắt)
+        for (const v of [A, C, B, B, C, D]) pos.push(...v), nor.push(...n);
+      };
+      for (let k = 1; k < rowsP.length; k++) {
+        const r0 = rowsP[k - 1],
+          r1 = rowsP[k];
+        for (let i = 0; i < r0.sec.length - 1; i++) {
+          const [l0, y0] = r0.sec[i],
+            [l1, y1] = r0.sec[i + 1],
+            dl = l1 - l0,
+            dy = y1 - y0,
+            len = Math.hypot(dl, dy) || 1,
+            nl = -dy / len,
+            ny = dl / len,
+            p = r0.p;
+          // pháp tuyến (ngang theo n*sd, lên theo y): xoay hướng mặt cắt +90°
+          quad(W(r0.p, l0, y0), W(r0.p, l1, y1), W(r1.p, r1.sec[i][0], r1.sec[i][1]), W(r1.p, r1.sec[i + 1][0], r1.sec[i + 1][1]), [p.nx * sd * nl, ny, p.nz * sd * nl]);
+        }
+        if (k % 2 == 0 || k == rowsP.length - 1) {
+          const a = rowsP[k % 2 == 0 ? k - 2 : k - 1].p;
+          segs.push({ ax: a.x + a.nx * sd * HW, az: a.z + a.nz * sd * HW, bx: r1.p.x + r1.p.nx * sd * HW, bz: r1.p.z + r1.p.nz * sd * HW, r: 0.05, top: r1.top + 0.75 });
+        }
+      }
+      // nắp hai đầu tường (mặt cắt kín), pháp tuyến theo trục rãnh
+      for (const [r, s] of [
+        [rowsP[0], -1],
+        [rowsP[rowsP.length - 1], 1],
+      ]) {
+        const c = r.sec,
+          n = [r.p.tx * s, 0, r.p.tz * s];
+        for (let i = 1; i < c.length - 1; i++) for (const v of [c[0], c[i], c[i + 1]]) pos.push(...W(r.p, v[0], v[1])), nor.push(...n);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      parts.push(g);
+    }
+    const m = new THREE.Mesh(mergeGeometries(parts), wallM);
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  }
+
+  const dm = new THREE.Mesh(mergeGeometries(dressed.map(nonIdx)), blockM);
+  dm.castShadow = dm.receiveShadow = true;
+  group.add(dm);
+
+  /* --- đèn: mỗi ~10.5m so le hai bên trong hầm; hai đèn hai bên rãnh ngay ngoài cửa vòm --- */
+  for (let t = 6, i = 0; t < CAB_TP - 3; t += 10.5, i++) {
+    const p = cabAt(t),
+      sd = i % 2 ? -1 : 1;
+    lamps.push({ x: p.x + p.nx * sd * (HW - 0.32), y: cabF(t) + 2.35, z: p.z + p.nz * sd * (HW - 0.32), wx: p.nx * sd, wz: p.nz * sd });
+  }
+  {
+    const p = cabAt(CAB_TP + 1.4);
+    for (const sd of [-1, 1]) lamps.push({ x: p.x + p.nx * sd * (HW - 0.32), y: CAB_FP + 2.3, z: p.z + p.nz * sd * (HW - 0.32), wx: p.nx * sd, wz: p.nz * sd });
+  }
+
+  /* --- vùng đi bộ: sàn hầm khi ở trong lòng núi (rãnh / bậc ngoài cửa: mặt đất đã khoét đúng mặt sàn) --- */
+  const inTube = (x, z) => {
+    const q = cabNear(x, z);
+    return q && Math.abs(q.lat) < HW + 0.35 && Math.abs(q.along) < 0.6 && q.t < CAB_TP + 0.9 ? q : null;
+  };
+  const box = { x0: 60, x1: 116, z0: -56, z1: 72 };
+  const zone = {
+    floor(x, z, feet) {
+      if (x < box.x0 || x > box.x1 || z < box.z0 || z > box.z1) return null;
+      const q = inTube(x, z);
+      if (!q || q.t < 0.15) return null; // đầu ống nằm trong hầm nhánh hải đăng: vùng hầm đó lo
+      const Fq = cabFL(q.t, q.lat);
+      if (feet > hAt(x, z) - 2 || feet > Fq + 2.5) return null;
+      return Fq;
+    },
+    ceil(x, z) {
+      if (x < box.x0 || x > box.x1 || z < box.z0 || z > box.z1) return 1e9;
+      const q = inTube(x, z);
+      return q && q.t >= 0.15 && q.t < CAB_TP ? cabF(q.t) + ARCH_TOP - 0.15 : 1e9;
+    },
+  };
+  return { segs, zone, lamps };
+}

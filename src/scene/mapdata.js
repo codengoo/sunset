@@ -11,6 +11,7 @@ import { branchNear, branchPath } from './tunnel.js';
 import { BARN, PEACH } from './barnsite.js';
 import { EXIT, EXIT_TP, END, SQ_L, exitAt, exitNear } from './exitroute.js';
 import { CC, stL } from './cablecar.js';
+import { CAB, CAB_LAND_V, CAB_TP, CAB_U_END, CAB_U_TOP, cabAt, cabNear, cabUV, cabXZ } from './cableroute.js';
 import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 import { HUT2, SIGNS } from './bigsummit.js';
 
@@ -30,6 +31,7 @@ export const LANDMARKS = [
   { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
   { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
   { x: exitAt(EXIT_TP).x, z: exitAt(EXIT_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ra suối' },
+  { x: cabAt(CAB_TP).x, z: cabAt(CAB_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ga cáp treo' },
   { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá vòm' },
   { x: BIG.B.x, z: BIG.B.z, ic: 'anchor', name: 'Bãi đáp đảo đông bắc' },
   { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
@@ -283,6 +285,28 @@ function paint(hs, W, H) {
     stroke('rgba(40,30,20,.4)', T.W + 1.4);
     stroke('#d9d3c6', T.W);
   }
+  // hầm tới ga cáp treo: hầm ngầm nét đứt, rãnh + cầu thang nét liền, chiếu nghỉ lát đá
+  {
+    const tun = CAB.pts.filter((p) => p.t <= CAB_TP),
+      open = CAB.pts.filter((p) => p.t >= CAB_TP);
+    poly(tun, 4);
+    stroke('rgba(20,16,12,.55)', T.W + 0.6);
+    poly(tun, 4);
+    stroke('#f2e6c8', 1.3, [3.2, 2.4]);
+    poly(open, 2);
+    stroke('rgba(40,30,20,.4)', T.W + 1.4);
+    stroke('#d9d3c6', T.W);
+    const u = (CAB_U_TOP + CAB_U_END) / 2,
+      a = cabXZ(u, CAB_LAND_V[0]),
+      b = cabXZ(u, CAB_LAND_V[1]);
+    line(a.x, a.z, b.x, b.z);
+    c.setLineDash([]);
+    c.strokeStyle = '#d9d3c6';
+    c.lineWidth = CAB_U_END - CAB_U_TOP;
+    c.lineCap = 'butt';
+    c.stroke();
+    c.lineCap = 'round';
+  }
   // cầu gỗ dài
   for (const B of BRIDGES) {
     line(B.A.x, B.A.z, B.B.x, B.B.z);
@@ -366,6 +390,15 @@ export function areaAt(x, z, feet) {
       if (e.t < EXIT_TP && feet < g - 1.5) return 'Hầm ra suối';
       if (e.t >= EXIT_TP) return 'Lối ra suối';
     }
+  }
+  {
+    const e = cabNear(x, z);
+    if (e && Math.abs(e.lat) < HW + 0.4 && Math.abs(e.along) < 0.6) {
+      if (e.t < CAB_TP && feet < g - 1.5) return 'Hầm tới ga cáp treo';
+      if (e.t >= CAB_TP) return 'Lối lên ga cáp treo';
+    }
+    const { u, v } = cabUV(x, z);
+    if (u > CAB_U_TOP - 0.2 && u < CAB_U_END + 0.3 && v > CAB_LAND_V[0] - 0.3 && v < CAB_LAND_V[1] + 0.3) return 'Lối lên ga cáp treo';
   }
   for (const B of BRIDGES) {
     const t = (x - B.A.x) * B.ux + (z - B.A.z) * B.uz,

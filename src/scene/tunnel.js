@@ -13,6 +13,8 @@ import { mulberry32, rngKit } from './rng.js';
 import { fbm } from './util.js';
 import { EXIT_SJ } from './exitroute.js';
 import { buildStreamExit } from './streamexit.js';
+import { CJ_T } from './cableroute.js';
+import { buildCableTunnel } from './cabletunnel.js';
 
 const X0 = SUMMIT.x,
   Z0 = SUMMIT.z,
@@ -31,7 +33,7 @@ export function floorRef(s) {
 const insideK = (s) => THREE.MathUtils.smoothstep(s, T.sP1 - 1, T.sP1 + 6) * (1 - THREE.MathUtils.smoothstep(s, T.sP2 - 6, T.sP2 + 1));
 
 /* ---- vật liệu hầm: tắt dần ánh sáng trời trong lòng núi + ánh đèn lồng (tối đa 12 đèn) ---- */
-const NL = 48;
+const NL = 64;
 export const TUN_U = {
   uLp: {
     value: Array.from({ length: NL }, () => new THREE.Vector3(0, -999, 0)),
@@ -477,6 +479,8 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
       });
       if (k)
         for (let i = 0; i < P.length - 1; i++) {
+          // lỗ rẽ hầm ga cáp treo (cabletunnel.js): bỏ vách bên -n (dưới chân vòm) trong khoảng CJ_T ± HW
+          if (BP[k - 1].t >= CJ_T - HW - 0.1 && p.t <= CJ_T + HW + 0.1 && P[i][0] < 0 && P[i + 1][0] < 0 && P[i][1] <= WALL_H + 1e-4 && P[i + 1][1] <= WALL_H + 1e-4) continue;
           const a = (k - 1) * P.length + i,
             b = a + P.length;
           idx.push(a, b, a + 1, a + 1, b, b + 1);
@@ -495,8 +499,10 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     for (let k = 2; k < BP.length; k += 2) {
       const a = BP[k - 2],
         b = BP[k];
-      for (const sd of [-1, 1])
+      for (const sd of [-1, 1]) {
+        if (sd < 0 && b.t > CJ_T - HW - 1 && a.t < CJ_T + HW + 1) continue; // quanh lỗ rẽ hầm ga cáp treo: cabletunnel.js dựng đoạn vách ngắn
         segs.push({ ax: a.x + a.nx * sd * HW, az: a.z + a.nz * sd * HW, bx: b.x + b.nx * sd * HW, bz: b.z + b.nz * sd * HW, r: 0.05, top: Math.max(a.F, b.F) + ARCH_TOP });
+      }
     }
     // sàn lát: 3 dải phiến đá, mỗi phiến 0.9m dọc đường, nghiêng theo dốc
     const stoneB = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.5), 1);
@@ -546,6 +552,9 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
   /* --- lối ra bờ suối (streamexit.js): hầm nhánh, cửa vòm, rãnh, bậc, phiến đá bước qua suối --- */
   const exit = buildStreamExit(group, { texSize, tunnelLight, profile, archRing, underlay, mortarM });
   segs.push(...exit.segs);
+  /* --- hầm nhánh tới ga cáp treo A (cabletunnel.js): ống hầm, cửa vòm, rãnh, cầu thang, chiếu nghỉ --- */
+  const cab = buildCableTunnel(group, { texSize, tunnelLight, profile, archRing, underlay, mortarM, BP: branchPath.pts });
+  segs.push(...cab.segs);
 
   /* --- đèn lồng: treo trên giá sắt ở vách hầm (so le), hai bên mỗi cửa hầm; hầm nhánh; trong hải đăng --- */
   const lamps = [];
@@ -562,7 +571,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     [T.sP2, 1],
   ])
     for (const sd of [-1, 1]) mainLamp(sP + d * 1.3, sd, floorRef(sP + d * 1.3) + 2.3);
-  lamps.push(...branchLamps, ...exit.lamps);
+  lamps.push(...branchLamps, ...exit.lamps, ...cab.lamps);
   // trong hải đăng: một đèn ở tầng hầm, rồi mỗi 1.5 vòng một đèn trên vách cạnh cầu thang
   {
     const lh = (a, y) => lamps.push({ x: LH.x + Math.cos(a) * (LH.RI - 0.32), y, z: LH.z + Math.sin(a) * (LH.RI - 0.32), wx: Math.cos(a), wz: Math.sin(a) });
@@ -660,7 +669,7 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     group,
     colliders: { segs },
     zone,
-    zones: [zone, branchZone, exit.zone],
+    zones: [zone, branchZone, exit.zone, cab.zone],
     setNight,
     lamps,
     insideK,
