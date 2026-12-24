@@ -64,6 +64,7 @@ import road from '@tabler/icons/outline/road.svg?raw';
 import parking from '@tabler/icons/outline/parking.svg?raw';
 import buildingBridge1 from '@tabler/icons/outline/building-bridge.svg?raw';
 import roadSign from '@tabler/icons/outline/road-sign.svg?raw';
+import train from '@tabler/icons/outline/train.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -131,6 +132,7 @@ const RAW = {
   'parking': parking,
   'building-bridge': buildingBridge1,
   'road-sign': roadSign,
+  'train': train,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

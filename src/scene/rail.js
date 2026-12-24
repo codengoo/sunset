@@ -18,6 +18,27 @@ import { S as APP } from '../state.js';
 import { addRailBridges } from './railbridge.js';
 import { addStations } from './stations.js';
 import { addTrains } from './train.js';
+import { CLEAR_FNS } from './route.js';
+import { EXTRA_LINES, EXTRA_MARKS } from './mapextra.js';
+import { railClear } from './railsite.js';
+
+// chừa cây trong hành lang tuyến; mốc ga + nét ray trên bản đồ
+CLEAR_FNS.push(railClear);
+for (const st of STN) {
+  const p = TRK.main.at(st.mid);
+  EXTRA_MARKS.push({ x: p.x, z: p.z, ic: 'train', name: st.name });
+}
+{
+  const pts = (T, a = 0, b = T.L, step = 8) => {
+    const o = [];
+    for (let s = a; s < b; s += step) o.push({ x: T.at(s).x, z: T.at(s).z });
+    const e = T.at(b);
+    o.push({ x: e.x, z: e.z });
+    return o;
+  };
+  EXTRA_LINES.push({ pts: pts(TRK.main), w: 5, col: '#4a4038', edge: 'rgba(240,230,210,.9)', dash: [7, 5], name: 'Đường sắt', min: 2 });
+  EXTRA_LINES.push({ pts: pts(TRK.spur, SPUR_SEC.sLeave), w: 4, col: '#4a4038', edge: 'rgba(240,230,210,.8)', dash: [5, 5], name: 'Nhánh ray hàng', min: 1.5 });
+}
 
 const { main, spur, loop } = TRK;
 const H = GAUGE / 2 + 0.036; // tim ray (giữa nấm ray) cách tim đường

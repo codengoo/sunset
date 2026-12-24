@@ -454,14 +454,9 @@ export function createScene(stage, { onFrame } = {}) {
     ne?.setNight(nightK);
     honNgoc?.setSun(alt);
     boats.setNight(nightK);
-<<<<<<< HEAD
     pagoda?.setNight(nightK);
     village?.setNight(nightK);
-=======
     rail?.setNight(nightK);
-    pagoda.setNight(nightK);
-    village.setNight(nightK);
->>>>>>> e6509c2 (Tàu hỏa (WIP): ray + tà vẹt + ba lát toàn tuyến và nhánh hàng, cầu cạn ray riêng, kết cấu Cầu Tây + Cầu Mây đoạn chung, 3 ga, tàu khách + tàu hàng theo lịch, lên/xuống/ngồi, âm thanh)
     power?.setNight(nightK);
     roads.setNight(nightK);
     fauna.setSun(alt, v.x);
@@ -920,16 +915,10 @@ export function createScene(stage, { onFrame } = {}) {
       wx: weather.audio(),
       cafe: honNgoc?.audio(p),
       boat: boats.audio(cam),
-<<<<<<< HEAD
       pagoda: pagoda?.audio(cam),
       village: village?.audio,
       falls: falls?.audio(cam.position),
-=======
       train: rail?.audio(cam),
-      pagoda: pagoda.audio(cam),
-      village: village.audio,
-      falls: falls.audio(cam.position),
->>>>>>> e6509c2 (Tàu hỏa (WIP): ray + tà vẹt + ba lát toàn tuyến và nhánh hàng, cầu cạn ray riêng, kết cấu Cầu Tây + Cầu Mây đoạn chung, 3 ga, tàu khách + tàu hàng theo lịch, lên/xuống/ngồi, âm thanh)
       fauna: fauna.audio(p),
       power: power?.audio(cam),
     };
@@ -949,12 +938,8 @@ export function createScene(stage, { onFrame } = {}) {
       cable.abort();
       car.abort();
       boats.abort();
-<<<<<<< HEAD
       zipline?.abort();
-=======
       rail?.abort();
-      zipline.abort();
->>>>>>> e6509c2 (Tàu hỏa (WIP): ray + tà vẹt + ba lát toàn tuyến và nhánh hàng, cầu cạn ray riêng, kết cấu Cầu Tây + Cầu Mây đoạn chung, 3 ga, tàu khách + tàu hàng theo lịch, lên/xuống/ngồi, âm thanh)
       const pose = walker.exit();
       cam.position.copy(pose.pos);
       ctl.target.copy(pose.tgt);
