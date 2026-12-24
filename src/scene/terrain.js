@@ -58,9 +58,23 @@ export function isletsAt(x, z) {
   for (const I of WALK_ISLETS) if (Math.abs(x - I.x) < I.r * 1.2 && Math.abs(z - I.z) < I.r * 1.2) h = Math.max(h, isletH(I, x, z));
   return h;
 }
+/* Bãi ngầm ngoài khơi tây bắc hải đăng (đỉnh chỉ sâu ~0.5m, nổi vòng bọt trắng giữa biển): hạ xuống ~3.2m.
+ * Chỉ hạ phần dưới -0.2m, lượng hạ liên tục theo độ cao + khoảng cách, nên bờ biển gần đó không đổi */
+const SHOAL = { x: -4, z: -172, rx: 52, rz: 44, to: -3.2 };
+function sinkShoal(x, z, h) {
+  if (h > -0.2) return h;
+  const e = Math.hypot((x - SHOAL.x) / SHOAL.rx, (z - SHOAL.z) / SHOAL.rz);
+  if (e >= 1) return h;
+  const sm = (a, b, t) => {
+    const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+  return h - Math.max(0, h - SHOAL.to) * sm(1, 0.55, e) * sm(-0.2, -1.1, h);
+}
 /** Độ cao đảo chính: núi + san phẳng đỉnh + rãnh đường mòn / lòng suối + rãnh hầm */
 function hMain(x, z) {
   let h = barnFlat(x, z, hBase(x, z)) - pathCut(x, z);
+  h = sinkShoal(x, z, h);
   const T = TUNNEL,
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);

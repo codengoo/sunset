@@ -90,19 +90,24 @@ function depthMap(cx = HX, cz = HZ, span = HS) {
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const k = j * N + i;
-      // R: độ sâu "nhìn thấy" (màu nước, độ trong); G: độ sâu thật (độ cao sóng, bọt sóng); cả hai về 8m sát mép
+      // R: độ sâu "nhìn thấy" (màu nước, độ trong); G: độ sâu thật (độ cao sóng); B: độ sâu cho bọt sóng
+      // (thật trong 20m sát bờ, xa hơn coi sâu dần: không nổi vòng bọt trên bãi ngầm ngoài khơi); cả ba về 8m sát mép
       let d = dep[k],
-        dt = d;
+        dt = d,
+        df = d;
       if (d > 0) {
         const e = Math.max(ss(EDGE, 4, Math.min(i, j, N - 1 - i, N - 1 - j) * cell), ss(18, 3, cov[k] * cell));
         d = Math.max(d, Math.max(0, dist[k] * cell - 10) * SHORE_K);
+        df = Math.max(df, Math.max(0, dist[k] * cell - 20) * 0.15);
         d += (DEEP - d) * e;
         dt += (DEEP - Math.min(dt, DEEP)) * e;
+        df += (DEEP - Math.min(df, DEEP)) * e;
       }
       const enc = (x) => Math.round(THREE.MathUtils.clamp((8 - x) / 12, 0, 1) * 255),
         o = k * 4;
       hmData[o] = enc(d);
-      hmData[o + 1] = hmData[o + 2] = enc(dt);
+      hmData[o + 1] = enc(dt);
+      hmData[o + 2] = enc(df);
       hmData[o + 3] = 255;
     }
   const t = (HM_TEX[key] = new THREE.DataTexture(hmData, N, N, THREE.RGBAFormat));
@@ -305,7 +310,7 @@ export function addSurf(scene) {
        * Dựng đỉnh ở chỗ nông, vỡ thành vạch bọt (0.1–1.5m nước, như sóng cao ~0.6m), bọt ren phía sau, nước tràn lên cát rồi rút cùng nhịp */
       vertexShader: `uniform sampler2D hMap;uniform vec3 org;uniform float span,uTime;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
  float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
- void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).g*12.-8.;vDepth=-h;
+ void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).b*12.-8.;vDepth=-h;
   float f=fract(wph(w.xz,vDepth)/6.2832);
   float crest=pow(f,5.)*smoothstep(.1,.7,vDepth)*(1.-smoothstep(1.1,1.9,vDepth));
   w.y=.05+crest*.38;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
