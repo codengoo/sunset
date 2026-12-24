@@ -2,6 +2,7 @@
  * hình hồ, lòng hồ, bờ thoải, rãnh suối nhỏ chảy vào từ khe núi phía đông bắc, đường mòn nhánh từ đường lên đỉnh.
  * Chỉ là hàm thuần (không three.js) để mtnpatch.js gọi lúc dựng độ cao + đường mòn; phần dựng hình ở lake.js. */
 import { fbm } from './util.js';
+import { fallCarve, fallClear, fallTint } from './fallsite.js';
 
 export const LAKE = {
   x: -1597,
@@ -144,7 +145,7 @@ export const sinkAt = (e) => SINK * (1 - ss(3, 6, e));
 /** Độ cao sau khi khoét hồ + rãnh suối (gọi trong mtnpatch.baseH, trước khi khoét đường mòn).
  * sink = false: mặt đáy hồ / bãi sỏi nhìn thấy (lake.js dựng lớp sỏi ở đây) */
 export function lakeCarve(x, z, h, stream = false, sink = true) {
-  if (Math.abs(x - LAKE.x) > 110 || Math.abs(z - LAKE.z) > 110) return h;
+  if (Math.abs(x - LAKE.x) > 110 || Math.abs(z - LAKE.z) > 110) return stream ? fallCarve(x, z, h) : h;
   const q = lakeQ(x, z),
     e = q.e;
   if (q.e < 0) {
@@ -166,11 +167,14 @@ export function lakeCarve(x, z, h, stream = false, sink = true) {
       h += (tgt - h) * w;
     }
   }
+  // Thác Mây: suối tràn qua gờ đá bờ nam, lòng chảo + hồ chân thác (fallsite.js)
+  if (stream) h = fallCarve(x, z, h);
   return sink && e < 6 ? h - sinkAt(e) : h;
 }
 
 /** để trống (cây, cỏ, hoa, đá rải): mặt hồ + dải bờ sỏi, lòng suối, bến gỗ */
 export function lakeClear(x, z, pad = 0) {
+  if (fallClear(x, z, pad)) return true;
   if (Math.abs(x - LAKE.x) > 100 || Math.abs(z - LAKE.z) > 110) return false;
   if (lakeQ(x, z).e < 2.5 + pad) return true;
   const s = inflowQ(x, z, 3);
@@ -189,6 +193,7 @@ const C_MUD = [0.2, 0.18, 0.13],
   C_WET = [0.32, 0.29, 0.22],
   C_GRAVEL = [0.46, 0.43, 0.37];
 export function lakeTint(x, z, h, c) {
+  fallTint(x, z, h, c);
   if (Math.abs(x - LAKE.x) > 100 || Math.abs(z - LAKE.z) > 110) return c;
   const q = lakeQ(x, z);
   let k = 0,

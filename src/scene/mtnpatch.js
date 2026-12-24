@@ -16,9 +16,10 @@ import { MOSSY, instanced } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { ISLE_NAMES } from './islenames.js';
 import { COAST_LOOP, STATION_TRAIL, SUMMIT_TRAIL } from './mtntrails.js';
-import { LAKE_TRAIL, buildInflow, lakeCarve, lakeClear, lakeTint } from './lakesite.js';
+import { LAKE, LAKE_TRAIL, buildInflow, lakeCarve, lakeClear, lakeQ, lakeTint } from './lakesite.js';
 import { TOWER_TRAIL, towerClear, towerCut } from './towersite.js';
 import { CAMP_TRAIL, CAMP_TRAIL2, campClear, campFlat, campTint, fitCamp } from './campsite.js';
+import { buildFalls } from './fallsite.js';
 
 const I = ISLETS.find((q) => q.id == 'mtn');
 const B = CC.B;
@@ -113,6 +114,7 @@ function makeTrail(pts, closed, name) {
 }
 fitCamp((x, z) => lakeCarve(x, z, natural(x, z), true)); // mặt phẳng nền khu cắm trại (campsite.js)
 buildInflow((x, z) => lakeCarve(x, z, natural(x, z)));
+buildFalls((x, z) => lakeCarve(x, z, natural(x, z)), LAKE.L, (x, z) => lakeQ(x, z).e < 0.5);
 makeTrail(STATION_TRAIL, false, 'station');
 makeTrail(SUMMIT_TRAIL, false, 'summit');
 makeTrail(COAST_LOOP, true, 'coast');

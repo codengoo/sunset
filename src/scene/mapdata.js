@@ -17,6 +17,7 @@ import { CAB, CAB_LAND_V, CAB_TP, CAB_U_END, CAB_U_TOP, cabAt, cabNear, cabUV, c
 import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 import { HUT2, SIGNS } from './bigsummit.js';
 import { DOCK, INFLOW_PTS, LAKE, lakeQ, shoreR } from './lakesite.js';
+import { ALC, FALL, FS, alcW, stepQ } from './fallsite.js';
 import { CAMP, campArea, drawCamp } from './campsite.js';
 import { GIANTS } from './giantsite.js';
 import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
@@ -79,6 +80,7 @@ export const LANDMARKS = [
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: CAMP.x, z: CAMP.z, ic: 'tent', name: CAMP.name },
   { x: DOCK.x + Math.cos(DOCK.dir) * DOCK.len, z: DOCK.z + Math.sin(DOCK.dir) * DOCK.len, ic: 'anchor', name: 'Bến thuyền hồ Núi Mây' },
+  { x: FALL.x, z: FALL.z + 3.5, ic: 'droplet', name: FALL.name },
   ...GIANTS.map((g) => ({ x: g.x, z: g.z, ic: 'tree', name: g.name })),
   { x: harborW(-6, -4)[0], z: harborW(-6, -4)[1], ic: 'ship', name: 'Bến cảng' },
   { x: BEACH_C.x, z: BEACH_C.z, ic: 'beach', name: 'Bãi tắm' },
@@ -128,6 +130,33 @@ export function drawLake(c, k = 1) {
   c.strokeStyle = '#6cc0e6';
   c.lineWidth = 1.3 * k;
   c.stroke();
+  // Thác Mây: suối trên, hồ chân thác, suối dưới ra biển, lối bậc đá
+  for (const S of [FS.upper, FS.lower]) {
+    if (!S) continue;
+    c.beginPath();
+    S.P.forEach((p, i) => (i % 4 ? null : i ? c.lineTo(p.x, p.z) : c.moveTo(p.x, p.z)));
+    c.strokeStyle = '#6cc0e6';
+    c.lineWidth = 1.6 * k;
+    c.stroke();
+  }
+  c.beginPath();
+  c.arc(FALL.cx, FALL.cz, FALL.RP, 0, Math.PI * 2);
+  c.fillStyle = '#4f8f86';
+  c.fill();
+  c.beginPath();
+  c.arc(FALL.cx, FALL.cz, FALL.RW + 0.5, -Math.PI / 2 - 2.1, -Math.PI / 2 + 2.1);
+  c.strokeStyle = 'rgba(70,60,50,.85)';
+  c.lineWidth = 1.6 * k;
+  c.stroke();
+  if (FS.steps) {
+    c.beginPath();
+    FS.steps.P.forEach((p, i) => (i % 20 ? null : i ? c.lineTo(p.x, p.z) : c.moveTo(p.x, p.z)));
+    c.setLineDash([2.2 * k, 1.6 * k]);
+    c.strokeStyle = '#b9a58a';
+    c.lineWidth = 1.1 * k;
+    c.stroke();
+    c.setLineDash([]);
+  }
   c.beginPath();
   c.moveTo(DOCK.x, DOCK.z);
   c.lineTo(DOCK.x + Math.cos(DOCK.dir) * DOCK.len, DOCK.z + Math.sin(DOCK.dir) * DOCK.len);
@@ -575,6 +604,19 @@ function placeAt(x, z, feet) {
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
     const ca = campArea(x, z);
     if (ca) return ca;
+    {
+      const d = Math.hypot(x - FALL.cx, z - FALL.cz);
+      if (d < FALL.RW + 2) {
+        if (z < FALL.cz && alcW(x, z) > 0.2 && d > FALL.RW - 2.6) return 'Hốc sau màn nước ' + FALL.name;
+        return feet > FALL.YL + ALC.h + 6 ? 'Đỉnh ' + FALL.name : 'Chân ' + FALL.name;
+      }
+      const sq = stepQ(x, z, 1.6);
+      if (sq) return 'Bậc đá xuống ' + FALL.name;
+      for (const S of [FS.upper, FS.lower]) {
+        const q = S && S.q(x, z, 4);
+        if (q) return S == FS.upper && q.t > 0.85 ? 'Đỉnh ' + FALL.name : 'Suối ' + FALL.name;
+      }
+    }
     {
       const q = lakeQ(x, z),
         dx = x - DOCK.x,

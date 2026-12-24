@@ -1,5 +1,6 @@
 /* Âm thanh Hồ Núi Mây (tổng hợp WebAudio, định vị 3D): ếch kêu quanh bờ (ếch ộp giọng trầm + nhái/ếch cây kêu "tíc" cao),
- * côn trùng rỉ rả trong lau sậy, suối nhỏ róc rách ở cửa suối. Ban đêm dày và to hơn nhiều; xa hồ > 110 m thì tắt. */
+ * côn trùng rỉ rả trong lau sậy, suối nhỏ róc rách ở cửa suối. Ban đêm dày và to hơn nhiều; xa hồ > 110 m thì tắt.
+ * Thác Mây: tiếng ầm trầm (nhiễu lọc thấp + rung chậm) + tiếng rào rào cao, định vị giữa màn nước, nghe rõ tới ~300 m. */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createLakeSound(ctx, out, noise) {
@@ -128,8 +129,44 @@ export function createLakeSound(ctx, out, noise) {
   stG.connect(stPan);
   let gurT = 0;
 
-  function update(s, L) {
+  /* thác: ầm trầm + rào rào (hai dải nhiễu), biên độ dao động chậm như nước đổ từng đợt */
+  const fPan = mkPan(10, 0.85),
+    fG = ctx.createGain(),
+    fLo = ctx.createBiquadFilter(),
+    fLo2 = ctx.createBiquadFilter(),
+    fHi = ctx.createBiquadFilter(),
+    fHiG = ctx.createGain(),
+    fLfo = ctx.createOscillator(),
+    fLfoG = ctx.createGain();
+  fG.gain.value = 0;
+  fLo.type = 'lowpass';
+  fLo.frequency.value = 420;
+  fLo.Q.value = 0.5;
+  fLo2.type = 'peaking';
+  fLo2.frequency.value = 110;
+  fLo2.gain.value = 8;
+  fHi.type = 'bandpass';
+  fHi.frequency.value = 2600;
+  fHi.Q.value = 0.45;
+  fHiG.gain.value = 0.35;
+  noise().connect(fLo).connect(fLo2).connect(fG);
+  noise().connect(fHi).connect(fHiG).connect(fG);
+  fLfo.frequency.value = 0.23;
+  fLfoG.gain.value = 0.12;
+  fLfo.connect(fLfoG).connect(fG.gain);
+  fLfo.start();
+  fG.connect(fPan);
+
+  function update(s, L, F) {
     if (!L) return;
+    if (F) {
+      setPos(fPan, F.pos.x, F.pos.y, F.pos.z);
+      set(fG.gain, F.d < 320 ? 1.1 : 0, 0.5);
+      // suối của thác gần hơn suối chảy vào hồ: dùng chung kênh tiếng suối
+      if (F.streamD < L.streamD) {
+        L = { ...L, stream: F.stream, streamD: F.streamD };
+      }
+    }
     const now = ctx.currentTime,
       near = clamp(1 - (L.d - 10) / 100, 0, 1),
       night = clamp(L.night, 0, 1),

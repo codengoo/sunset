@@ -47,6 +47,7 @@ import world from '@tabler/icons/outline/world.svg?raw';
 import ripple from '@tabler/icons/outline/ripple.svg?raw';
 import bell from '@tabler/icons/outline/bell.svg?raw';
 import buildingArch from '@tabler/icons/outline/building-arch.svg?raw';
+import droplet from '@tabler/icons/outline/droplet.svg?raw';
 import helicopterLanding from '@tabler/icons/outline/helicopter-landing.svg?raw';
 import tree from '@tabler/icons/outline/tree.svg?raw';
 import ship from '@tabler/icons/outline/ship.svg?raw';
@@ -107,6 +108,7 @@ const RAW = {
   'ripple': ripple,
   bell,
   'building-arch': buildingArch,
+  'droplet': droplet,
   'helicopter-landing': helicopterLanding,
   'tree': tree,
   'ship': ship,

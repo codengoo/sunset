@@ -524,7 +524,7 @@ export function createSound() {
       lastCreak = cr;
       millSnd.update(s, s.mill);
     }
-    if (s.lake) lakeSnd.update(s, s.lake);
+    if (s.lake) lakeSnd.update(s, s.lake, s.falls);
     if (s.camp) fireSnd.update(s, s.camp);
     if (s.cafe) cafeSnd.update(s, s.cafe);
     if (s.pagoda) pagodaSnd.update(s, s.pagoda);
