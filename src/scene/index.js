@@ -20,6 +20,8 @@ import { addStream } from './stream.js';
 import { addMillInterior } from './mill.js';
 import { addBridges } from './bridges.js';
 import { addFlowers } from './flowers.js';
+import { BARN_MODELS, addBarn } from './barn.js';
+import { PEACH_TRUNKS, addPeach } from './peach.js';
 import { TERRAIN_DETAIL } from './terrain.js';
 import { addSurf, addWater, polarGrid } from './water.js';
 
@@ -84,6 +86,10 @@ export function createScene(stage, { onFrame } = {}) {
   // hải đăng leo được (cầu thang xoắn, phòng đèn, ban công) — va chạm + sàn đi bộ
   const lighthouse = addLighthouse(scene, { level: 'mid' });
   walker.addStatic({ segs: lighthouse.colliders.segs, circles: lighthouse.colliders.circles, zones: [lighthouse.zone] });
+  // nhà kho (vào được) + cụm đào đỏ cạnh kho
+  const barn = addBarn(scene);
+  walker.addStatic({ segs: barn.colliders.segs, circles: [...barn.colliders.circles, ...PEACH_TRUNKS], zones: [barn.zone] });
+  let peach = null;
   scene.fog = new THREE.FogExp2(0x000000, 0.00032);
   addIslets(scene);
 
@@ -238,7 +244,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
 
   /* Model CC0 + vật dựng thêm: nạp nền, xong thì dựng cây lớn / cầu gỗ / đá / cây gãy */
-  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01', ...DRESS_MODELS];
+  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01', ...DRESS_MODELS, ...BARN_MODELS];
   let models = null,
     props = null,
     dressing = null;
@@ -296,6 +302,7 @@ export function createScene(stage, { onFrame } = {}) {
   const modelsReady = loadModels(MODEL_IDS)
     .then((M) => {
       models = M;
+      barn.addModels(M);
       if (quality) buildProps();
       return true;
     })
@@ -369,6 +376,8 @@ export function createScene(stage, { onFrame } = {}) {
     veg = buildVegetation(q);
     if (flowers) flowers.dispose();
     flowers = addFlowers(scene, q);
+    if (peach) peach.dispose();
+    peach = addPeach(scene, q);
     rebuildExtras(q);
     walker.setTrees(trunks(q));
     scene.add(veg.group);

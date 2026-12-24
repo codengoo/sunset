@@ -3,6 +3,7 @@
  * tính từ độ cao gốc (height.js). Suối cũng là một "tuyến" (đào lòng suối, không trải mặt đường). */
 import * as THREE from 'three';
 import { SUMMIT, hBase } from './height.js';
+import { BARN, BARN_PATH, PEACH } from './barnsite.js';
 export { SUMMIT };
 
 export const LIGHTHOUSE = { x: 60, z: -58 };
@@ -298,6 +299,8 @@ const DEFS = [
       [-132.6, -152.6],
     ],
   },
+  // lối nhỏ tới cửa nhà kho (sườn tây nam)
+  { type: DIRT, width: 1.2, cut: 0.06, pts: BARN_PATH },
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 
@@ -432,6 +435,9 @@ export const CLEAR_CIRCLES = []; // { x, z, r }
   // nhà guồng nước + guồng + giá đỡ; vách đá mạch nước
   CLEAR_RECTS.push({ x: 169.3, z: -113.6, hx: 4.6, hz: 4.4, rot: 0 });
   CLEAR_CIRCLES.push({ x: SPRING.x, z: SPRING.z + 1.6, r: 3.6 });
+  // nhà kho + sân trước cửa; gốc đào (tán đào không chen cây khác, đất dưới gốc rải cánh hoa)
+  CLEAR_RECTS.push({ x: BARN.x - 0.6, z: BARN.z, hx: BARN.L / 2 + 1.6, hz: BARN.W / 2 + 0.7, rot: 0 });
+  for (const [x, z] of PEACH) CLEAR_CIRCLES.push({ x, z, r: 2.2 });
 }
 /** Có nên để trống (không cây/cỏ) tại (x,z)? `pad`: khoảng đệm thêm (m) ngoài mép đường */
 export function isClear(x, z, pad = 0.6, summit = true) {

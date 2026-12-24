@@ -8,6 +8,7 @@ import { MILL } from './stream.js';
 import { inMill } from './mill.js';
 import { PIER } from './props.js';
 import { branchNear, branchPath } from './tunnel.js';
+import { BARN, PEACH } from './barnsite.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -23,6 +24,7 @@ export const LANDMARKS = [
   { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
   { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
   { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá lớn' },
+  { x: BARN.x, z: BARN.z, ic: 'building-warehouse', name: 'Nhà kho' },
 ];
 
 /** Màu theo độ cao (biển xanh theo độ sâu, cát, cỏ, rừng, đá) */
@@ -204,6 +206,15 @@ function paint(hs, W, H) {
   c.fillStyle = '#9a7a55';
   c.fillRect(SUMMIT.x - 2.6, SUMMIT.z - 2.6, 5.2, 5.2);
   c.fillRect(MILL.x - MILL.w / 2, MILL.z - MILL.l / 2, MILL.w, MILL.l);
+  // nhà kho (mái tôn gỉ) + tán đào đỏ
+  c.fillStyle = '#8a4a32';
+  c.fillRect(BARN.x - BARN.L / 2 - 0.4, BARN.z - BARN.W / 2 - 0.5, BARN.L + 0.8, BARN.W + 1);
+  c.fillStyle = 'rgba(196,22,44,.85)';
+  for (const [px, pz] of PEACH) {
+    c.beginPath();
+    c.arc(px, pz, 1.9, 0, Math.PI * 2);
+    c.fill();
+  }
   return cv;
 }
 
@@ -234,6 +245,9 @@ export function areaAt(x, z, feet) {
   if (dl < 14) return 'Hải đăng';
   if (inMill(x, z, feet)) return 'Trong nhà máy phát điện';
   if (Math.hypot(x - MILL.x, z - MILL.z) < 10) return 'Cối xay nước';
+  if (Math.abs(x - BARN.x) < BARN.L / 2 && Math.abs(z - BARN.z) < BARN.W / 2) return 'Trong nhà kho';
+  if (PEACH.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.2)) return 'Vườn đào';
+  if (Math.abs(x - BARN.x) < BARN.L / 2 + 6 && Math.abs(z - BARN.z) < BARN.W / 2 + 6) return 'Nhà kho';
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
   if (x < -20 && isletsAt(x, z) > -0.5) {
     const I = ISLETS.slice(0, 2).sort((a, b) => Math.hypot(x - a.x, z - a.z) - Math.hypot(x - b.x, z - b.z))[0];

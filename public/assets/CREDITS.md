@@ -72,6 +72,7 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
   - Wooden Ladder — Miroslav Turura — https://polyhaven.com/a/wooden_ladder — CC0 1.0
 
 Tự làm (không phải tài nguyên tải về):
+- Hoa đào đỏ (src/scene/peach.js): thân / cành dựng bằng code (vỏ Sakura Bark), thẻ hoa 5 cánh + nụ + lá non, cánh rơi và lớp cánh rụng vẽ bằng canvas (không tìm được texture hoa đào đỏ có alpha CC0 phù hợp). Bao tải trong nhà kho dựng bằng code (texture Fabric 061).
 - Hải âu: lưới dựng bằng code (src/scene/birds.js) + atlas lông vẽ canvas, vỗ/lượn bằng shader. Không tìm được model hải âu rigged/animated CC0 hoặc giấy phép thoáng dùng được.
 - Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá, sương ở thác.
 - Đồng hồ đo trong nhà máy phát điện: dựng bằng code (Retro Multimeter của Poly Haven không nén meshopt được).

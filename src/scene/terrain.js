@@ -4,6 +4,7 @@ import { fbm } from './util.js';
 import { DIRT, LH, STREAM, STREAM_R, SUMMIT, TUNNEL, pathCut, pathDist, pathType, tunnelFloor } from './route.js';
 import * as H0 from './height.js';
 import { hBase } from './height.js';
+import { barnFlat } from './barnsite.js';
 
 export const IC = new THREE.Vector2(H0.IC.x, H0.IC.y); // tâm đảo chính
 export const PLAT = H0.PLAT;
@@ -35,7 +36,7 @@ export function isletsAt(x, z) {
 }
 /** Độ cao đảo chính: núi + san phẳng đỉnh + rãnh đường mòn / lòng suối + rãnh hầm */
 function hMain(x, z) {
-  let h = hBase(x, z) - pathCut(x, z);
+  let h = barnFlat(x, z, hBase(x, z)) - pathCut(x, z);
   const T = TUNNEL,
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);
