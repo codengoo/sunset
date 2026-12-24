@@ -256,11 +256,14 @@ export function addStations({ R, segs: SEGS }) {
     // trụ chặn cuối tuyến
     if (st.end) buffer(r, st.end == 'start' ? 1.6 : main.L - 1.4, st.end == 'start' ? -1 : 1);
   }
+  // trụ chặn cuối nhánh hàng + cuối đường dạt ga hàng (bãi ray nhà máy điện)
+  buffer(R('railSpur'), TRK.spur.L - 1.4, 1, TRK.spur);
+  buffer(R('railSpur'), TRK.yard.L - 1.4, 1, TRK.yard);
   function xz(o) {
     return [o.wx, o.wz];
   }
-  function buffer(r, s, dir) {
-    const p = main.at(s, {}),
+  function buffer(r, s, dir, T = main) {
+    const p = T.at(s, {}),
       yaw = Math.atan2(-p.tz, p.tx);
     // khung thép sơn đỏ + 2 giảm chấn + tấm chắn sọc
     r.bin.add('buffer', boxG(p.x, p.y + 0.55, p.z, 0.5, 1.3, 2.9, yaw, 1.5));

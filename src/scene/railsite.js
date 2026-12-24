@@ -118,6 +118,8 @@ const SPUR_JOIN = (() => {
     C = main.at(sC);
   return { sC, C: [C.x, C.z], ux, uz, leg: 30 };
 })();
+/** đỉnh ray tối thiểu trong bãi ray nhà máy điện */
+const YARD_TOR = 7.15;
 const spurPts = (() => {
   const { sC, C, ux, uz, leg } = SPUR_JOIN,
     P0 = main.at(sC + leg),
@@ -137,7 +139,12 @@ const spurPts = (() => {
     l01 = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]),
     k = Math.max(0, ((P2[0] - a0[0]) * (a1[0] - a0[0]) + (P2[1] - a0[1]) * (a1[1] - a0[1])) / (l01 * l01));
   out[out.length - 1][2] = lerp(a0[2], a1[2], k);
-  for (let i = 1; i < RAIL_SPUR.length; i++) out.push(RAIL_SPUR[i].slice());
+  // trong bãi nhà máy (z < −60) đỉnh ray ≥ 7.15: ray chìm trong tấm bê tông nhô trên mặt nền +7.03 (nâng ≤ 0.15 m so với quy hoạch)
+  for (let i = 1; i < RAIL_SPUR.length; i++) {
+    const p = RAIL_SPUR[i].slice();
+    if (p[1] < -58) p[2] = Math.max(p[2], YARD_TOR);
+    out.push(p);
+  }
   return out;
 })();
 const spur = mkTrack(spurPts, 'spur');
@@ -156,10 +163,50 @@ const loopPts = (() => {
 })();
 const loop = mkTrack(loopPts, 'loop');
 
-/* Đường chạy tàu hàng: bãi hàng (cuối nhánh) -> nhánh -> ghi -> tuyến chính tới đường lánh trên Cầu Tây (s = 455) */
+/* Bãi ray nhà máy điện (nền +7 từ z = −60, khung bãi x −2972…−2952 của powersite.js LAYOUT.railYard):
+ * đường cuối nhánh giữ đúng RAIL_SPUR (tới −2960, −125, dồn toa / đỗ); thêm đường dạt áp sân ga hàng (mép sân x = −2973, mặt sân +8.1):
+ * tim x = −2971.3 (mép sân cách tim 1.7 m), rẽ khỏi nhánh ở s = YARD.sB bằng Bézier bậc ba, thẳng tới z = −123. Tàu hàng xếp dỡ ở đường dạt. */
+const YARD = (() => {
+  let sIn = 0;
+  for (let s = spur.L - 80; s < spur.L; s += 0.25)
+    if (spur.at(s).z <= -60.5) {
+      sIn = s;
+      break;
+    }
+  return { sIn, sB: sIn + 2, x: -2971.3, zS: -96, zE: -123 };
+})();
+const yardPts = (() => {
+  const p0 = spur.at(YARD.sB),
+    P0 = [p0.x, p0.z],
+    P3 = [YARD.x, YARD.zS],
+    P1 = [P0[0] + p0.tx * 15, P0[1] + p0.tz * 15],
+    P2 = [P3[0], P3[1] + 15],
+    out = [];
+  const N = 20;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N,
+      a = (1 - t) ** 3,
+      b = 3 * t * (1 - t) ** 2,
+      c = 3 * t * t * (1 - t),
+      d = t ** 3;
+    out.push([a * P0[0] + b * P1[0] + c * P2[0] + d * P3[0], a * P0[1] + b * P1[1] + c * P2[1] + d * P3[1], lerp(p0.y, YARD_TOR, t)]);
+  }
+  for (let z = YARD.zS - 3; z >= YARD.zE - 0.01; z -= 3) out.push([YARD.x, z, YARD_TOR]);
+  return out;
+})();
+const yard = mkTrack(yardPts, 'yard');
+YARD.L = yard.L;
+export { YARD };
+
+/* Đường chạy tàu hàng: đường dạt ga hàng -> nhánh -> ghi -> tuyến chính tới đường lánh trên Cầu Tây (s = 455) */
 const FREIGHT_HEAD = 455;
 const freightPts = (() => {
-  const out = spurPts.slice().reverse();
+  const out = yardPts.slice().reverse();
+  for (let s = YARD.sB - 3; s > 0.5; s -= 3) {
+    const p = spur.at(s);
+    out.push([p.x, p.z, p.y]);
+  }
+  out.push(spurPts[0].slice());
   // spurPts[0] = P0 trên tuyến chính (s = sC + 30) -> tiếp tuyến chính về phía Núi Mây
   for (let s = SPUR_JOIN.sC + SPUR_JOIN.leg + 5; s <= FREIGHT_HEAD + 0.01; s += 5) {
     const p = main.at(s);
@@ -169,7 +216,7 @@ const freightPts = (() => {
 })();
 const freight = mkTrack(freightPts, 'freight');
 
-export const TRK = { main, spur, loop, freight };
+export const TRK = { main, spur, loop, freight, yard };
 export { SPUR_JOIN, LOOP };
 
 /* ---------------- ga ---------------- */
@@ -552,7 +599,7 @@ export function railGroundMtn(x, z, h) {
 /** dải hoa / chừa cây: true nếu (x,z) nằm trong hành lang tuyến (lề + taluy) */
 export function railClear(x, z, pad = 0) {
   if (x < -3000 || x > 250 || z < -320 || z > 700) return false;
-  for (const T of [main, spur, loop]) {
+  for (const T of [main, spur, loop, yard]) {
     const q = T.near(x, z);
     if (q && q.ad < 8.5 + pad) return true;
   }

@@ -8,7 +8,7 @@
  *  - va chạm: mặt đi trên dầm / nền / kè (zones), lan can mép cầu + kè (segs); vùng regions.js theo PLAN_REGIONS. */
 import * as THREE from 'three';
 import { PLAN_REGIONS } from './routes-plan.js';
-import { CW, CM, GAUGE, LOOP, PIERS, PIERS_SPUR, SPUR_SEC, STN, S_MAIN, TRK, Y, cmEdges, cmLocal, cmY, cwEdges, cwLocal, secAt } from './railsite.js';
+import { YARD, CW, CM, GAUGE, LOOP, PIERS, PIERS_SPUR, SPUR_SEC, STN, S_MAIN, TRK, Y, cmEdges, cmLocal, cmY, cwEdges, cwLocal, secAt } from './railsite.js';
 import { Bin, boxG, mat, setGlow, sweep, tileOf } from './railgeo.js';
 import { hAt } from './terrain.js';
 import { registerRegion } from './regions.js';
@@ -38,9 +38,19 @@ for (const st of STN) {
   };
   EXTRA_LINES.push({ pts: pts(TRK.main), w: 5, col: '#4a4038', edge: 'rgba(240,230,210,.9)', dash: [7, 5], name: 'Đường sắt', min: 2 });
   EXTRA_LINES.push({ pts: pts(TRK.spur, SPUR_SEC.sLeave), w: 4, col: '#4a4038', edge: 'rgba(240,230,210,.8)', dash: [5, 5], name: 'Nhánh ray hàng', min: 1.5 });
+  EXTRA_LINES.push({ pts: pts(TRK.yard, 0, TRK.yard.L, 4), w: 4, col: '#4a4038', edge: 'rgba(240,230,210,.8)', dash: [5, 5], name: 'Đường dạt ga hàng', min: 1.5 });
 }
 
-const { main, spur, loop } = TRK;
+const { main, spur, loop, yard } = TRK;
+// đường dạt ga hàng: s trên TRK.yard nơi tim cách tim nhánh ≥ 4.4 m
+const yardSplit = (() => {
+  for (let s = 0; s < yard.L; s += 0.5) {
+    const p = yard.at(s, {}),
+      q = spur.near(p.x, p.z);
+    if (!q || q.ad > 4.4) return s;
+  }
+  return 0;
+})();
 const H = GAUGE / 2 + 0.036; // tim ray (giữa nấm ray) cách tim đường
 /** đáy (mặt đất / đáy biển) dưới (x,z) */
 const groundAt = (x, z) => hAt(x, z);
@@ -59,6 +69,13 @@ const P_BALLAST_D = [
   [1.8, -0.21],
   [-1.8, -0.21],
   [-2.3, -0.42],
+];
+// tấm bê tông ray chìm (bãi ray nhà máy): mặt ở TOR − 0.08
+const P_PANEL = [
+  [1.5, -0.4],
+  [1.5, -0.08],
+  [-1.5, -0.08],
+  [-1.5, -0.4],
 ];
 // dầm hộp cầu cạn ray riêng (CCW, d sang phải là âm… quy ước trong sweep: pháp tuyến = xoay cạnh -90°)
 const P_DECK = [
@@ -129,16 +146,19 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
   const regMain = (s) => (s < S_MAIN.groundMtn[0] ? 'railWest' : s < S_MAIN.groundMtn[1] ? 'railMtnN' : s < S_MAIN.cmStart ? 'railNE' : s < S_MAIN.cmEnd ? 'railBridgeM' : 'railMain');
 
   /* ---- tầng trên: ba lát + ray + tà vẹt ---- */
-  function superstructure(T, s0, s1, reg, onDeck) {
-    const r = R(reg);
-    r.bin.add('ballast', sweep(T, s0, s1, onDeck ? P_BALLAST_D : P_BALLAST_G, { tile: tileOf('ballast'), step: 6 }));
+  function superstructure(T, s0, s1, reg, onDeck, sBal = s0) {
+    const r = R(reg),
+      embed = onDeck == 'embed';
+    // ray chìm (bãi nhà máy): tấm bê tông thay ba lát + tà vẹt
+    if (embed) r.bin.add('deck', sweep(T, sBal, s1, P_PANEL, { tile: tileOf('deck'), step: 3, closed: true }));
+    else r.bin.add('ballast', sweep(T, sBal, s1, onDeck ? P_BALLAST_D : P_BALLAST_G, { tile: tileOf('ballast'), step: 6 }));
     for (const c of [H, -H]) {
       r.dbin.add('railSide', sweep(T, s0, s1, railWeb(c), { tile: tileOf('railSide'), step: 6, closed: true }));
       r.dbin.add('railHead', sweep(T, s0, s1, railHead(c), { tile: tileOf('railHead'), step: 6 }));
     }
     // tà vẹt mỗi 0.62 m
     const p = {};
-    for (let s = s0 + 0.31; s < s1; s += 0.62) {
+    for (let s = s0 + 0.31; s < s1 && !embed; s += 0.62) {
       T.at(s, p);
       r.sleepers.push([p.x, p.y + Y.sleeper - 0.1, p.z, Math.atan2(-p.tz, p.tx)]);
     }
@@ -167,7 +187,10 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
   superstructure(spur, 0, SPUR_SEC.sLeave, 'railWest', true);
   superstructure(spur, SPUR_SEC.sLeave, SPUR_SEC.ground[0], 'railSpur', true);
   superstructure(spur, SPUR_SEC.ground[0], SPUR_SEC.ground[1], 'railSpur', false);
-  superstructure(spur, SPUR_SEC.ground[1], spur.L, 'railSpur', true);
+  superstructure(spur, SPUR_SEC.ground[1], YARD.sIn, 'railSpur', true);
+  // bãi ray nhà máy (nền bê tông +7): ray chìm; đường dạt ga hàng (tấm bê tông chỉ từ chỗ tách hẳn khỏi nhánh)
+  superstructure(spur, YARD.sIn, spur.L, 'railSpur', 'embed');
+  superstructure(yard, 0, yard.L, 'railSpur', 'embed', yardSplit);
   // đường đón gửi Ga Bản Mây
   superstructure(loop, 0, loop.L, 'railMtnN', false);
 
@@ -227,7 +250,7 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
   {
     const pl = PIERS_SPUR.filter((s) => s < SPUR_SEC.ground[0] - 2 || s > SPUR_SEC.ground[1] + 2);
     viaduct(spur, SPUR_SEC.sLeave, SPUR_SEC.ground[0], 'railSpur', pl.filter((s) => s < SPUR_SEC.ground[0]));
-    viaduct(spur, SPUR_SEC.ground[1], spur.L, 'railSpur', pl.filter((s) => s > SPUR_SEC.ground[1]));
+    viaduct(spur, SPUR_SEC.ground[1], YARD.sIn, 'railSpur', pl.filter((s) => s > SPUR_SEC.ground[1] && s < YARD.sIn - 3));
     // nền đắp đoạn trên bờ
     R('railSpur').bin.add(
       'soil',
@@ -369,9 +392,11 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
         else if (sec == 'ke' && q.d < 3.4 && q.d > -8.2) take(ad < 1.8 ? q.y - 0.2 : q.y - 0.58);
       }
       const qs = spur.near(x, z);
-      if (qs && qs.s > SPUR_SEC.sLeave - 1 && qs.ad < 2.8) take(qs.y - 0.2);
+      if (qs && qs.s > SPUR_SEC.sLeave - 1 && qs.ad < 2.8) take(qs.s > YARD.sIn ? (qs.ad < 1.5 ? qs.y - 0.08 : null) : qs.y - 0.2);
       const ql = loop.near(x, z);
       if (ql && ql.ad < 2.6) take(ql.y - 0.2);
+      const qy = yard.near(x, z);
+      if (qy && qy.ad < 1.5) take(qy.y - 0.08);
       const st = stations.floor(x, z, f);
       if (st != null && f > st - 2.6) y = y == null ? st : Math.max(y, st);
       return y;

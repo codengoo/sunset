@@ -286,3 +286,15 @@ Tự làm: hình nhà lò (tiện + vòm elip), tháp hyperboloid, cột giàn (
 
 ## Đường ô tô (roads.js, roadnet.js, roadground.js)
 Đường ô tô, cầu cạn ô tô, Cầu Hòn Ngọc, làn ô tô trên cầu chung (src/scene/roads.js + roadnet.js + roadground.js, dùng lại tài nguyên đã có ở trên): mặt nhựa + độ nhám / vân của vạch sơn — Asphalt 02; dầm hộp, gờ chắn New Jersey, dải phân cách, mố, xà mũ — Concrete Wall 008; trụ cầu, thân dầm — Concrete Layers 02; rãnh thoát nước — Concrete Floor Worn 001; bó vỉa, lề bộ hành, gờ kè — Concrete Wall 008; tường kè ven biển — Castle Wall Slates; hộ lan tôn sóng, cột hộ lan, lan can, tay vịn — Metal Plate 02; cột đèn — Metal Plate; cọc tiêu, chụp đèn LED — Plastic 006; mặt biển báo — Painted Metal 004 (vân) + chữ / ký hiệu vẽ bằng canvas; đảo giữa vòng xuyến — Leafy Grass. Vũng sáng đèn đường ban đêm vẽ bằng canvas. Icon bản đồ (đường, bãi đỗ, cầu): Tabler Icons (MIT).
+
+## Tàu hỏa Hòn Tây – Bản Mây – Hoàng Hôn, Cầu Tây + Cầu Mây (kết cấu), 3 ga (rail.js, railsite.js, railgeo.js, railbridge.js, railground.js, stations.js, train.js, src/audio/trainSound.js)
+Mới tải (Poly Haven, 1k, chuyển webp diffuse / nor_gl / arm):
+- Gravel Stones (đá ba lát) — Amal Kumar — https://polyhaven.com/a/gravel_stones — CC0 1.0
+- Square Concrete Pavers (mặt sân ga lát gạch bê tông) — Amal Kumar — https://polyhaven.com/a/square_concrete_pavers — CC0 1.0
+- Anti Slip Concrete (dải gạch xúc giác mép sân ga) — Charlotte Baglioni — https://polyhaven.com/a/anti_slip_concrete — CC0 1.0
+- Painted Metal Shutter (mái tôn mái che sân ga) — Dario Barresi, Rico Cilliers, Charlotte Baglioni — https://polyhaven.com/a/painted_metal_shutter — CC0 1.0
+Dùng lại tài nguyên CC0 đã có ở trên, mỗi bộ phận một vật liệu riêng, nhám:
+- Tà vẹt bê tông — Concrete Floor Worn 001; thân ray, bánh xe — Rusty Metal 02; mặt lăn ray, khung gầm toa — Metal 032; dầm hộp cầu cạn, mặt cầu, tấm bê tông ray chìm bãi nhà máy — Concrete Wall 008; trụ cầu, tháp cầu dây văng, mố — Concrete Layers 02; kè đá ga Hoàng Hôn — Large Sandstone Blocks 01; nền đắp — Brown Mud 02.
+- Dây văng, vỏ ống — Plastic 010; neo cáp, cột mái che, khung biển ga, giá chuyển hướng — Metal 027; vòm thép + sọc toa — Blue Metal Plate; dầm ngang, giằng gió, toa hàng — Metal Plate 02; lan can — Metal 016; trụ chặn, đầu máy hàng — Painted Metal 004; ghế chờ — Teak Veneer.
+- Vỏ toa khách — Metal 016; lót trong toa — Plastic 010; sàn toa, xếp nếp nối toa — Rubber 004; đệm ghế — Fabric 030; container — Container Side, Box Profile Metal Sheet.
+Tự làm: mặt cắt ray / ba lát / dầm / sân ga quét dọc tuyến, toa (vỏ loft, cửa trượt, ghế, cột vịn), giá chuyển hướng, dây văng, vòm thép, biển tên ga vẽ canvas; lịch chạy tàu, lên / xuống / ngồi trên tàu; tiếng máy diesel, bánh qua mối ray, phanh rít, còi, chuông ga — tổng hợp WebAudio. Hoa ven tuyến theo mùa: model Flowers đã có ở trên. Icon bản đồ train: Tabler Icons (MIT).
