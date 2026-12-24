@@ -17,6 +17,23 @@ const sm = (a, b, x) => {
 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/** Hộp đơn vị đã hàn đỉnh (mergeVertices) theo số đoạn — dùng lại cho mọi phiến cùng số đoạn rồi co giãn (thứ tự đỉnh / chỉ số
+ *  giống hệt hàn hộp kích thước thật; trước đây mergeVertices mỗi phiến tốn ~1 s lúc tải đảo chính) */
+const WELD = new Map();
+function weldedBox(sx, sy, sz) {
+  const k = sx * 10000 + sy * 100 + sz;
+  let b = WELD.get(k);
+  if (!b) {
+    const g0 = new THREE.BoxGeometry(1, 1, 1, sx, sy, sz);
+    g0.deleteAttribute('normal');
+    g0.deleteAttribute('uv');
+    b = mergeVertices(g0, 1e-5);
+    g0.dispose();
+    WELD.set(k, b);
+  }
+  return b.clone();
+}
+
 /** Màu xám ấm ngẫu nhiên cho một phiến (sRGB lightness l0..l1), đôi khi ngả rêu / bùn */
 export function stoneTint(K, l0 = 0.66, l1 = 0.8, out = new THREE.Color()) {
   out.setHSL(0.08 + K.r(0, 0.04), 0.1 + K.r(0, 0.08), K.r(l0, l1), THREE.SRGBColorSpace);
@@ -36,11 +53,8 @@ export function roughSlab(w, th, d, K, o = {}) {
   const sx = clamp(Math.round(w / 0.14), 3, 12),
     sz = clamp(Math.round(d / 0.14), 3, 12),
     sy = th > 0.25 ? 3 : 2;
-  const g0 = new THREE.BoxGeometry(w, th, d, sx, sy, sz);
-  g0.deleteAttribute('normal');
-  g0.deleteAttribute('uv');
-  const g = mergeVertices(g0, 1e-5);
-  g0.dispose();
+  const g = weldedBox(sx, sy, sz);
+  g.scale(w, th, d);
   g.translate(0, -th / 2, 0);
   const P = g.attributes.position,
     hx = w / 2,

@@ -8,7 +8,16 @@ import { SEA } from './sealevel.js';
 import { CALM_GLSL } from './harborsite.js';
 
 /** Normal map sinh thủ công, lát gạch liền mạch */
+const WN = {};
+/** Ảnh pháp tuyến gợn nước (hạt giống cố định -> cùng N luôn ra cùng ảnh): tính một lần mỗi N, các nơi dùng nhận bản sao
+ *  chung ảnh nguồn (GPU nạp một lần) — biển, hồ, thác, suối, vũng thuỷ triều */
 export function waterNormals(N = 256) {
+  // mẫu giữ nguyên (không trả ra ngoài) -> repeat / wrap người dùng trước đặt không lây sang bản sao sau
+  const t = (WN[N] ||= waterNormals0(N)).clone();
+  t.needsUpdate = true;
+  return t;
+}
+function waterNormals0(N) {
   const c = document.createElement('canvas');
   c.width = c.height = N;
   const g = c.getContext('2d'),

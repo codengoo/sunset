@@ -192,7 +192,78 @@ export function createLoader({ renderer, scene, cam, rt, focus, beforeCompile })
       renderer.setRenderTarget(prev);
     }
     // nhóm gốc là đối số `scene` của compile -> visible của nó bị bỏ qua khi gom đèn, nhưng vật liệu thì gom hết
-    return [...mats];
+    const out = [...mats];
+    // chương trình vẽ bóng (depth / distance) không nằm trong renderer.compile -> biên dịch đồng bộ ở khung đầu tiên vẽ bóng
+    const px = shadowProxies(obj);
+    if (px.length) {
+      const prev2 = renderer.getRenderTarget();
+      renderer.setRenderTarget(rt());
+      inCompile = true;
+      try {
+        for (const m of renderer.compile({ traverse: (cb) => px.forEach(cb), traverseVisible() {} }, cam, shadowScene)) out.push(m);
+      } finally {
+        inCompile = false;
+        renderer.setRenderTarget(prev2);
+      }
+    }
+    return out;
+  }
+
+  /* Bản sao chép đúng WebGLShadowMap.getDepthMaterial (three r160): mỗi biến thể một vật liệu riêng để theo dõi isReady.
+   * Đối tượng giả: Object.create(mesh) + material = vật liệu bóng (instancing / morph / skin đọc từ mesh thật). */
+  const DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }),
+    DIST = new THREE.MeshDistanceMaterial(),
+    SSIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide },
+    dvar = new Map();
+  let shadowPoint = null;
+  // lượt vẽ bóng dùng cảnh rỗng (renderBufferDirect(cam, null…)): không sương mù / environment; đèn vẫn là đèn của cảnh (traverseVisible kế thừa)
+  const shadowScene = Object.create(scene);
+  shadowScene.fog = null;
+  shadowScene.environment = null;
+  function shadowMat(base, o, m) {
+    const custom = base === DIST ? o.customDistanceMaterial : o.customDepthMaterial;
+    let r = custom;
+    const side = m.shadowSide !== null ? m.shadowSide : SSIDE[m.side];
+    if (!r) {
+      const own = (renderer.localClippingEnabled && m.clipShadows === true && Array.isArray(m.clippingPlanes) && m.clippingPlanes.length !== 0) || (m.displacementMap && m.displacementScale !== 0) || (m.alphaMap && m.alphaTest > 0) || (m.map && m.alphaTest > 0);
+      const ch = (t) => (t ? t.channel : -1);
+      const k = base.uuid + (own ? m.uuid : '') + '|' + side + '|' + ch(m.map) + ch(m.alphaMap) + ch(m.displacementMap) + (m.alphaTest > 0) + m.clipShadows;
+      r = dvar.get(k);
+      if (!r) dvar.set(k, (r = base.clone()));
+    }
+    r.visible = m.visible;
+    r.wireframe = m.wireframe;
+    r.side = side;
+    r.alphaMap = m.alphaMap;
+    r.alphaTest = m.alphaTest;
+    r.map = m.map;
+    r.clipShadows = m.clipShadows;
+    r.clippingPlanes = m.clippingPlanes;
+    r.clipIntersection = m.clipIntersection;
+    r.displacementMap = m.displacementMap;
+    r.displacementScale = m.displacementScale;
+    r.displacementBias = m.displacementBias;
+    return r;
+  }
+  function shadowProxies(obj) {
+    const out = [];
+    if (!renderer.shadowMap.enabled || renderer.shadowMap.type === THREE.VSMShadowMap) return out;
+    if (shadowPoint === null || !running) {
+      shadowPoint = false;
+      scene.traverse((l) => (shadowPoint = shadowPoint || (l.isPointLight && l.castShadow)));
+    }
+    obj.traverse((o) => {
+      if (!o.castShadow || !(o.isMesh || o.isLine || o.isPoints) || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m.visible) continue;
+        for (const base of shadowPoint ? [DEPTH, DIST] : [DEPTH]) {
+          const p = Object.create(o);
+          p.material = shadowMat(base, o, m);
+          out.push(p);
+        }
+      }
+    });
+    return out;
   }
   const props = renderer.properties;
   // hỏi trạng thái từng chương trình là lệnh đồng bộ tới GPU process -> dừng ở cái đầu tiên chưa xong (driver xử lý theo thứ tự gửi)
