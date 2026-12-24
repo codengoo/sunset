@@ -82,6 +82,8 @@ export function createLightPool(scene, cam, K = 8) {
   const stats = { pool: K, sources: 0, active: 0 };
   return {
     update,
+    /** gỡ ngay đèn module khỏi lượt vẽ (trước khi biên dịch shader: số đèn phải đúng như lúc vẽ) */
+    refresh,
     stats: () => ({ ...stats, sources: src.length }),
   };
 }

@@ -56,6 +56,7 @@ import { createRegions, registerRegion } from './regions.js';
 import { addTunnelPortals } from './portals.js';
 import { createLightPool } from './lightpool.js';
 import { PERF, createPerf } from './perf.js';
+import { createLoader } from './loader.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -78,6 +79,8 @@ export function createScene(stage, { onFrame } = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   stage.prepend(renderer.domElement);
   renderer.info.autoReset = false; // đếm draw call/tam giác cho cả khung hình (nhiều pass)
+  // bản build: không đọc log biên dịch / kiểm tra lỗi shader (mỗi lần đọc chặn tới khi driver biên dịch xong)
+  renderer.debug.checkShaderErrors = !!import.meta.env.DEV;
   // tên GPU thật (để chọn chất lượng tự động)
   const gpu = (() => {
     const gl = renderer.getContext(),
@@ -86,6 +89,16 @@ export function createScene(stage, { onFrame } = {}) {
   })();
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 80000);
+  // nạp nền (loader.js): mọi nhóm gốc thêm vào cảnh giữ ẩn tới khi shader biên dịch xong (song song), gần tâm nhìn trước
+  const loader = createLoader({
+    renderer,
+    scene,
+    cam,
+    rt: () => composer.readBuffer,
+    focus: () => (walker.active || !orbit ? cam.position : orbit.focus),
+    beforeCompile: () => lightPool.refresh(),
+  });
+  window.__sxLoad = loader.marks;
 
   const { sky, su, stars, twi, refreshEnv, setMoon } = addSky(scene, renderer);
   const water = addWater(scene);
@@ -580,6 +593,10 @@ export function createScene(stage, { onFrame } = {}) {
   const perf = createPerf({ renderer, scene, stage, regions: REG });
   let last = performance.now();
   function start() {
+    // môi trường PMREM phải có trước khi biên dịch (thuộc tính envMap nằm trong khoá chương trình)
+    refreshEnv();
+    envDirty = false;
+    loader.start();
     renderer.setAnimationLoop((t) => {
       const dt = Math.min(100, t - last);
       last = t;
@@ -714,11 +731,16 @@ export function createScene(stage, { onFrame } = {}) {
       REG.update(dt / 1000, { walking: walker.active, focus: orbit.focus });
       lightPool.update();
       PERF.e();
+      PERF.b('loader');
+      loader.tick();
+      if (!loader.marks.main && !loader.pendingNear({ x: IC.x, z: IC.y }, 260)) loader.mark('main');
+      PERF.e();
       renderer.info.reset();
       PERF.b('render');
       composer.render();
       PERF.e();
       perf.frameEnd();
+      if (!loader.marks.first3d) loader.mark('first3d');
     });
   }
 
@@ -920,6 +942,8 @@ export function createScene(stage, { onFrame } = {}) {
   debug.worldMap = (o) => import('./worldmap.js').then((m) => m.worldMap(o));
   debug.orbit = orbit;
   debug.regions = REG;
+  debug.renderer = renderer;
+  debug.loader = loader;
   debug.lights = lightPool;
   debug.camDir = () =>
     cam
