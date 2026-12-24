@@ -7,7 +7,7 @@ import { CAM0, IC, ISLETS, hAt, meshH, slope } from './terrain.js';
 const WALK_ISLETS = ISLETS.filter((I) => I.walk);
 import { broadleaf, conifer, palm, treeTextures } from './trees.js';
 import { mulberry32, rngKit } from './rng.js';
-import { fbm, windy } from './util.js';
+import { fbm, foliage, windy } from './util.js';
 import { loadParts, pbr } from './props.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -748,6 +748,10 @@ export function buildVegetation(level = 'mid') {
         amp,
         stiff,
       );
+      // tán sáng tự nhiên: pháp tuyến theo khối tán, xuyên sáng ngược nắng; lá kim sáng / tươi hơn
+      foliage(leafMat, { H, cone: S.kind == 'conifer', bend: S.kind == 'palm' ? 0.35 : 0.65, trans: 0.6, lift: S.kind == 'conifer' ? 1.85 : 1.4 });
+      if (S.kind == 'conifer') leafMat.color.setRGB(1.3, 1.42, 1.18);
+      else if (S.kind != 'palm') leafMat.color.setRGB(1.1, 1.16, 1.02);
       meshes.push(new THREE.InstancedMesh(G.leaf, leafMat, n));
       mats.push(leafMat);
     }
@@ -797,6 +801,8 @@ export function buildVegetation(level = 'mid') {
         amp,
         2,
       );
+      foliage(leafMat, { H: G.height, trans: 0.6, lift: 1.35 });
+      leafMat.color.setRGB(1.1, 1.16, 1.02);
       const meshes = [new THREE.InstancedMesh(G.wood, woodMat, list.length), new THREE.InstancedMesh(G.leaf, leafMat, list.length)];
       mats.push(woodMat, leafMat);
       list.forEach(([x, z, b], i) => {

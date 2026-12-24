@@ -19,16 +19,19 @@ const SP = [
   ['dandelion_01', [1.6, 2.3]],
   ['periwinkle_plant', [1.0, 1.5]],
 ];
-const RAD = { low: 26, mid: 48, high: 70 },
+const RAD = { low: 30, mid: 52, high: 76 },
+  LVL = { low: 0.5, mid: 0.78, high: 1 }, // phần hoa giữ lại theo mức (Cao dày nhất)
   CH = 12;
 const WALK = ISLETS.filter((I) => I.walk);
 /** mật độ hoa (cây/m²) tại (x,z,h): đỉnh núi dày, bãi hoa rải rác trên sườn và đảo */
 function density(x, z, h) {
   const ds = Math.hypot(x - SUMMIT.x, z - SUMMIT.z);
   const patch = fbm(x * 0.045 + 3.3, z * 0.045 - 1.7);
-  if (ds < 34) return (ds < 5.4 ? 0 : 3.2) * (0.45 + Math.max(0, patch - 0.35) * 2.2);
-  if (h < 2.8 || h > 48) return 0;
-  return Math.max(0, patch - 0.6) * 12;
+  if (ds < 36) return (ds < 5.4 ? 0 : 6) * (0.55 + Math.max(0, patch - 0.3) * 2.4);
+  if (h < 2.8 || h > 52) return 0;
+  // bãi hoa trên sườn / đảo (rộng, dày) + hoa lẻ rải khắp bãi cỏ
+  const isle = x < -20 ? 1.35 : 1;
+  return (Math.max(0, patch - 0.47) * 22 + 0.22) * isle;
 }
 /** trên đỉnh: chừa chòi + bậc lên chòi và cụm đá tảng (hoa được mọc sát quanh chòi) */
 function summitBusy(x, z) {
@@ -43,7 +46,7 @@ function chunk(ci, cj) {
   if (C) return C;
   const K = rngKit(mulberry32((ci * 92821) ^ (cj * 68917) ^ 777)),
     out = [];
-  for (let i = 0; i < CH * CH * 4; i++) {
+  for (let i = 0; i < CH * CH * 8; i++) {
     const x = ci * CH + K.rng() * CH,
       z = cj * CH + K.rng() * CH,
       keep = K.rng(),
@@ -51,11 +54,11 @@ function chunk(ci, cj) {
       sc = K.rng(),
       v = K.rng();
     const h = hAt(x, z);
-    if (keep > density(x, z, h) / 4 || h < 2.8 || slope(x, z, h) > 1.4 || isClear(x, z, 0.25, false) || summitBusy(x, z)) continue;
+    if (keep > density(x, z, h) / 8 || h < 2.8 || slope(x, z, h) > 1.4 || isClear(x, z, 0.25, false) || summitBusy(x, z)) continue;
     // loài theo bãi (nhiễu tần số thấp), thỉnh thoảng lẫn loài khác
     const f = fbm(x * 0.06 - 7, z * 0.06 + 2.5) * 2.2 + (v < 0.12 ? v * 8 : 0);
     const s = Math.floor((((f % 1) + 1) % 1) * SP.length);
-    out.push([x, meshH(x, z), z, rot, sc, s, v < 0.5 ? 0 : 1, K.rng()]);
+    out.push([x, meshH(x, z), z, rot, sc, s, v < 0.5 ? 0 : 1, K.rng(), K.rng()]);
   }
   CHUNKS.set(key, out);
   return out;
@@ -64,11 +67,12 @@ function chunk(ci, cj) {
 export function addFlowers(scene, level = 'mid') {
   const group = new THREE.Group(),
     R = RAD[level] || RAD.mid,
+    lk = LVL[level] || LVL.mid,
     meshes = [];
   let ready = false;
   const loader = new THREE.TextureLoader(),
     base = (import.meta.env ? import.meta.env.BASE_URL : '/') + 'assets/';
-  const cap = Math.ceil(Math.PI * R * R * 1.4) + 800;
+  const cap = Math.ceil(Math.PI * R * R * 2.6 * lk) + 1500;
   loadParts('flowers').then((parts) => {
     SP.forEach(([id], si) => {
       const t = loader.load(`${base}textures/${id}_diffuse_512.webp`);
@@ -137,8 +141,9 @@ export function addFlowers(scene, level = 'mid') {
       if (Math.hypot(cx - 150, cz) > 200 && !WALK.some((I) => Math.hypot(cx - I.x, cz - I.z) < I.r * 1.1)) continue;
       for (const f of chunk(c0 + i, c1 + j)) {
         const d = Math.hypot(f[0] - cp.x, f[2] - cp.z);
-        // xa thì thưa dần (hoa nhỏ, xa không thấy rõ): giữ 100% trong 16m, còn ~30% ở rìa
-        if (d > R || f[7] > 1 - 0.7 * Math.min(1, Math.max(0, (d - 16) / (R - 16)))) continue;
+        // xa thì thưa nhanh (hoa nhỏ, xa không thấy rõ): giữ 100% trong 12m, còn ~4% ở rìa
+        const fa = Math.min(1, Math.max(0, (d - 12) / (R - 12)));
+        if (d > R || f[8] > lk || f[7] > 0.04 + 0.96 * (1 - fa) ** 3) continue;
         const m = byKey.get(f[5] + ',' + f[6]);
         if (!m || m.count >= m.instanceMatrix.count) continue;
         const [lo, hi] = SP[f[5]][1],

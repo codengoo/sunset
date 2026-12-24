@@ -69,6 +69,33 @@ export function windy(mat, amp, stiff = 2) {
   return mat;
 }
 
+/** Tán lá sáng, tự nhiên (gắn sau windy, nối chuỗi onBeforeCompile):
+ *  - pháp tuyến bẻ theo khối tán (cầu quanh tâm tán / nón cho lá kim) -> sáng mềm như một khối, mặt sau lá không tối sập
+ *  - không lật pháp tuyến ở mặt sau (DoubleSide)
+ *  - xuyên sáng khi ngược nắng (ánh mặt trời xuyên qua lá), nâng ánh sáng trời (AO vừa phải trong tán) */
+export function foliage(mat, { H = 6, cone = false, bend = 0.65, trans = 0.55, lift = 1.35 } = {}) {
+  const prev = mat.onBeforeCompile,
+    prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    const cn = cone ? `normalize(vec3(position.x,.45*length(position.xz)+.05,position.z))` : `normalize(position-vec3(0.,${(H * 0.55).toFixed(2)},0.))`;
+    sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,${cn},${bend.toFixed(2)}));`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+reflectedLight.indirectDiffuse*=${lift.toFixed(2)};
+#if NUM_DIR_LIGHTS>0
+{float bt=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),3.);
+ reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*bt*${trans.toFixed(2)}*vec3(1.,1.08,.75);}
+#endif`,
+      );
+  };
+  mat.customProgramCacheKey = () => prevKey + '_fol' + H + cone + bend + trans + lift;
+  return mat;
+}
+
 const UP = new THREE.Vector3(0, 1, 0);
 export const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion(),
