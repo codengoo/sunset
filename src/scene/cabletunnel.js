@@ -2,6 +2,7 @@
  * rẽ từ vách nam hầm nhánh hải đăng (vòng đá cuốn ở ngã ba), cửa vòm đá đẽo (Medieval Blocks 02) ở sườn ngay sau ga,
  * rãnh có tường chắn đá phiến (Castle Wall Slates, nhám, không kim loại), cầu thang đá đều bậc lên mặt đất,
  * chiếu nghỉ lát đá nối sang chân bậc lối vào sau ga. Đèn lồng trên giá sắt gỉ do tunnel.js dựng chung.
+ * Vách tây bắc có lỗ rẽ sang hầm dưới biển Hòn Ngọc (quãng CAB_T_HN, hnroute.js; ống + vòng đá cuốn + biển do hntunnel.js dựng).
  * Hình học ở cableroute.js; được gọi từ addTunnel (dùng chung vật liệu / ánh đèn hầm). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -13,6 +14,7 @@ import { natStoneMat, roughSlab, stepSlabs, stoneTint } from './natstone.js';
 import { matte, pbrMat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { fbm } from './util.js';
+import { CAB_T_HN, HN_J, HN_J_LAMP } from './hnroute.js';
 
 const WALL_H = 2.2,
   ARCH_TOP = WALL_H + HW;
@@ -61,6 +63,21 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
     for (let i = 1; i < P.length; i++) per.push(per[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const rings = CP.filter((p) => p.t < tEnd).map((p) => ({ ...p, F: cabF(p.t) }));
     rings.push({ ...cabAt(tEnd), t: tEnd, F: cabF(tEnd) });
+    // vòng dày (mỗi 0.125 m) quanh lỗ rẽ Hòn Ngọc: mép vòm thu về đường giao hai vòm bám sát đường cong, không hở khe
+    const meshRings = [];
+    rings.forEach((p, k) => {
+      const q = rings[k + 1];
+      meshRings.push(p);
+      if (q && q.t > CAB_T_HN - HW - 0.6 && p.t < CAB_T_HN + HW + 0.6)
+        for (let j = 1; j < 4; j++) {
+          const u = j / 4,
+            t = p.t + (q.t - p.t) * u,
+            nx = p.nx + (q.nx - p.nx) * u,
+            nz = p.nz + (q.nz - p.nz) * u,
+            nl = Math.hypot(nx, nz);
+          meshRings.push({ x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, t, nx: nx / nl, nz: nz / nl, tx: nz / nl, tz: -nx / nl, F: cabF(t) });
+        }
+    });
     /* vòm giao ở ngã ba: ống bắt đầu trong vách hầm hải đăng (cách trục HW - 0.15), còn phần vòm (cao hơn WALL_H) kéo lùi vào
      * tới đúng giao tuyến với vòm hầm hải đăng: hai vòm cùng bán kính, cùng chân vòm, nên điểm vòm lệch ngang l gặp vòm kia ở
      * khoảng cách |l| tính từ trục hầm hải đăng (+6cm chồng mí). Thiếu hàng đỉnh này là khe hở trên đỉnh lỗ rẽ, nhìn xuyên lên
@@ -73,11 +90,22 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
         uv.push(-b / 2.2, per[i] / 2.2);
       });
     }
-    rings.forEach((p, k) => {
-      P.forEach(([l, h], i) => {
+    meshRings.forEach((p, k) => {
+      P.forEach(([l0, h0], i) => {
+        /* vòm giao ở lỗ rẽ Hòn Ngọc: phần vòm hầm này phía bên lỗ nằm trong lòng ống kia (lệch ngang m > |u|, u = quãng tính từ
+         * tâm lỗ) thu về đúng đường giao hai vòm (chồng mí 8–20 cm) — không thì vòm này che nửa trên miệng vòm kia */
+        let l = l0,
+          h = h0;
+        const u = Math.abs(p.t - CAB_T_HN),
+          ov = 0.08 + 0.12 * THREE.MathUtils.clamp((1.3 - u) / 0.4, 0, 1); // chồng mí: 20 cm quanh đỉnh, 8 cm ở chân vòm
+        if (l0 * HN_J.side > 0 && h0 >= WALL_H - 1e-4 && u < HW && Math.abs(l0) > u + ov) {
+          l = HN_J.side * (u + ov);
+          h = WALL_H + Math.sqrt(Math.max(0, HW * HW - l * l));
+        }
         const nl = h > WALL_H ? Math.cos(Math.atan2(h - WALL_H, l)) : Math.sign(l),
           nh = h > WALL_H ? Math.sin(Math.atan2(h - WALL_H, l)) : 0,
-          edge = Math.max(0, Math.min(1, p.t / 2.2, (tEnd - p.t) / 1.5)),
+          // phẳng quanh lỗ rẽ Hòn Ngọc (mép ống kia khít vách; biển chỉ hướng gắn phẳng hai bên lỗ)
+          edge = Math.max(0, Math.min(1, p.t / 2.2, (tEnd - p.t) / 1.5, (Math.abs(p.t - CAB_T_HN) - HW - 1.5) / 1.5)),
           o = Math.max(0, fbm(p.t * 0.45 + i * 0.37 + 41, i * 0.61 + p.t * 0.13) - 0.32) * 0.55 * (h < 0 ? 0.3 : 1) * edge,
           L = l + nl * o;
         pos.push(p.x + p.nx * L, p.F + CAB_J.sB * l * cabRollK(p.t) + h + nh * o, p.z + p.nz * L);
@@ -85,6 +113,8 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
       });
       // hàng 0 là hàng vòm giao ở ngã ba, ring k nằm ở hàng k + 1
       for (let i = 0; i < P.length - 1; i++) {
+        // lỗ rẽ hầm Hòn Ngọc: bỏ vách (dưới chân vòm) bên phía hầm đó, giữa hai vòng nằm trọn trong CAB_T_HN ± HW
+        if (k && meshRings[k - 1].t >= CAB_T_HN - HW - 0.05 && p.t <= CAB_T_HN + HW + 0.05 && P[i][0] * HN_J.side > 0 && P[i + 1][0] * HN_J.side > 0 && P[i][1] <= WALL_H + 1e-4 && P[i + 1][1] <= WALL_H + 1e-4) continue;
         const a = k * P.length + i,
           b = a + P.length;
         idx.push(a, b, a + 1, a + 1, b, b + 1);
@@ -98,11 +128,29 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
     const m = new THREE.Mesh(g, rockM);
     m.receiveShadow = true;
     group.add(m);
-    // vách va chạm hai bên (mỗi 1m) từ mép hầm nhánh hải đăng tới cửa vòm
+    // vách va chạm hai bên (mỗi 1m) từ mép hầm nhánh hải đăng tới cửa vòm; bên phía hầm Hòn Ngọc chừa lỗ rẽ
+    const hA = CAB_T_HN - HW + 0.05,
+      hB = CAB_T_HN + HW - 0.05,
+      lerp = (t) => {
+        const f = THREE.MathUtils.clamp(t / (CAB.L / CAB.n), 0, CAB.n),
+          i = Math.min(CAB.n - 1, Math.floor(f)),
+          u = f - i,
+          a = CP[i],
+          b = CP[i + 1];
+        return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, nx: a.nx, nz: a.nz, t, F: cabF(t) };
+      },
+      wall = (a, b, sd) => segs.push({ ax: a.x + a.nx * sd * HW, az: a.z + a.nz * sd * HW, bx: b.x + b.nx * sd * HW, bz: b.z + b.nz * sd * HW, r: 0.05, top: Math.max(a.F, b.F) + ARCH_TOP });
     for (let k = 2; k < rings.length; k += 2) {
       const a = rings[k - 2],
         b = rings[k];
-      for (const sd of [-1, 1]) segs.push({ ax: a.x + a.nx * sd * HW, az: a.z + a.nz * sd * HW, bx: b.x + b.nx * sd * HW, bz: b.z + b.nz * sd * HW, r: 0.05, top: Math.max(a.F, b.F) + ARCH_TOP });
+      for (const sd of [-1, 1]) {
+        if (sd == HN_J.side && b.t > hA && a.t < hB) {
+          if (a.t < hA) wall(a, lerp(hA), sd);
+          if (b.t > hB) wall(lerp(hB), b, sd);
+          continue;
+        }
+        wall(a, b, sd);
+      }
     }
     // lớp lót liền dưới sàn trong lòng núi (vữa tối): không hở khe
     group.add(new THREE.Mesh(underlay(rings.map((p) => ({ x: p.x, z: p.z, y: p.F - 0.1 - Math.abs(CAB_J.sB) * (HW + 0.05) * cabRollK(p.t), nx: p.nx, nz: p.nz }))), mortarM));
@@ -339,6 +387,13 @@ export function buildCableTunnel(group, { texSize, tunnelLight, profile, archRin
   for (let t = 6, i = 0; t < CAB_TP - 3; t += 10.5, i++) {
     const p = cabAt(t),
       sd = i % 2 ? -1 : 1;
+    lamps.push({ x: p.x + p.nx * sd * (HW - 0.32), y: cabF(t) + 2.35, z: p.z + p.nz * sd * (HW - 0.32), wx: p.nx * sd, wz: p.nz * sd });
+  }
+  // ngã ba hầm Hòn Ngọc: thêm một đèn trên vách đối diện lỗ rẽ
+  {
+    const t = HN_J_LAMP.t,
+      p = cabAt(t),
+      sd = HN_J_LAMP.sd;
     lamps.push({ x: p.x + p.nx * sd * (HW - 0.32), y: cabF(t) + 2.35, z: p.z + p.nz * sd * (HW - 0.32), wx: p.nx * sd, wz: p.nz * sd });
   }
   {

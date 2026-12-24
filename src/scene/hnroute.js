@@ -1,17 +1,19 @@
-/* Hầm đi bộ dưới đáy biển: đảo chính (cao nguyên ven bờ tây, cạnh đường mòn ra cầu gỗ) <-> Hòn Ngọc (sườn đồi ngay sau
- * chiếu nghỉ quán "Cà phê Hoàng Hôn", chỗ rẽ lối đá tới quán và tới các bungalow). Chỉ hình học (không dựng mesh).
+/* Hầm đi bộ dưới đáy biển: Hòn Ngọc (sườn đồi ngay sau chiếu nghỉ quán "Cà phê Hoàng Hôn", chỗ rẽ lối đá tới quán và tới các
+ * bungalow) <-> mạng hầm đảo chính (ngã ba trên vách hầm nhánh ga cáp treo, cableroute.js). Chỉ hình học (không dựng mesh).
  *
  * Tuyến (t tính từ miệng rãnh Hòn Ngọc, mẫu mỗi 0.5 m):
  *  - Hòn Ngọc: rãnh hở sàn phẳng (miệng ngang mặt đất) -> cửa vòm trong sườn đồi -> 4 m hành lang -> rẽ trái 90° (từ cửa
  *    không nhìn thấy đoạn dưới mực nước biển) -> cầu thang đá xuống dưới lòng đảo, uốn dần về đông bắc.
  *  - Dưới eo biển: sàn phẳng ở L, đỉnh vòm luôn nằm dưới đáy biển ≥ 3 m (kiểm tra: scripts/hntunnel-check.mjs).
- *  - Đảo chính: cầu thang lên dưới bờ / cao nguyên theo hướng đông, vòng chữ U (hai lần rẽ phải) -> cửa vòm hướng tây ->
- *    rãnh hở có cầu thang đá lên mặt đất (kiểu lối xuống ga ngầm), chiếu nghỉ, phiến đá dẫn ra đường mòn.
- * Rãnh hở không đổi lưới địa hình: hntunnel.js đặt hộp TERRAIN_HOLES (terrain.js) để bỏ vẽ mặt đất (cả bóng) trên lòng rãnh;
- * va chạm / sàn đi bộ trong rãnh do vùng đi bộ của hntunnel.js lo. */
+ *  - Đảo chính: cầu thang lên dưới bờ / cao nguyên theo hướng đông, rồi hầm nhánh nối (dốc ≤ 7.2 % + một đợt bậc ngắn) chạy
+ *    ngầm về đông nam, gặp vách tây hầm ga cáp treo vuông góc (ngã ba ở quãng CAB_T_HN của hầm đó). Không còn cửa riêng
+ *    trên mặt đất đảo chính: đi từ hầm chính / hải đăng / ga cáp treo vào.
+ * Rãnh hở Hòn Ngọc không đổi lưới địa hình: hntunnel.js đặt hộp TERRAIN_HOLES (terrain.js) để bỏ vẽ mặt đất (cả bóng) trên lòng
+ * rãnh; va chạm / sàn đi bộ trong rãnh do vùng đi bộ của hntunnel.js lo. */
 import * as THREE from 'three';
 import { hAt } from './terrain.js';
 import { CLEAR_CIRCLES } from './route.js';
+import { cabAt, cabF } from './cableroute.js';
 
 export const HN_HW = 1.6, // nửa bề rộng lòng hầm (như hầm chính)
   HN_WALL_H = 2.2,
@@ -22,9 +24,20 @@ export const HN_L = -10.6;
 /* ---- mốc ---- */
 const MOUTH_HN = { x: -155.5, z: 170.4 }, // miệng rãnh Hòn Ngọc (mặt đất), rãnh vào sườn đồi theo +x
   FAC_HN = { x: -146.6, z: 170.4 }, // mặt ngoài tường cửa vòm Hòn Ngọc
-  TOP_M = { x: 34.6, z: 50.0 }, // cuối chiếu nghỉ đỉnh cầu thang rãnh đảo chính
-  FAC_M = { x: 43.4, z: 50.0 }, // mặt ngoài tường cửa vòm đảo chính (cửa hướng tây)
-  STAIR_M = { x: 45.5, z: 36.0 }; // đầu đoạn thẳng hướng tây sau vòng chữ U (bắt đầu cầu thang xuống)
+  STAIR_M = { x: 45.5, z: 36.0 }; // đỉnh cầu thang đảo chính (đầu hầm nhánh nối)
+/** quãng t trên hầm ga cáp treo chỗ ngã ba (lỗ ở vách phía tây bắc của hầm đó; giữa hai đèn t = 111 và 121.5) */
+export const CAB_T_HN = 118;
+/** ngã ba: tâm trên trục hầm ga cáp treo; (dx, dz) hướng rẽ (đơn vị, từ trục hầm cáp sang hầm Hòn Ngọc) = side·n của hầm
+ *  cáp; F sàn hầm cáp ở tâm; sC dốc dọc hầm cáp (m/m theo chiều t của nó); (tx, tz) tiếp tuyến hầm cáp */
+export const HN_J = (() => {
+  const c = cabAt(CAB_T_HN),
+    side = (STAIR_M.x - c.x) * c.nx + (STAIR_M.z - c.z) * c.nz > 0 ? 1 : -1;
+  return { x: c.x, z: c.z, dx: c.nx * side, dz: c.nz * side, side, F: cabF(CAB_T_HN), sC: (cabF(CAB_T_HN + 1) - cabF(CAB_T_HN - 1)) / 2, tx: c.tx, tz: c.tz };
+})();
+const jAt = (d) => [HN_J.x + HN_J.dx * d, HN_J.z + HN_J.dz * d];
+/** đèn lồng của hầm cáp soi ngã ba: trên vách đối diện lỗ rẽ, lệch về phía hầm hải đăng (cạnh biển chỉ hướng) — cabletunnel.js
+ *  treo đèn, hntunnel.js đưa ánh sáng vào shader vật liệu hầm Hòn Ngọc */
+export const HN_J_LAMP = { t: CAB_T_HN - 2.2, sd: -HN_J.side };
 const CTRL = [
   [MOUTH_HN.x, MOUTH_HN.z],
   [FAC_HN.x, FAC_HN.z],
@@ -47,15 +60,14 @@ const CTRL = [
   [10, 36.2],
   [STAIR_M.x - 10, 36.0],
   [STAIR_M.x, 36.0],
-  // vòng chữ U: rẽ phải (nam, +z) rồi rẽ phải (tây)
-  [48.9, 36.9],
-  [50.9, 39.6],
-  [51.2, 43.0],
-  [50.8, 46.4],
-  [48.7, 49.2],
-  [46.6, 49.95],
-  [FAC_M.x, FAC_M.z],
-  [TOP_M.x, TOP_M.z],
+  // hầm nhánh nối: thẳng về đông dưới cao nguyên, uốn về đông nam, gặp vách hầm ga cáp treo vuông góc
+  [55.5, 36.4],
+  [65.5, 38.6],
+  jAt(20),
+  jAt(12),
+  jAt(6),
+  // đầu ống nằm trong lòng hầm cáp 0.15 m (cách trục HW - 0.15)
+  jAt(HN_HW - 0.15),
 ];
 
 export const HN = (() => {
@@ -96,7 +108,6 @@ export const HN = (() => {
     return p.t + (q.x - p.x) * p.tx + (q.z - p.z) * p.tz;
   };
   const tFacHN = tNear(FAC_HN),
-    tFacM = tNear(FAC_M),
     tStairM = tNear(STAIR_M);
   // hết khúc rẽ ở Hòn Ngọc: mẫu đầu tiên sau cửa có độ cong lớn rồi trở lại nhỏ
   let tBendHN = tFacHN;
@@ -111,7 +122,8 @@ export const HN = (() => {
       }
     }
   }
-  return { pts, L, n, tFacHN, tFacM, tStairM, tBendHN };
+  // tJ: mặt vách hầm ga cáp treo (cách trục hầm cáp HW); ống kết thúc ở L, 0.15 m trong lòng hầm cáp
+  return { pts, L, n, tFacHN, tStairM, tBendHN, tJ: L - 0.15 };
 })();
 const CP = HN.pts;
 /** mẫu gần quãng t nhất */
@@ -119,15 +131,9 @@ export const hnAt = (t) => CP[THREE.MathUtils.clamp(Math.round(t / (HN.L / HN.n)
 const kAt = (t) => hnAt(t).k;
 
 /* ---- mặt sàn: hàm bậc thang theo t ---- */
-/** sàn ở miệng rãnh Hòn Ngọc = mặt đất ở đó (rãnh sàn phẳng); sàn cửa vòm đảo chính (đáy rãnh, trên mực triều cao nhất) */
+/** sàn ở miệng rãnh Hòn Ngọc = mặt đất ở đó (rãnh sàn phẳng); sàn đỉnh cầu thang đảo chính (đầu hầm nhánh nối) */
 export const HN_PH = Math.round(hAt(MOUTH_HN.x, MOUTH_HN.z) * 100) / 100,
   HN_PM = 2.8;
-/** mặt đất ở đỉnh cầu thang rãnh đảo chính (chiếu nghỉ) */
-export const HN_GT = (() => {
-  let m = -99;
-  for (let u = -0.6; u <= 0.6; u += 0.3) for (const l of [-1.2, 0, 1.2]) m = Math.max(m, hAt(TOP_M.x + 1.2 + u, TOP_M.z + l));
-  return Math.round((m + 0.04) * 100) / 100;
-})();
 const TREAD = 0.3,
   FLIGHT = 16,
   LANDING = 1.5,
@@ -162,26 +168,50 @@ function stairsDown(tStart, dir, P, Lv) {
 }
 const SH = stairsDown(HN.tBendHN + 0.8, 1, HN_PH, HN_L),
   SM = stairsDown(HN.tStairM, -1, HN_PM, HN_L);
-/** cầu thang rãnh hở đảo chính: từ chiếu nghỉ sau cửa (1.4 m) lên tới mặt đất, bậc đều */
-const TR = (() => {
-  const tS = HN.tFacM + 1.4,
-    nS = Math.ceil((HN_GT - HN_PM) / 0.185 - 1e-6),
-    rise = (HN_GT - HN_PM) / nS,
-    tTop = tS + nS * TREAD;
-  return { tS, nS, rise, run: TREAD, tTop };
+/** Hầm nhánh nối (đỉnh cầu thang đảo chính -> ngã ba hầm ga cáp treo): phẳng 2 m, dốc đều ≤ 7.2 %, một đợt bậc ngắn
+ *  (bậc ≤ 0.18 m) ở đoạn thẳng giữa tuyến, dốc tiếp, phẳng 3 m sát ngã ba ở đúng sàn hầm cáp tại tâm ngã ba. */
+const LK = (() => {
+  const t0 = HN.tStairM + 2,
+    t1 = HN.tJ - 3,
+    dF = HN_J.F - HN_PM,
+    SMAX = 0.072,
+    RISE = 0.175;
+  let nF = 0;
+  while ((dF - nF * RISE) / (t1 - t0 - nF * TREAD) > SMAX) nF++;
+  const rise = RISE,
+    s = (dF - nF * rise) / (t1 - t0 - nF * TREAD);
+  // đợt bậc: quãng giữa đoạn dốc, dời tới chỗ đủ thẳng (bậc thẳng góc trục, không vặn)
+  const straight = (a) => {
+    for (let t = a - 0.6; t <= a + nF * TREAD + 0.6; t += 0.25) if (kAt(t) > K_MAX * 0.5) return false;
+    return true;
+  };
+  let tA = t0 + (t1 - t0 - nF * TREAD) * 0.4;
+  for (let d = 0; d < 24 && !straight(tA); d += 0.5) {
+    if (straight(tA - d)) tA -= d;
+    else if (straight(tA + d)) tA += d;
+  }
+  const tB = tA + nF * TREAD;
+  return { t0, t1, s, nF, rise, tA, tB, FA: HN_PM + s * (tA - t0) };
 })();
-export const HN_STAIRS = { hn: SH, main: SM, trench: TR };
+const LK_STEPS = Array.from({ length: LK.nF }, (_, k) => ({ t0: LK.tA + k * TREAD, t1: LK.tA + (k + 1) * TREAD, F: LK.FA + (k + 1) * LK.rise, k: k + 1 }));
+export const HN_STAIRS = { hn: SH, main: SM, link: { ...LK, steps: LK_STEPS } };
 /* bảng bậc: các khoảng [t0, t1) có cao độ riêng; ngoài các khoảng: phẳng theo vùng */
 const STEPS = [...SH.steps, ...SM.steps].sort((a, b) => a.t0 - b.t0);
 const T_HN_END = SH.steps[SH.steps.length - 1].t1, // hết cầu thang Hòn Ngọc (sàn = L)
   T_M_END = SM.steps[SM.steps.length - 1].t0; // chân cầu thang đảo chính (sàn = L từ đây về phía Hòn Ngọc)
+/** sàn hầm nhánh nối tại t (t ≥ tStairM) */
+function linkF(t) {
+  if (t <= LK.t0) return HN_PM;
+  if (t < LK.tA) return HN_PM + LK.s * (t - LK.t0);
+  if (t < LK.tB) return LK.FA + Math.min(LK.nF, Math.floor((t - LK.tA) / TREAD + 1e-6) + 1) * LK.rise;
+  if (t < LK.t1) return LK.FA + LK.nF * LK.rise + LK.s * (t - LK.tB);
+  return HN_J.F;
+}
+/** đoạn dốc (không bậc) của hầm nhánh nối: sàn lát nghiêng theo dốc */
+export const hnSlope = (t) => (t > LK.t0 && t < LK.t1 && (t < LK.tA || t >= LK.tB) ? LK.s : 0);
 /** Sàn (mặt bước) tại quãng t */
 export function hnF(t) {
-  if (t >= HN.tFacM) {
-    if (t < TR.tS) return HN_PM;
-    if (t < TR.tTop) return HN_PM + Math.min(TR.nS, Math.floor((t - TR.tS) / TR.run + 1e-6) + 1) * TR.rise;
-    return HN_GT;
-  }
+  if (t >= HN.tStairM) return linkF(t);
   // bậc trong hầm (tìm nhị phân)
   let lo = 0,
     hi = STEPS.length - 1;
@@ -220,16 +250,13 @@ export const hnFref = (t) => {
     u = f - i;
   return FREF[i] + ((FREF[Math.min(HN.n, i + 1)] ?? FREF[i]) - FREF[i]) * u;
 };
-/** đoạn có trần (giữa hai mặt ngoài tường cửa) */
-export const HN_TUBE = [HN.tFacHN, HN.tFacM];
+/** đoạn có trần: từ mặt ngoài tường cửa Hòn Ngọc tới hết ống (đầu ống trong lòng hầm ga cáp treo) */
+export const HN_TUBE = [HN.tFacHN, HN.L];
 /** quãng t sau khúc rẽ Hòn Ngọc: từ đây vào sâu là đoạn không nhìn thấy biển qua cửa nào -> ẩn mặt biển (đỡ một lượt vẽ
  *  phản chiếu, và mặt biển phẳng y≈0 không cắt ngang lòng cầu thang dưới mực nước) */
 export const HN_T_HIDE = HN.tBendHN + 0.3;
-/** cửa (giữa lỗ vòm, cao 2 m) cho culling trong lòng đất */
-export const HN_PORTALS = [
-  { ...hnAt(HN.tFacHN), y: HN_PH + 2, t: HN.tFacHN, out: -1 },
-  { ...hnAt(HN.tFacM), y: HN_PM + 2, t: HN.tFacM, out: 1 },
-];
+/** cửa ra ngoài trời (giữa lỗ vòm, cao 2 m) cho culling trong lòng đất — chỉ còn cửa Hòn Ngọc (đầu kia nối vào mạng hầm) */
+export const HN_PORTALS = [{ ...hnAt(HN.tFacHN), y: HN_PH + 2, t: HN.tFacHN, out: -1 }];
 
 /* ---- điểm gần nhất trên đường tâm (lưới 4 m) ---- */
 const GRID = new Map();
@@ -272,15 +299,7 @@ export const HN_LINK_HN = [
   { x: -157.0, z: 170.3 },
   { x: -158.2, z: 170.15 },
 ];
-/** đảo chính: từ chiếu nghỉ đỉnh rãnh ra đường mòn ra cầu gỗ (điểm (27.5, 44.2) trên đường mòn) */
-export const HN_LINK_M = [
-  { x: TOP_M.x - 0.4, z: TOP_M.z },
-  { x: 32.6, z: 48.6 },
-  { x: 30.6, z: 46.9 },
-  { x: 28.9, z: 45.4 },
-  { x: 27.6, z: 44.3 },
-];
 
-/* vùng để trống cây / cỏ / đá: rãnh hở, cửa, lối đá */
-for (const p of CP) if ((p.t < HN.tFacHN + 3 || p.t > HN.tFacM - 3) && Math.round(p.t * 2) % 2 == 0) CLEAR_CIRCLES.push({ x: p.x, z: p.z, r: HN_HW + 2.4 });
-for (const P of [HN_LINK_HN, HN_LINK_M]) for (const p of P) CLEAR_CIRCLES.push({ x: p.x, z: p.z, r: 1.6 });
+/* vùng để trống cây / cỏ / đá: rãnh hở, cửa, lối đá Hòn Ngọc */
+for (const p of CP) if (p.t < HN.tFacHN + 3 && Math.round(p.t * 2) % 2 == 0) CLEAR_CIRCLES.push({ x: p.x, z: p.z, r: HN_HW + 2.4 });
+for (const p of HN_LINK_HN) CLEAR_CIRCLES.push({ x: p.x, z: p.z, r: 1.6 });

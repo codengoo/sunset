@@ -68,7 +68,7 @@ export const LANDMARKS = [
   { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
   { x: exitAt(EXIT_TP).x, z: exitAt(EXIT_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ra suối' },
   { x: cabAt(CAB_TP).x, z: cabAt(CAB_TP).z, ic: 'building-tunnel', name: 'Cửa hầm ga cáp treo' },
-  { x: HN.pts[HN.n].x, z: HN.pts[HN.n].z, ic: 'building-tunnel', name: 'Lối xuống hầm dưới biển sang ' + ISLE_NAMES.sw },
+  { x: HN.pts[HN.n].x, z: HN.pts[HN.n].z, ic: 'building-tunnel', name: 'Ngã ba hầm sang ' + ISLE_NAMES.sw + ' (trong hầm ga cáp treo)', small: true },
   { x: HN.pts[0].x, z: HN.pts[0].z, ic: 'building-tunnel', name: 'Cửa hầm dưới biển (sang ' + ISLE_NAMES.main + ')', small: true },
   { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá vòm' },
   { x: BIG.B.x, z: BIG.B.z, ic: 'anchor', name: 'Bãi đáp ' + ISLE_NAMES.ne },
@@ -112,7 +112,7 @@ export function tunnelLines() {
     ],
     branchPath.pts.filter((p, i) => i % 4 == 0 || i == branchPath.pts.length - 1),
     EXIT.pts.filter((p) => p.t <= EXIT_TP),
-    HN.pts.filter((p, i) => p.t >= HN.tFacHN && p.t <= HN.tFacM && (i % 4 == 0 || i == HN.n)),
+    HN.pts.filter((p, i) => p.t >= HN.tFacHN && (i % 4 == 0 || i == HN.n)),
   ];
 }
 /** vẽ Hồ Núi Mây (mặt nước, suối chảy vào, bến gỗ) lên canvas đang ở toạ độ mét thế giới; k: hệ số nét */
@@ -523,14 +523,14 @@ function paint(hs, W, H) {
     c.stroke();
     c.lineCap = 'round';
   }
-  // hầm dưới biển sang Hòn Ngọc: hầm ngầm nét đứt, hai rãnh hở nét liền
+  // hầm dưới biển sang Hòn Ngọc (nối vào hầm ga cáp treo): hầm ngầm nét đứt, rãnh hở Hòn Ngọc nét liền
   {
-    const tun = HN.pts.filter((p) => p.t >= HN.tFacHN && p.t <= HN.tFacM);
+    const tun = HN.pts.filter((p) => p.t >= HN.tFacHN);
     poly(tun, 4);
     stroke('rgba(20,16,12,.55)', HN_HW * 2 + 0.6);
     poly(tun, 4);
     stroke('#f2e6c8', 1.3, [3.2, 2.4]);
-    for (const open of [HN.pts.filter((p) => p.t <= HN.tFacHN), HN.pts.filter((p) => p.t >= HN.tFacM)]) {
+    for (const open of [HN.pts.filter((p) => p.t <= HN.tFacHN)]) {
       poly(open, 2);
       stroke('rgba(40,30,20,.4)', HN_HW * 2 + 1.4);
       stroke('#d9d3c6', HN_HW * 2);
@@ -690,8 +690,8 @@ function placeAt(x, z, feet) {
   {
     const e = hnNear(x, z);
     if (e && Math.abs(e.lat) < HN_HW + 0.4 && Math.abs(e.along) < 0.6) {
-      if (e.t > HN.tFacHN && e.t < HN.tFacM && feet < g - 1.5) return feet < 0 ? 'Hầm dưới đáy biển' : 'Hầm sang ' + ISLE_NAMES.sw;
-      if (e.t <= HN.tFacHN || e.t >= HN.tFacM) return 'Lối vào hầm dưới biển';
+      if (e.t > HN.tFacHN && feet < g - 1.5) return feet < 0 ? 'Hầm dưới đáy biển' : 'Hầm sang ' + ISLE_NAMES.sw;
+      if (e.t <= HN.tFacHN) return 'Lối vào hầm dưới biển';
     }
   }
   for (const B of BRIDGES) {
