@@ -1048,7 +1048,8 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     drive: true, // xe chạy được (car.js bỏ qua khi kiểm tra vùng cấm)
     floor(x, z, f) {
       const y = surfaceY(x, z);
-      return y != null && f > y - 1.3 && f < y + 2.5 ? y : null;
+      // cầu / cầu cạn (không có gì đè lên): nhận cả dò từ trên cao; mặt đất: nhận dò từ trời (car.js settle dò từ y=50)
+      return y != null && f > y - 1.3 && (f < y + 2.5 || surfaceY.br || f > y + 40) ? y : null;
     },
     ceil: () => 1e9,
     surf(x, z, g) {
@@ -1058,6 +1059,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
   };
   function surfaceY(x, z) {
     surfaceY.grass = false;
+    surfaceY.br = false;
     const pads = padsNear(x, z);
     if (pads)
       for (const p of pads) {
@@ -1072,6 +1074,7 @@ export function addRoads(scene, { walker, level = 'mid' } = {}) {
     if (!q) return null;
     const X = xsOf(q.w, q.k);
     const l = q.l;
+    surfaceY.br = q.k == 'v' || q.k == 'b' || q.k == 'd';
     if (l > X.pl + X.wl + 0.02 || -l > X.pr + X.wr + 0.02) return null;
     if ((X.wl && l > X.pl) || (X.wr && -l > X.pr)) return q.y + KERB;
     return q.y;

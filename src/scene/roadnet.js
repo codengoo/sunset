@@ -115,7 +115,8 @@ export const PADS = [
 /** bãi đỗ: hình chữ nhật quay (tâm, hướng dài u, nửa dài / nửa rộng), cao độ mặt */
 export const PARKS = [
   { id: 'hn', name: 'Bãi đỗ Hòn Ngọc', x: -135.5, z: 120.2, y: 3.65, ang: Math.atan2(-1.4, -9.5), hl: 13, hw: 8, isle: 'sw', kind: 'k', bays: 8 },
-  { id: 'vh', name: 'Bãi đỗ Vọng Hải', x: 366, z: -515.5, y: 3.7, ang: Math.atan2(-1.5, 15), hl: 14, hw: 7.5, isle: 'ne', kind: 'g', bays: 8 },
+  // phía nam đường (phía bắc là TBA Vọng Hải của worker điện), cạnh ngắn phía bắc giáp mép đường
+  { id: 'vh', name: 'Bãi đỗ Vọng Hải', x: 372, z: -495, y: 3.75, ang: -Math.PI / 2, hl: 9.5, hw: 11, isle: 'ne', kind: 'k', bays: 8 },
 ];
 
 function build(d) {
@@ -193,6 +194,14 @@ for (const w of WAYS) {
     for (let j = i; j >= 0 && w.S[i] - w.S[j] <= 8; j--) (a += y0[j]), c++;
     for (let j = i + 1; j < n && w.S[j] - w.S[i] <= 8; j++) (a += y0[j]), c++;
     w.P[i].y = a / c;
+  }
+  // vuốt cao độ về cao độ nút giao (mặt nút phẳng): trong nút = cao độ nút, 25 m ngoài mép nút chuyển dần về cao độ tuyến
+  for (const pd of PADS) {
+    w.P.forEach((p) => {
+      const d = Math.hypot(p.x - pd.x, p.z - pd.z);
+      if (d < pd.r) p.y = pd.y;
+      else if (d < pd.r + 25) p.y = pd.y + (p.y - pd.y) * sm(pd.r, pd.r + 25, d);
+    });
   }
   // hướng + pháp tuyến (trái theo hướng đi, nhìn từ trên: n = (tz, -tx))
   for (let i = 0; i < n; i++) {
