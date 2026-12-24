@@ -150,3 +150,22 @@ mặt sàn tầng đỉnh — Concrete Floor Worn 001; dầm I công-xon, thanh 
 lan can thép, tay vịn cầu thang, khung kính, cột cờ — Metal 032; ván sàn đua — Weathered Planks; cửa gỗ + lót mái — Raw Plank Wall;
 kính cường lực sàn mũi (vết bẩn / độ nhám) — Surface Imperfections 003; mái — Roof Slates 02; vỏ đèn pha + hộp đèn hắt — Metal Plate 02;
 thớ vải cờ — Fabric 061; đường mòn lát đá nhánh tới tháp — Grey Stone Path. Cờ vẽ bằng canvas. Đèn hắt thân tháp ban đêm tô trong shader.
+
+Khu cắm trại ven hồ Núi Mây (src/scene/camp.js, campsite.js, src/audio/campfireSound.js; texture WebP 1024+512, ARM ghép từ AO/Roughness/Metalness cho ambientCG; model: scripts/model-assets.mjs):
+- Fabric 030 (vải bạt lều chữ A + 3 lều vòm, nhuộm màu theo từng lều) — ambientCG — https://ambientcg.com/view?id=Fabric030 — CC0 1.0
+- Fabric 039 (vải bố ghế xếp, túi ngủ, ba lô, bạt sàn lều) — ambientCG — https://ambientcg.com/view?id=Fabric039 — CC0 1.0
+- Fabric 066 (vải võng, sọc nhuộm theo đỉnh) — ambientCG — https://ambientcg.com/view?id=Fabric066 — CC0 1.0
+- Plastic 010 (thân + nắp thùng đá) — ambientCG — https://ambientcg.com/view?id=Plastic010 — CC0 1.0
+- Plastic 006 (nhựa đen: bếp ga, núm, đệm ngủ, ốp xe, dây đèn) — ambientCG — https://ambientcg.com/view?id=Plastic006 — CC0 1.0
+- Rubber 004 (lốp xe bán tải) — ambientCG — https://ambientcg.com/view?id=Rubber004 — CC0 1.0 (đã có, dùng chung với ô tô điện)
+- Model:
+  - Stone Fire Pit (vòng đá lửa trại) — Poly Haven — https://polyhaven.com/a/stone_fire_pit — CC0 1.0
+  - Lantern 01 (đèn bão trên bàn + trong lều) — Poly Haven — https://polyhaven.com/a/Lantern_01 — CC0 1.0
+  - Pot Enamel 01 (nồi men trên bếp ga) — Poly Haven — https://polyhaven.com/a/pot_enamel_01 — CC0 1.0
+  - Small LPG Tank (bình gas cạnh lều) — Poly Haven — https://polyhaven.com/a/small_lpg_tank — CC0 1.0
+  - Folding Wooden Stool (ghế gỗ xếp trên bến câu) — Poly Haven — https://polyhaven.com/a/folding_wooden_stool — CC0 1.0
+  - Modified Thermos (bình giữ nhiệt) — Poly Haven — https://polyhaven.com/a/modified_thermos — CC0 1.0
+  - Hatchet (rìu bổ củi) — Poly Haven — https://polyhaven.com/a/hatchet — CC0 1.0
+  - Dry Branches Medium 01 (đống củi khô) — Poly Haven — https://polyhaven.com/a/dry_branches_medium_01 — CC0 1.0
+- Dùng lại: Painted Metal 004 (sơn đỏ thân xe bán tải, phủ bóng), Metal 032 (khung nhôm ghế / bàn / cọc lều, mâm + cản xe), Metal 027 (bếp ga, giá cần câu), Rope 001 (dây căng lều, dây võng, dây câu), Raw Plank Wall (khung + cọc gỗ lều bạt), Bark Brown 02 (khúc gỗ ngồi, củi cháy), Old Wood Floor (mặt bàn nan gỗ, mặt cắt khúc gỗ), Weathered Planks (bến câu, cầu gỗ qua suối), Bark Willow 02 (cọc bến, cột dây đèn, lan can cầu), Wooden Crate 01, Metal Jerrycan, Tree Stump 01.
+- Tự làm: lều (bề mặt tham số có độ võng giữa cọc, cửa lưới, đường may), ghế xếp, bàn gấp, bếp ga mini, thùng đá, võng, dây đèn LED, cần câu + phao, xe bán tải (biên dạng đùn, hốc bánh, kính, lốp tiện tròn), ngọn lửa (shader nhiễu), tàn lửa + khói (hạt), than hồng (canvas), vệt ánh lửa trên mặt hồ, tiếng lửa tí tách (WebAudio). Poly Haven / ambientCG không có lều, ghế xếp du lịch, xe bán tải CC0 dạng thật.

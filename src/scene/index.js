@@ -13,6 +13,7 @@ import { addHut } from './hut.js';
 import { addBigSummit } from './bigsummit.js';
 import { grimeGroundAt, grimeStats, initGrime, updateGrime } from './groundgrime.js';
 import { addWatchtower } from './watchtower.js';
+import { addCamp } from './camp.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
@@ -127,6 +128,9 @@ export function createScene(stage, { onFrame } = {}) {
   const beach = addBeachSets(scene);
   // ô tô điện VinFast lái được (đỗ trên cầu đá, đầu phía đảo chính)
   const car = addCar(scene, { walker, dom: renderer.domElement, hud: stage });
+  // khu cắm trại ven hồ Núi Mây (lều, lửa trại, ghế, bàn, võng, đèn LED, bến câu, xe bán tải)
+  const camp = addCamp(scene);
+  walker.addStatic({ segs: camp.colliders.segs, circles: camp.colliders.circles, zones: camp.zones });
 
   /* Ánh sáng */
   const hemi = new THREE.HemisphereLight(0xbcd4ff, 0x3a3020, 0.35);
@@ -276,6 +280,7 @@ export function createScene(stage, { onFrame } = {}) {
     harbor.setNight(nightK);
     car.setNight(nightK);
     watchtower.setNight(nightK);
+    camp.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -516,6 +521,7 @@ export function createScene(stage, { onFrame } = {}) {
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));
       watchtower.update(dt / 1000, cam);
+      camp.update(WIND.value, cam, renderer.domElement.height);
       if (veg) veg.updateGrass(cam.position);
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
@@ -610,6 +616,7 @@ export function createScene(stage, { onFrame } = {}) {
       cable: cable.audio(cam),
       lake: lake.audio(cam.position),
       car: car.audio(),
+      camp: camp.audio,
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -675,6 +682,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.grimeAt = grimeGroundAt;
   debug.giants = giants;
   debug.watchtower = watchtower;
+  debug.camp = camp;
   debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);

@@ -17,6 +17,7 @@ import { CAB, CAB_LAND_V, CAB_TP, CAB_U_END, CAB_U_TOP, cabAt, cabNear, cabUV, c
 import { MTN, PEAK, TRAILS as MTN_TRAILS, trailQ } from './mtnpatch.js';
 import { HUT2, SIGNS } from './bigsummit.js';
 import { DOCK, INFLOW_PTS, LAKE, lakeQ, shoreR } from './lakesite.js';
+import { CAMP, campArea, drawCamp } from './campsite.js';
 import { GIANTS } from './giantsite.js';
 import { harborArea, paintHarbor, toW as harborW } from './harborsite.js';
 import { BEACH_C, BEACH_SETS } from './beachset.js';
@@ -67,6 +68,7 @@ export const LANDMARKS = [
   { x: TOWER.x, z: TOWER.z, ic: 'building-castle', name: TOWER.name },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
+  { x: CAMP.x, z: CAMP.z, ic: 'tent', name: CAMP.name },
   { x: DOCK.x + Math.cos(DOCK.dir) * DOCK.len, z: DOCK.z + Math.sin(DOCK.dir) * DOCK.len, ic: 'anchor', name: 'Bến thuyền hồ Núi Mây' },
   ...GIANTS.map((g) => ({ x: g.x, z: g.z, ic: 'tree', name: g.name })),
   { x: harborW(-6, -4)[0], z: harborW(-6, -4)[1], ic: 'ship', name: 'Bến cảng' },
@@ -118,6 +120,7 @@ export function drawLake(c, k = 1) {
   c.strokeStyle = '#a57a4e';
   c.lineWidth = DOCK.w * k;
   c.stroke();
+  drawCamp(c, k); // khu cắm trại ven hồ (campsite.js)
 }
 /** Đường vẽ đè lên bản đồ nhỏ mỗi khung (không phụ thuộc vùng ảnh nền): tuyến cáp treo 2 làn */
 export const LINES = [-1, 1].map((sd) => ({
@@ -538,6 +541,8 @@ function placeAt(x, z, feet) {
       if (Math.abs(lx) < 5.6 && Math.abs(lz) < 5.6) return TOWER.name;
     }
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
+    const ca = campArea(x, z);
+    if (ca) return ca;
     {
       const q = lakeQ(x, z),
         dx = x - DOCK.x,

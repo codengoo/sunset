@@ -18,6 +18,7 @@ import { ISLE_NAMES } from './islenames.js';
 import { COAST_LOOP, STATION_TRAIL, SUMMIT_TRAIL } from './mtntrails.js';
 import { LAKE_TRAIL, buildInflow, lakeCarve, lakeClear, lakeTint } from './lakesite.js';
 import { TOWER_TRAIL, towerClear, towerCut } from './towersite.js';
+import { CAMP_TRAIL, CAMP_TRAIL2, campClear, campFlat, campTint, fitCamp } from './campsite.js';
 
 const I = ISLETS.find((q) => q.id == 'mtn');
 const B = CC.B;
@@ -75,6 +76,7 @@ function padW(x, z) {
 /** mặt đất trước khi khoét đường mòn: tự nhiên + nền đỉnh + nền ga */
 export function baseH(x, z) {
   let h = towerCut(x, z, lakeCarve(x, z, natural(x, z), true)); // Hồ Núi Mây + suối chảy vào (lakesite.js); nền tháp canh cắt vào sườn (towersite.js)
+  h = campFlat(x, z, h); // nền khu cắm trại ven hồ (campsite.js)
   const dp = Math.hypot(x - PEAK.x, z - PEAK.z);
   if (dp < PEAK.r + 18) h += (PEAK.y - h) * (1 - ss(PEAK.r, PEAK.r + 18, dp));
   const w = padW(x, z);
@@ -109,12 +111,15 @@ function makeTrail(pts, closed, name) {
   });
   TRAILS.push({ pts: P, closed, len, name });
 }
+fitCamp((x, z) => lakeCarve(x, z, natural(x, z), true)); // mặt phẳng nền khu cắm trại (campsite.js)
 buildInflow((x, z) => lakeCarve(x, z, natural(x, z)));
 makeTrail(STATION_TRAIL, false, 'station');
 makeTrail(SUMMIT_TRAIL, false, 'summit');
 makeTrail(COAST_LOOP, true, 'coast');
 makeTrail(LAKE_TRAIL, false, 'lake');
 makeTrail(TOWER_TRAIL, false, 'tower');
+makeTrail(CAMP_TRAIL, false, 'camp');
+makeTrail(CAMP_TRAIL2, false, 'camp2');
 /* tra cứu: băm đoạn thẳng theo ô 8 m (mỗi đoạn ghi vào mọi ô trong tầm ảnh hưởng) */
 const TC = 8,
   TN = Math.ceil(MTN.size / TC),
@@ -270,6 +275,7 @@ function colorAt(x, z, h, slope) {
     if (k > 0) tmp.lerp(h < 2.2 ? cWet : cDirt, k * (h < 2.2 ? 0.35 : 0.85));
   }
   lakeTint(x, z, h, tmp);
+  campTint(x, z, tmp);
   return tmp;
 }
 
@@ -463,7 +469,7 @@ export function addMountainProps(scene, models, level = 'mid') {
       const [x, z] = at ? at(R) : [MTN.x0 + 30 + R.rng() * (MTN.size - 60), MTN.z0 + 30 + R.rng() * (MTN.size - 60)],
         h = mtnH(x, z);
       const sl = Math.abs(mtnH(x + 1, z) - h) + Math.abs(mtnH(x, z + 1) - h);
-      if (!test(h, sl, x, z) || padW(x, z) > 0.02 || lakeClear(x, z, 1.5) || towerClear(x, z, 1.5)) continue;
+      if (!test(h, sl, x, z) || padW(x, z) > 0.02 || lakeClear(x, z, 1.5) || towerClear(x, z, 1.5) || campClear(x, z, 1.5)) continue;
       const t = trailQ(x, z);
       if (t && t.d < 2.6) continue;
       if (Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.r + 0.8) continue;

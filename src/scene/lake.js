@@ -11,7 +11,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLEAR_FNS } from './route.js';
 import { mtnH, natural } from './mtnpatch.js';
-import { DOCK, INFLOW_PTS, LAKE, inflowQ, lakeCarve, lakeClear, lakeQ, shoreR } from './lakesite.js';
+import { DOCK, INFLOW_PTS, LAKE_DECKS, LAKE, inflowQ, lakeCarve, lakeClear, lakeQ, shoreR } from './lakesite.js';
 import { MOSSY, WEATHERED, instanced, loadModels, matte, pbr, pbrMat } from './props.js';
 import { waterNormals } from './water.js';
 import { WIND, fbm, windy } from './util.js';
@@ -19,6 +19,8 @@ import { mulberry32, rngKit } from './rng.js';
 import { addGrime } from './groundgrime.js';
 
 CLEAR_FNS.push(lakeClear);
+/** sàn của module khác trên mặt hồ (bến câu khu cắm trại): để trống lau sậy / súng / đá */
+const onDeck = (x, z, pad) => LAKE_DECKS.some((f) => f(x, z, pad));
 
 const ss = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -809,7 +811,7 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
       z = LAKE.z + Math.sin(a) * rr;
     const patch = fbm(Math.cos(a) * 2.2 + 4, Math.sin(a) * 2.2 - 1);
     if (patch < 0.47 || R.rng() > (patch - 0.47) * 4) continue;
-    if (onDock(x, z, 2.2) || Math.hypot(x - BOAT.x, z - BOAT.z) < 3.4) continue;
+    if (onDock(x, z, 2.2) || onDeck(x, z, 2.2) || Math.hypot(x - BOAT.x, z - BOAT.z) < 3.4) continue;
     const s = inflowQ(x, z, 3);
     if (s && s.d < 2.5) continue;
     const h = surfH(x, z);
@@ -841,7 +843,7 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
         cx = LAKE.x + Math.cos(a) * rr,
         cz = LAKE.z + Math.sin(a) * rr,
         d = LAKE.L - surfH(cx, cz);
-      if (d < 0.6 || d > 2.2 || onDock(cx, cz, 5) || Math.hypot(cx - BOAT.x, cz - BOAT.z) < 6) continue;
+      if (d < 0.6 || d > 2.2 || onDock(cx, cz, 5) || onDeck(cx, cz, 7) || Math.hypot(cx - BOAT.x, cz - BOAT.z) < 6) continue;
       made++;
       const n = R.i(30, 60),
         rad = R.r(2.5, 5.5);
@@ -919,7 +921,7 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
         rr = shoreR(a) + e,
         x = LAKE.x + Math.cos(a) * rr,
         z = LAKE.z + Math.sin(a) * rr;
-      if (onDock(x, z, 1.6) || Math.hypot(x - BOAT.x, z - BOAT.z) < 2.6) continue;
+      if (onDock(x, z, 1.6) || onDeck(x, z, 1.6) || Math.hypot(x - BOAT.x, z - BOAT.z) < 2.6) continue;
       if (fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3) < 0.48 && R2.rng() < 0.7) continue;
       const h = surfH(x, z),
         s = R2.r(0.25, 0.85) * (R2.rng() < 0.12 ? 1.8 : 1);
@@ -975,7 +977,7 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
     },
     ceil: () => 1e9,
     block(x, z) {
-      if (!near(x, z) || onDock(x, z, 0.05)) return false;
+      if (!near(x, z) || onDock(x, z, 0.05) || LAKE_DECKS.some((f) => f(x, z))) return false;
       const q = lakeQ(x, z);
       if (q.e > 0) return false;
       return LAKE.L - surfH(x, z) > WADE;

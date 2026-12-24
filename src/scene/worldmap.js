@@ -11,6 +11,7 @@ import { ISLE_NAMES, MAP, bakeMap, colorH, drawLake, worldH } from './mapdata.js
 import { CC } from './cablecar.js';
 import { PEAK, TRAILS as MTN_TRAILS } from './mtnpatch.js';
 import { TOWER } from './towersite.js';
+import { CAMP } from './campsite.js';
 
 export { ISLE_NAMES };
 
@@ -223,6 +224,12 @@ export async function worldMap({ px = 1600 } = {}) {
     text(ISLE_NAMES.main, u, v, 15, '#13222c', 700);
   }
   // tiêu đề, chú giải, thước tỷ lệ, hướng Bắc
+  // khu cắm trại ven hồ Núi Mây (hình vẽ qua drawLake -> drawCamp)
+  c.beginPath();
+  c.arc(X(CAMP.x), Z(CAMP.z), 3.5, 0, Math.PI * 2);
+  c.fillStyle = '#e0702a';
+  c.fill();
+  text(CAMP.name, X(CAMP.x) + 6, Z(CAMP.z) + 10, 11, '#13222c', 600, 'left');
   text('Bản đồ toàn cảnh các đảo', 24, 30, 26, '#0f1c24', 800, 'left');
   text('Hệ toạ độ cảnh: x (đông +), z (nam +), mét. Đồng mức 20 m, đậm mỗi 100 m.', 24, 58, 13, '#24343e', 500, 'left');
   {

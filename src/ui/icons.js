@@ -39,6 +39,7 @@ import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 import aerialLift from '@tabler/icons/outline/aerial-lift.svg?raw';
 import buildingPavilion from '@tabler/icons/outline/building-pavilion.svg?raw';
 import buildingCastle from '@tabler/icons/outline/building-castle.svg?raw';
+import tent from '@tabler/icons/outline/tent.svg?raw';
 import directions from '@tabler/icons/outline/directions.svg?raw';
 import map from '@tabler/icons/outline/map.svg?raw';
 import currentLocation from '@tabler/icons/outline/current-location.svg?raw';
@@ -90,6 +91,7 @@ const RAW = {
   'aerial-lift': aerialLift,
   'building-pavilion': buildingPavilion,
   'building-castle': buildingCastle,
+  tent,
   'directions': directions,
   'map': map,
   'current-location': currentLocation,

@@ -9,6 +9,7 @@
 import { createMillSound } from './millSound.js';
 import { createLakeSound } from './lakeSound.js';
 import { createCarSound } from './carSound.js';
+import { createCampfireSound } from './campfireSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -369,6 +370,8 @@ export function createSound() {
   const lakeSnd = createLakeSound(ctx, master, noise); // Hồ Núi Mây: ếch, côn trùng, suối nhỏ
   // ô tô điện khi đang lái
   const carSnd = createCarSound(ctx, master, noise);
+  // lửa trại khu cắm trại ven hồ Núi Mây
+  const fireSnd = createCampfireSound(ctx, master, noise);
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -500,6 +503,7 @@ export function createSound() {
       millSnd.update(s, s.mill);
     }
     if (s.lake) lakeSnd.update(s, s.lake);
+    if (s.camp) fireSnd.update(s, s.camp);
     if (s.cable) {
       const c = s.cable,
         nearSt = clamp(1 - c.station / 70, 0, 1),

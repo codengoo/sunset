@@ -71,6 +71,9 @@ export const LAKE_TRAIL = [
   [-1654, 1036.5],
 ];
 /** bến gỗ: gốc trên bờ tây, chìa vào hồ theo hướng đông */
+/** sàn đi trên mặt hồ do module khác dựng (bến câu khu cắm trại...): hàm (x, z, pad) -> true nếu trên sàn (nới pad m)
+ * — không chặn nước sâu dưới sàn, để trống lau sậy / súng / đá quanh sàn */
+export const LAKE_DECKS = [];
 export const DOCK = { x: -1652, z: 1036.5, dir: 0.05, len: 13, w: 1.7, y: LAKE.L + 0.55 };
 
 /* suối: lấy mẫu thành đoạn thẳng, độ cao lòng suối = mặt đất trơn dọc tuyến, chỉ được đi xuống (về phía hồ) */
