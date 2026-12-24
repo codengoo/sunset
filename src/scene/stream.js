@@ -39,6 +39,37 @@ export const MILL = (() => {
     wheel: { x: p.x, z: p.z, y: waterY(72) + 1.7 - 0.32, r: 1.7, w: 0.7 },
   };
 })();
+/* Khung nhà (dùng chung với nội thất mill.js): mặt sàn FY, cao tường WH, dày tường T, tâm cửa dX (mặt +z),
+ * hố bánh răng pit sát tường -x (trục guồng nằm dưới mặt sàn), cửa sổ tường -x win */
+{
+  const M = MILL,
+    x0 = M.x - M.w / 2,
+    x1 = M.x + M.w / 2,
+    z0 = M.z - M.l / 2,
+    z1 = M.z + M.l / 2;
+  let gmax = -99,
+    gmin = 99;
+  for (let x = x0; x <= x1; x += 0.5)
+    for (let z = z0; z <= z1; z += 0.5) {
+      gmax = Math.max(gmax, hAt(x, z));
+      gmin = Math.min(gmin, hAt(x, z));
+    }
+  const T = 0.4;
+  Object.assign(M, {
+    x0,
+    x1,
+    z0,
+    z1,
+    gmin,
+    FY: gmax + 0.3,
+    WH: 2.5,
+    T,
+    dX: M.x + 0.9,
+    fz: Math.sign(at(72).tz) || -1, // chiều dòng chảy dọc z tại guồng (guồng quay rotation.x = -fz·góc)
+    pit: { x0: x0 + T, x1: x0 + T + 0.7, z0: M.wheel.z - 1.42, z1: M.wheel.z + 1.42, y: M.wheel.y - 1.5 },
+    win: { z: z0 + T + 1.05, w: 0.9, y0: 1.0, y1: 1.9 },
+  });
+}
 
 /* ---- vật liệu nước suối ---- */
 function waterMat() {
@@ -486,29 +517,37 @@ export function addStream(scene, { level = 'mid' } = {}) {
 /* ---- Nhà guồng nước ---- */
 function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks }) {
   const M = MILL,
-    x0 = M.x - M.w / 2,
-    x1 = M.x + M.w / 2,
-    z0 = M.z - M.l / 2,
-    z1 = M.z + M.l / 2;
-  let gmax = -99;
-  for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) gmax = Math.max(gmax, hAt(x, z));
-  const FY = gmax + 0.3, // mặt sàn
-    WH = 2.5, // cao tường
+    { x0, x1, z0, z1, FY, WH, T, gmin, dX, pit: P, win: WN } = M,
     stone = [],
     wood = [],
     roofG = [];
-  // nền + tường đá (tường dày 0.4), chừa cửa ở mặt +z, cửa sổ ở mặt +x và -z
+  // nền + tường đá (tường dày 0.4), cửa ở mặt +z, cửa sổ ở mặt +x và -x; mặt nền thấp hơn sàn ván 5cm (sàn: mill.js)
   const box = (w, h, d, x, y, z, arr = stone) => {
     const b = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
     arr.push(b.toNonIndexed());
   };
-  let gmin = 99;
-  for (let x = x0; x <= x1; x += 0.5) for (let z = z0; z <= z1; z += 0.5) gmin = Math.min(gmin, hAt(x, z));
-  box(M.w + 0.3, FY - gmin + 0.4, M.l + 0.3, M.x, (FY + gmin - 0.4) / 2, M.z);
-  const T = 0.4,
-    yW = FY + WH / 2;
-  // tường -x (về phía suối) và +x
-  box(T, WH, M.l, x0 + T / 2, yW, M.z);
+  // khối nền chừa hố bánh răng (sát tường -x, trục guồng xuyên tường vào dưới sàn)
+  const bx0 = x0 - 0.15,
+    bx1 = x1 + 0.15,
+    bz0 = z0 - 0.15,
+    bz1 = z1 + 0.15,
+    fT = FY - 0.05,
+    slab = (ax, az, cx, cz, y0, y1) => box(cx - ax, y1 - y0, cz - az, (ax + cx) / 2, (y0 + y1) / 2, (az + cz) / 2);
+  slab(bx0, bz0, bx1, bz1, gmin - 0.4, P.y);
+  slab(bx0, bz0, bx1, P.z0, P.y, fT);
+  slab(bx0, P.z1, bx1, bz1, P.y, fT);
+  slab(bx0, P.z0, P.x0, P.z1, P.y, fT);
+  slab(P.x1, P.z0, bx1, P.z1, P.y, fT);
+  const yW = FY + WH / 2;
+  // tường -x (về phía suối) có cửa sổ nhìn ra guồng
+  {
+    const wz0 = WN.z - WN.w / 2,
+      wz1 = WN.z + WN.w / 2;
+    box(T, WH, wz0 - z0, x0 + T / 2, yW, (z0 + wz0) / 2);
+    box(T, WH, z1 - wz1, x0 + T / 2, yW, (wz1 + z1) / 2);
+    box(T, WN.y0, WN.w, x0 + T / 2, FY + WN.y0 / 2, WN.z);
+    box(T, WH - WN.y1, WN.w, x0 + T / 2, FY + (WH + WN.y1) / 2, WN.z);
+  }
   // tường +x có cửa sổ ở giữa
   box(T, WH, (M.l - 1) / 2, x1 - T / 2, yW, z0 + (M.l - 1) / 4);
   box(T, WH, (M.l - 1) / 2, x1 - T / 2, yW, z1 - (M.l - 1) / 4);
@@ -517,7 +556,6 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
   // tường -z
   box(M.w - 2 * T, WH, T, M.x, yW, z0 + T / 2);
   // tường +z có cửa (rộng 1, cao 1.9) lệch về +x
-  const dX = M.x + 0.9;
   box(dX - 0.5 - (x0 + T), WH, T, (x0 + T + dX - 0.5) / 2, yW, z1 - T / 2);
   box(x1 - T - (dX + 0.5), WH, T, (dX + 0.5 + x1 - T) / 2, yW, z1 - T / 2);
   box(1, WH - 1.95, T, dX, FY + 1.95 + (WH - 1.95) / 2, z1 - T / 2);
@@ -541,10 +579,23 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
   tb(0.25, 0.2, M.l + 0.2, x1 - 0.12, FY + WH + 0.1, M.z);
   tb(1.3, 0.16, 0.5, dX, FY + 1.98, z1 - T / 2);
   tb(0.5, 0.14, 1.3, x1 - T / 2, FY + 1.97, M.z);
-  // cửa ván (hơi hé)
-  for (let i = 0; i < 5; i++) tb(0.19, 1.9, 0.05, dX - 0.4 + i * 0.2, FY + 0.95, z1 - 0.12);
-  tb(0.95, 0.12, 0.06, dX, FY + 0.45, z1 - 0.08);
-  tb(0.95, 0.12, 0.06, dX, FY + 1.45, z1 - 0.08);
+  // cửa ván mở toang ra ngoài: bản lề ở mép +x, cánh quay ~100° áp về phía tường +x
+  {
+    const KD = rngKit(mulberry32(515)),
+      a = 1.75, // góc quay quanh trục đứng tại bản lề (mặt ngoài tường)
+      hx = dX + 0.5,
+      hz = z1 + 0.03,
+      leaf = [];
+    for (let i = 0; i < 5; i++) leaf.push(timberBox(0.19, 1.88, 0.05, KD).translate(-0.9 + i * 0.2, 0.95, 0));
+    leaf.push(timberBox(0.95, 0.12, 0.05, KD).translate(-0.5, 0.45, 0.05), timberBox(0.95, 0.12, 0.05, KD).translate(-0.5, 1.45, 0.05));
+    for (const g of leaf) wood.push(g.rotateY(a).translate(hx, FY, hz));
+    // va chạm cánh cửa (bên ngoài): điểm đầu cánh = xoay (-0.98, 0) quanh bản lề
+    segs.push({ ax: hx, az: hz, bx: hx - 0.98 * Math.cos(a), bz: hz + 0.98 * Math.sin(a), r: 0.06, top: FY + 1.9 });
+  }
+  // khung cửa sổ tường -x (nhìn ra guồng)
+  tb(0.5, 0.14, WN.w + 0.3, x0 + T / 2, FY + WN.y1 + 0.07, WN.z);
+  tb(0.5, 0.06, WN.w, x0 + T / 2, FY + WN.y0 + 0.03, WN.z);
+  tb(0.08, WN.y1 - WN.y0, 0.06, x0 + 0.05, FY + (WN.y0 + WN.y1) / 2, WN.z);
   // khung + chấn song cửa sổ
   tb(0.1, 1, 0.1, x1 - 0.05, FY + 1.4, M.z - 0.45);
   tb(0.1, 1, 0.1, x1 - 0.05, FY + 1.4, M.z + 0.45);
@@ -597,6 +648,8 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
   const top = FY + WH;
   segs.push({ ax: x0, az: z0, bx: x1, bz: z0, r: 0.2, top }, { ax: x0, az: z0, bx: x0, bz: z1, r: 0.2, top }, { ax: x1, az: z0, bx: x1, bz: z1, r: 0.2, top });
   segs.push({ ax: x0, az: z1, bx: dX - 0.5, bz: z1, r: 0.2, top }, { ax: dX + 0.5, az: z1, bx: x1, bz: z1, r: 0.2, top });
+  // ống khói đá chiếm góc trong (+x, -z)
+  segs.push({ ax: x1 - 0.55, az: z0 + 0.4, bx: x1 - 0.55, bz: z0 + 0.75, r: 0.35, top: top + 3 });
   decks.push({
     x0: x0 + 0.2,
     x1: x1 - 0.2,
@@ -663,8 +716,10 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
     rough: 0.6,
     env: 0.4,
   });
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, x0 - (W.x - 1.4) + 0.2, 8).rotateZ(Math.PI / 2), metal);
-  axle.position.set((x0 + W.x - 1.4) / 2, W.y, W.z);
+  // trục xuyên tường -x vào hố bánh răng dưới sàn (bánh răng lớn: mill.js)
+  const axEnd = P.x0 + 0.55,
+    axle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, axEnd - (W.x - 1.4), 8).rotateZ(Math.PI / 2), metal);
+  axle.position.set((axEnd + W.x - 1.4) / 2, W.y, W.z);
   axle.castShadow = true;
   group.add(axle);
   {

@@ -17,6 +17,7 @@ import { addProps, loadModels } from './props.js';
 import { DRESS_MODELS, addDressing } from './dressing.js';
 import { addTunnel } from './tunnel.js';
 import { addStream } from './stream.js';
+import { addMillInterior } from './mill.js';
 import { addBridges } from './bridges.js';
 import { addFlowers } from './flowers.js';
 import { TERRAIN_DETAIL } from './terrain.js';
@@ -73,6 +74,9 @@ export function createScene(stage, { onFrame } = {}) {
   walker.addStatic({ segs: tunnel.colliders.segs, zones: tunnel.zones });
   // suối + nhà guồng nước (dựng lại theo mức chất lượng cùng vật dựng thêm)
   let stream = addStream(scene, { level: 'mid' });
+  // trong nhà cối nước: máy phát điện, bảng điện, đèn (dựng lại cùng suối)
+  let mill = addMillInterior(scene, { level: 'mid' });
+  mill.castInto(stream.group);
   let bridges = addBridges(scene, { level: 'mid' });
   const { cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
@@ -250,6 +254,7 @@ export function createScene(stage, { onFrame } = {}) {
       dressing.group.traverse((o) => o.isInstancedMesh && o.dispose());
     }
     dressing = addDressing(scene, models, quality);
+    mill.setModels(models);
     // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
     scene.remove(tunnel.group);
     tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
@@ -263,7 +268,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -278,6 +283,10 @@ export function createScene(stage, { onFrame } = {}) {
       o.group.traverse((m) => m.isMesh && m.geometry.dispose());
     }
     stream = addStream(scene, { level: q });
+    mill.dispose();
+    mill = addMillInterior(scene, { level: q });
+    mill.castInto(stream.group);
+    if (models) mill.setModels(models);
     bridges = addBridges(scene, { level: q });
     bridges.setNight(nightK);
     applyColliders();
@@ -424,6 +433,7 @@ export function createScene(stage, { onFrame } = {}) {
       lighthouse.update(dt / 1000, lhNight);
       birds.update(WIND.value);
       stream.update(WIND.value);
+      mill.update(WIND.value, stream.wheelAngle, cam.position);
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
         envDirty = false;
         refreshEnv();
@@ -505,6 +515,7 @@ export function createScene(stage, { onFrame } = {}) {
       spring: stream.spring,
       wheel: stream.wheel,
       wheelA: stream.wheelAngle,
+      mill: mill.audio,
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */

@@ -6,6 +6,8 @@
  *  - đêm: dế/côn trùng; ngày: chim hót lác đác
  *  - tiếng click nhỏ cho nút/chip/thanh trượt */
 
+import { createMillSound } from './millSound.js';
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -360,6 +362,8 @@ export function createSound() {
     n.connect(f).connect(g).connect(wheelG);
     n.stop(t0 + 0.32);
   }
+  // máy phát trong nhà cối nước
+  const millSnd = createMillSound(ctx, master, noise);
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -439,6 +443,7 @@ export function createSound() {
       }
       lastPaddle = pad;
       lastCreak = cr;
+      millSnd.update(s, s.mill);
     }
     if (now > nextGull) {
       if (day > 0.2) gullCall(now + 0.05);

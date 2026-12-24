@@ -5,6 +5,7 @@ import { DIRT, LH, ROUTES, STONE, STREAM, SUMMIT, TUNNEL as T, pathDist, routeAt
 import { BRIDGES } from './bridges.js';
 import { BIG } from './bigbridge.js';
 import { MILL } from './stream.js';
+import { inMill } from './mill.js';
 import { PIER } from './props.js';
 import { branchNear, branchPath } from './tunnel.js';
 
@@ -231,6 +232,7 @@ export function areaAt(x, z, feet) {
   }
   if (x < PIER.x0 + 0.5 && x > PIER.x1 - PIER.plat && Math.abs(z - PIER.z) < PIER.plat / 2 + 0.5 && feet > g + 0.3) return 'Cầu tàu';
   if (dl < 14) return 'Hải đăng';
+  if (inMill(x, z, feet)) return 'Trong nhà máy phát điện';
   if (Math.hypot(x - MILL.x, z - MILL.z) < 10) return 'Cối xay nước';
   if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 13) return 'Đỉnh núi';
   if (x < -20 && isletsAt(x, z) > -0.5) {

@@ -75,3 +75,4 @@ Tự làm (không phải tài nguyên tải về):
 - Hải âu: lưới dựng bằng code (src/scene/birds.js) + atlas lông vẽ canvas, vỗ/lượn bằng shader. Không tìm được model hải âu rigged/animated CC0 hoặc giấy phép thoáng dùng được.
 - Nước suối: normal map sinh thủ công (dùng chung với biển), bọt theo độ dốc/đá, sương ở thác.
 - Đồng hồ đo trong nhà máy phát điện: dựng bằng code (Retro Multimeter của Poly Haven không nén meshopt được).
+- Nội thất nhà máy phát điện (src/scene/mill.js): bánh răng, máy phát, dây đai, cáp, bảng điện dựng bằng code, phủ texture CC0 ở trên (Old Wood Floor: sàn; Raw Plank Wall: xà, kèo, bánh răng gỗ, ván bảng điện; Weathered Planks: ván lót mái; Green Metal Rust: vỏ gang; Metal 035: cuộn dây đồng, đồng hồ; Rusty Metal 02: trục thép; Fabric 061: dây đai vải bố, vỏ cáp). Bàn, ê-tô, mỏ lết, búa, cưa, bóng đèn, thùng gỗ, can: model Poly Haven ở trên. Âm máy chạy: tổng hợp WebAudio (src/audio/millSound.js).
