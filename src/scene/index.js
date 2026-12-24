@@ -17,6 +17,7 @@ import { addBigSummit } from './bigsummit.js';
 import { grimeGroundAt, grimeStats, initGrime, updateGrime } from './groundgrime.js';
 import { addWatchtower } from './watchtower.js';
 import { addCamp } from './camp.js';
+import { addPagoda } from './pagoda.js';
 import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
@@ -125,6 +126,9 @@ export function createScene(stage, { onFrame } = {}) {
   // tháp canh trên sườn đông Đảo núi lớn (cầu thang trong thân tháp, sàn đua, đường mòn đá)
   const watchtower = addWatchtower(scene, { level: 'mid' });
   walker.addStatic({ segs: watchtower.colliders.segs, circles: watchtower.colliders.circles, zones: watchtower.zones });
+  // chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (cổng tam quan, bậc đá, sân, chính điện, tháp chuông: E thỉnh chuông)
+  const pagoda = addPagoda(scene, { hud: stage });
+  walker.addStatic({ segs: pagoda.colliders.segs, circles: pagoda.colliders.circles, zones: pagoda.zones });
   // chân tường bẩn / rêu (vá shader trong từng công trình) + dải đất sỏi, cỏ dại ôm chân tường (gộp 2 lượt vẽ)
   initGrime(scene);
   // cây cổ thụ khổng lồ (dựng một lần): thân, rễ trụ, cành rơi + mặt rễ leo được
@@ -304,6 +308,7 @@ export function createScene(stage, { onFrame } = {}) {
     ne.setNight(nightK);
     honNgoc.setSun(alt);
     boats.setNight(nightK);
+    pagoda.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -386,6 +391,7 @@ export function createScene(stage, { onFrame } = {}) {
     .then((M) => {
       models = M;
       barn.addModels(M);
+      pagoda.addModels(M);
       if (quality) buildProps();
       return true;
     })
@@ -553,6 +559,7 @@ export function createScene(stage, { onFrame } = {}) {
       watchtower.update(dt / 1000, cam);
       camp.update(WIND.value, cam, renderer.domElement.height);
       honNgoc.update(cam, dt / 1000);
+      pagoda.update(cam, mtn.near(cam.position, 1000), walker);
       if (veg) veg.updateGrass(cam.position);
       if (flowers) flowers.update(cam.position);
       water.material.uniforms.gCam.value.copy(cam.position);
@@ -655,6 +662,7 @@ export function createScene(stage, { onFrame } = {}) {
       wx: weather.audio(),
       cafe: honNgoc.audio(p),
       boat: boats.audio(cam),
+      pagoda: pagoda.audio(cam),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -733,6 +741,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.dive = dive;
   debug.ne = ne;
   debug.honNgoc = honNgoc;
+  debug.pagoda = pagoda;
   debug.camera = cam;
   debug.weather = weather;
   debug.tp = (x, z, y, tx, ty, tz) => {

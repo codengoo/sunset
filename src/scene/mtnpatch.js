@@ -167,7 +167,9 @@ export function trailQ(x, z) {
   _tq.d = best;
   return _tq;
 }
-/** độ cao cuối (trước khi lấy mẫu lưới): mặt đất + rãnh đường mòn */
+/** Sửa địa hình thêm từ module khác (san nền công trình): f(x, z, h) -> h mới; đăng ký lúc nạp module (trước khi dựng lưới) */
+export const MTN_MODS = [];
+/** độ cao cuối (trước khi lấy mẫu lưới): mặt đất + rãnh đường mòn + sửa thêm (MTN_MODS) */
 function detailH(x, z) {
   let h = baseH(x, z);
   const t = trailQ(x, z);
@@ -176,6 +178,7 @@ function detailH(x, z) {
       ty = t.y - 0.06 * (1 - ss(0, TW * 0.5, t.d));
     h += (ty - h) * w;
   }
+  for (const f of MTN_MODS) h = f(x, z, h);
   return h;
 }
 /* lưới độ cao mịn: tính dần khi cần (Float32, NaN = chưa tính) */

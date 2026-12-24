@@ -26,6 +26,7 @@ import { DIVE_SITES } from './divesite.js';
 import { NE_MARKS, drawNeMap, neArea } from './nesite.js';
 import { BUNGALOWS, CAFE, honNgocArea } from './honngocsite.js';
 import { BOAT_PIER } from './boatdata.js';
+import { PAGODA } from './pagoda.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -71,6 +72,8 @@ export const LANDMARKS = [
   { x: HUT2.x, z: HUT2.z, ic: 'building-pavilion', name: 'Chòi đỉnh ' + ISLE_NAMES.mtn },
   { x: TOWER.x, z: TOWER.z, ic: 'building-castle', name: TOWER.name },
   { x: BOAT_PIER.x0 + 6, z: BOAT_PIER.z, ic: 'sailboat', name: BOAT_PIER.name },
+  { x: PAGODA.x, z: PAGODA.z, ic: 'bell', name: PAGODA.name },
+  { x: PAGODA.gate.x, z: PAGODA.gate.z, ic: 'building-arch', name: 'Cổng tam quan', small: true },
   ...SIGNS.map((s) => ({ x: s.x, z: s.z, ic: 'directions', name: s.name, small: true })),
   { x: LAKE.x, z: LAKE.z, ic: 'ripple', name: LAKE.name },
   { x: CAMP.x, z: CAMP.z, ic: 'tent', name: CAMP.name },
@@ -336,6 +339,15 @@ export function bakeMtn(budget = 4) {
       poly([[-5.4, -5.4], [5.4, -5.4], [5.4, 5.4], [-5.4, 5.4]], '#9c9a92');
       poly([[3.4, -2.3], [8.4, -2.3], [9.4, -1.3], [9.4, 1.3], [8.4, 2.3], [3.4, 2.3]], '#8a7a66');
       poly([[-3.8, -3.8], [3.8, -3.8], [3.8, 3.8], [-3.8, 3.8]], '#c4b294');
+      // chùa Vân Sơn: sân trước cổng, bậc đá, sân, mái chính điện / tháp chuông / cổng
+      for (const r of PAGODA.plan) {
+        c.fillStyle = r.fill;
+        c.beginPath();
+        r.pts.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z)));
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
       done(cv);
     };
     setTimeout(slice, 0);
@@ -554,6 +566,8 @@ function placeAt(x, z, feet) {
       if (Math.abs(lx) < 4.1 && Math.abs(lz) < 4.1) return feet > TOWER.yG + 28 ? 'Đỉnh ' + TOWER.name : 'Trong ' + TOWER.name;
       if (lx > 3 && lx < 9.6 && Math.abs(lz) < 2.5 && feet > TOWER.yG + 25) return 'Sàn đua ' + TOWER.name;
       if (Math.abs(lx) < 5.6 && Math.abs(lz) < 5.6) return TOWER.name;
+      const w = PAGODA.where(x, z);
+      if (w) return { hall: 'Chính điện chùa Vân Sơn', yard: 'Sân chùa Vân Sơn', stair: 'Bậc đá lên chùa Vân Sơn', gate: 'Cổng tam quan chùa Vân Sơn' }[w];
     }
     if (Math.hypot(x - PEAK.x, z - PEAK.z) < 30) return 'Đỉnh núi';
     const ca = campArea(x, z);

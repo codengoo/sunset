@@ -14,6 +14,7 @@ import { createDiveSound } from './diveSound.js';
 import { createWeatherSound } from './weatherSound.js';
 import { createCafeSound } from './cafeSound.js';
 import { createBoatSound } from './boatSound.js';
+import { createPagodaSound } from './pagodaSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -389,6 +390,7 @@ export function createSound() {
   const cafeSnd = createCafeSound(ctx, master, noise);
   // thuyền du lịch: máy, nước rẽ, vỗ mạn, còi
   const boatSnd = createBoatSound(ctx, master, noise);
+  const pagodaSnd = createPagodaSound(ctx, master, noise); // chùa Vân Sơn: chuông đồng (E), chuông gió, mõ
   let lastPaddle = null,
     lastCreak = null,
     gurgleT = 0;
@@ -523,6 +525,7 @@ export function createSound() {
     if (s.lake) lakeSnd.update(s, s.lake);
     if (s.camp) fireSnd.update(s, s.camp);
     if (s.cafe) cafeSnd.update(s, s.cafe);
+    if (s.pagoda) pagodaSnd.update(s, s.pagoda);
     if (s.cable) {
       const c = s.cable,
         nearSt = clamp(1 - c.station / 70, 0, 1),

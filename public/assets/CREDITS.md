@@ -213,3 +213,19 @@ Thuyền du lịch + bến gỗ bờ đông Đảo núi lớn (src/scene/boats.j
   Bark Brown 02 (nẹp buồm), Weathered Planks (ván sàn bến)
 - Tự làm: thân tàu (mặt cắt siêu elip), boong, cabin, cầu thang, buồm, đèn hành trình dựng bằng code; cờ + bảng tên vẽ canvas;
   vệt sóng chữ V / bọt / nước tóe bằng shader; tiếng máy, nước, còi tổng hợp bằng WebAudio. Icon bản đồ (sailboat): Tabler Icons (MIT).
+
+Chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (src/scene/pagoda.js, pagodaparts.js, src/audio/pagodaSound.js — texture WebP 1024+512):
+- Ceramic Roof 01 (mái chính điện, ngói mũi rêu phong) — Rob Tuytel — https://polyhaven.com/a/ceramic_roof_01 — CC0 1.0
+- Roof Tiles (mái cổng tam quan, tháp chuông, mũ tường bao) — Stephan Seeliger — https://polyhaven.com/a/roof_tiles — CC0 1.0
+- Lacquered Cherry Wood (cột gỗ sơn son, bệ thờ, hương án, tấm hoành phi) — Jenelle van Heerden, Rico Cilliers — https://polyhaven.com/a/lacquered_cherry_wood — CC0 1.0
+- Rosewood Veneer 1 (xà, cửa bức bàn, song tiện, ván bưng, diềm mái, chày chuông) — Jenelle van Heerden — https://polyhaven.com/a/rosewood_veneer1 — CC0 1.0
+- Yellow Plaster (tường hồi, tường hậu chính điện) — Rob Tuytel — https://polyhaven.com/a/yellow_plaster — CC0 1.0
+- Worn Mossy Plasterwall (trụ biểu, tường bao cổng, bờ nóc, bờ dải, đầu đao, rồng chầu) — Amal Kumar — https://polyhaven.com/a/worn_mossy_plasterwall — CC0 1.0
+- Mossy Brick (lan can gạch, tường chắn nền sân, chân tường điện) — Amal Kumar — https://polyhaven.com/a/mossy_brick — CC0 1.0
+- Sandstone Blocks 05 (nền điện, nền tháp chuông, thành bậc, chân tảng, trụ lan can, cột đèn, bể nước, bồn cây, bệ lư hương) — Rob Tuytel — https://polyhaven.com/a/sandstone_blocks_05 — CC0 1.0
+- Red Sandstone Pavement (bậc đá, sân đá trước cổng) — Amal Kumar — https://polyhaven.com/a/red_sandstone_pavement — CC0 1.0
+- Terracotta Floor Tiles (sân lát gạch, nền trong điện) — Dimitrios Savva — https://polyhaven.com/a/terracotta_floor_tiles — CC0 1.0
+- Chinese Hackberry Bark (thân cây đại) — Charlotte Baglioni — https://polyhaven.com/a/chinese_hackberry_bark — CC0 1.0
+- Bark Platanus (thân cây bồ đề) — Dimitrios Savva — https://polyhaven.com/a/bark_platanus — CC0 1.0
+- Dùng lại: Old Wood Floor (mặt dưới mái), Metal 035 (chuông đồng, lư hương, tượng Phật thếp vàng, viền bệ thờ), Rock 07 + Namaqualand Boulder 02 (hòn non bộ)
+- Chuông, lư hương, tượng Phật toà sen, đèn lồng lụa, mái cong + đầu đao, cây đại / bồ đề: dựng bằng code; thẻ lá + hoa, chữ Hán hoành phi / câu đối vẽ canvas; tiếng chuông đồng, chuông gió, mõ tổng hợp bằng WebAudio. Icon bản đồ: Tabler Icons (MIT).
