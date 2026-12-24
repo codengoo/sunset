@@ -1,7 +1,7 @@
 /* Cầu đá vòm lớn nhiều nhịp: từ bãi tây nam đảo chính sang Đảo núi lớn (núi to trên chân trời phía hoàng hôn).
  * Thân cầu đá sa thạch (Large Sandstone Blocks 01), ~30 vòm cung thấp với trụ đá giữa biển có mũi rẽ nước,
  * vành vòm + lan can + gờ mái bằng đá khối cổ (Medieval Blocks 02), mặt đường nhựa (Asphalt 02) + vỉa hè lát đá,
- * đèn đường (Street Lamp 01) hai bên, ban đêm sáng ấm (quầng sáng giả trên mặt cầu, không thêm nguồn sáng thật).
+ * đèn đường cột gang có cần vươn ra, so le hai bên (bridgelamps.js): ban đêm ánh đèn hắt xuống mặt đường, vỉa hè, lan can.
  * Hai đầu có dốc dẫn thoải xuống bãi; đi bộ được (mặt sàn + lan can va chạm), đường mòn hai đầu (route.js), vẽ lên bản đồ nhỏ. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -9,7 +9,7 @@ import { BIG_A, CLEAR_RECTS, landPt } from './route.js';
 import { hAt } from './terrain.js';
 import { matte, pbrMat } from './props.js';
 import { stoneLook } from './paths.js';
-import { DRESS_SPOTS } from './dressing.js';
+import { addBridgeLamps } from './bridgelamps.js';
 
 /** Hình học cầu (mặt bằng + cao độ mặt cầu); s = khoảng cách dọc cầu tính từ đầu A (đảo chính) */
 export const BIG = (() => {
@@ -62,7 +62,6 @@ export const BIG = (() => {
         z = az + uz * s + nz * o,
         y = deckY(s) + 1.18;
       B.lamps.push({ x, y, z, s, sd });
-      DRESS_SPOTS.push({ id: 'street_lamp_01', x, y, z, rot: Math.atan2(ux, uz) + (sd > 0 ? 0 : Math.PI) });
     }
   }
   return B;
@@ -297,32 +296,8 @@ export function addBigBridge(scene, { level = 'mid' } = {}) {
   mk(walk, walkM);
   mk(road, roadM);
 
-  /* ban đêm: quả cầu sáng trong chao đèn + quầng sáng ấm trên mặt cầu */
-  const glowM = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
-  const glow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), glowM, B.lamps.length);
-  const poolU = { k: { value: 0 } };
-  const poolM = new THREE.ShaderMaterial({
-    uniforms: poolU,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-    vertexShader: 'varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform float k;varying vec2 vU;void main(){float d=length(vU);float a=pow(max(0.,1.-d),2.2)*k*.8;gl_FragColor=vec4(vec3(1.,.66,.33)*a,1.);}',
-  });
-  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), poolM, B.lamps.length);
-  const _m = new THREE.Matrix4();
-  B.lamps.forEach((p, i) => {
-    glow.setMatrixAt(i, _m.makeTranslation(p.x, p.y + 3.3, p.z));
-    // quầng sáng lệch vào giữa mặt cầu
-    const o = -p.sd * 1.6;
-    pool.setMatrixAt(i, _m.makeTranslation(p.x + B.uz * o, deckY(p.s) + 0.03, p.z - B.ux * o));
-  });
-  pool.frustumCulled = glow.frustumCulled = false;
-  pool.renderOrder = 2;
-  group.add(glow, pool);
+  /* đèn đường: cột gang + chụp đèn; ban đêm hắt sáng xuống mọi vật liệu của cầu (bridgelamps.js) */
+  const lamps = addBridgeLamps(group, B, { level, mats: [sandM, trimM, walkM, roadM] });
 
   // mặt sàn đi bộ
   decks.push({
@@ -340,10 +315,6 @@ export function addBigBridge(scene, { level = 'mid' } = {}) {
   return {
     group,
     colliders: { circles: [], segs, decks },
-    setNight(k) {
-      glowM.color.setRGB(1, 0.72, 0.4).multiplyScalar(0.15 + k * 12);
-      poolU.k.value = k;
-      pool.visible = k > 0.01;
-    },
+    setNight: lamps.setNight,
   };
 }

@@ -44,7 +44,7 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 - Medieval Blocks 02 (lan can cầu đá, cửa vòm hầm ra suối) — Rob Tuytel — https://polyhaven.com/a/medieval_blocks_02 — CC0 1.0
 - Asphalt 02 (mặt cầu lớn) — Rob Tuytel — https://polyhaven.com/a/asphalt_02 — CC0 1.0
 - Old Wood Floor (sàn, xà nhà máy phát điện) — Guillaume Monsergent — https://polyhaven.com/a/old_wood_floor — CC0 1.0
-- Green Metal Rust (vỏ gang máy phát) — Rob Tuytel — https://polyhaven.com/a/green_metal_rust — CC0 1.0
+- Green Metal Rust (vỏ gang máy phát; cột + cần đèn gang sơn xanh rêu cầu đá vòm, src/scene/bridgelamps.js) — Rob Tuytel — https://polyhaven.com/a/green_metal_rust — CC0 1.0
 - Weathered Plank Siding (vách nhà kho) — Dimitrios Savva — https://polyhaven.com/a/weathered_plank_siding — CC0 1.0
 - Rusty Corrugated Iron (mái tôn gỉ nhà kho) — Charlotte Baglioni — https://polyhaven.com/a/rusty_corrugated_iron — CC0 1.0
 - Wood Floor Worn (sàn nhà kho) — Dimitrios Savva — https://polyhaven.com/a/wood_floor_worn — CC0 1.0
@@ -54,7 +54,7 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 - Model:
   - Sand Rocks Small 01 (cuội trên cát) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/sand_rocks_small_01 — CC0 1.0
   - Lambis Shell (vỏ ốc trên cát) — Kuutti Siitonen — https://polyhaven.com/a/lambis_shell — CC0 1.0
-  - Street Lamp 01 (đèn cầu lớn) — Josh Dean — https://polyhaven.com/a/street_lamp_01 — CC0 1.0
+  - Street Lamp 01 (chụp đèn kính + bóng đèn của đèn đường cầu đá vòm; cột + cần dựng bằng code, src/scene/bridgelamps.js) — Josh Dean — https://polyhaven.com/a/street_lamp_01 — CC0 1.0
   - Lightbulb 01 (bóng đèn nhà máy) — Josh Dean — https://polyhaven.com/a/lightbulb_01 — CC0 1.0
   - Wooden Table 01 — Ethan Place — https://polyhaven.com/a/WoodenTable_01 — CC0 1.0
   - Bench Vice 01 — Yann Kervran, Antanas Kep — https://polyhaven.com/a/bench_vice_01 — CC0 1.0

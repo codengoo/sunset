@@ -1,6 +1,6 @@
 /* Vật trang trí dùng model CC0 (Poly Haven), dựng lại theo mức chất lượng cùng addProps:
  * - bãi biển: cụm đá cuội nhỏ (Sand Rocks Small 01) + vỏ ốc (Lambis Shell) rải trên cát
- * - các khu khác (cầu lớn, nhà cối xay, nhà kho) thêm đồ qua DRESS_SPOTS do các module đó khai báo */
+ * - các khu khác (nhà cối xay, nhà kho) thêm đồ qua DRESS_SPOTS do các module đó khai báo */
 import * as THREE from 'three';
 import { ISLETS, hAt } from './terrain.js';
 import { IC } from './terrain.js';
@@ -13,7 +13,6 @@ export const DRESS_SPOTS = [];
 export const DRESS_MODELS = [
   'sand_rocks_small_01',
   'lambis_shell',
-  'street_lamp_01',
   'WoodenTable_01',
   'bench_vice_01',
   'adjustable_wrench',
