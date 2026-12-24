@@ -119,7 +119,14 @@ export function createOrbitPan({ cam, ctl, dom, scene }) {
     }
     off.copy(cam.position).sub(ctl.target);
     sph.setFromVector3(off);
+    const azT = pose.az ?? az ?? sph.theta;
+    // tâm nhìn: giữa thân đảo (nửa độ cao), lệch nhẹ về phía máy quay để cả đảo nằm giữa phần khung hình còn thấy (trên thanh điều khiển)
     const tgt = pose.tgt ? pose.tgt.clone() : new THREE.Vector3(tx, Math.max(0, groundH(tx, tz)) * 0.45 + 2, tz);
+    if (!pose.tgt && id != 'all') {
+      const I = ORBIT_ISLES.find((q) => q.id == id);
+      tgt.x += Math.sin(azT) * I.r * 0.3;
+      tgt.z += Math.cos(azT) * I.r * 0.3;
+    }
     const p0 = ctl.target.clone(),
       L = Math.hypot(tgt.x - p0.x, tgt.z - p0.z);
     fly = {
@@ -134,7 +141,7 @@ export function createOrbitPan({ cam, ctl, dom, scene }) {
       pol0: sph.phi,
       pol1: pose.polar ?? polar,
       az0: sph.theta,
-      az1: pose.az ?? az ?? sph.theta,
+      az1: azT,
     };
     // quay ngắn nhất
     let da = fly.az1 - fly.az0;
@@ -194,14 +201,19 @@ export function createOrbitPan({ cam, ctl, dom, scene }) {
       T.z = cz;
     }
     // 2) tâm nhìn bám độ cao địa hình khi trượt ngang (đứng yên thì giữ nguyên độ cao người dùng đang nhìn)
-    const g = Math.max(0, groundH(T.x, T.z)),
+    const dT = P.distanceTo(T),
+      g = Math.max(0, groundH(T.x, T.z)),
+      // nhìn xa: tâm ở lưng chừng thân đảo (khung hình cân); gần: sát mặt đất
+      gF = g * THREE.MathUtils.clamp(1 - (dT - 150) / 400, 0.45, 1),
       moved = Math.hypot(T.x - prevT.x, T.z - prevT.z);
     let ty = T.y;
     if (moved > 0.02 && moved < 400 && !auto && !hold && !sync) {
       const a = 1 - Math.pow(0.0025, dt); // ~0.4 s
-      ty += (g + 2 - ty) * a;
+      ty += (gF + 2 - ty) * a;
     }
-    ty = Math.max(ty, g + 0.3);
+    // không để tâm chìm trong đất khi nhìn gần (xa thì tâm trong lòng núi không sao: máy quay vẫn ở ngoài)
+    if (dT < 60) ty = Math.max(ty, g + 0.3);
+    else if (dT < 350 && ty < g + 0.3) ty += (g + 0.3 - ty) * (1 - Math.pow(0.02, dt));
     if (ty != T.y) {
       P.y += ty - T.y;
       T.y = ty;
