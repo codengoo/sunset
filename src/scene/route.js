@@ -273,6 +273,31 @@ const DEFS = [
       [8, -76],
     ],
   },
+  // cầu đá vòm lớn sang đảo lớn tây bắc: bậc đá từ vòng thấp xuống đầu cầu (đảo chính) + đường đất nối hai đầu cầu trên đảo
+  {
+    type: STONE,
+    width: 2.0,
+    cut: 0.16,
+    pts: [
+      [87, -94.2],
+      [91.5, -99.5],
+      [89, -104.5],
+      [84, -107.6],
+      [80.4, -109.9],
+    ],
+  },
+  {
+    type: DIRT,
+    width: 1.5,
+    cut: 0.15,
+    pts: [
+      [-130.2, -171.6],
+      [-133.6, -166.5],
+      [-135.4, -160.5],
+      [-134.4, -155.6],
+      [-132.6, -152.6],
+    ],
+  },
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
 ];
 
@@ -298,10 +323,10 @@ export const ROUTES = DEFS.map((d) => {
 export const STREAM_R = ROUTES.find((r) => r.type == STREAM);
 
 /* ---- Trường khoảng cách (ô 0.5m) phủ cả đảo: khoảng cách + tuyến gần nhất + mẫu gần nhất ---- */
-const X0 = -110,
+const X0 = -150,
   Z0 = -260,
   CELL = 0.5,
-  NX = 1040,
+  NX = 1120,
   NZ = 1040,
   RAD = 7;
 const DIST = new Float32Array(NX * NZ).fill(99);

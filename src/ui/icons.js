@@ -32,6 +32,10 @@ import anchor from '@tabler/icons/outline/anchor.svg?raw';
 import plus from '@tabler/icons/outline/plus.svg?raw';
 import minus from '@tabler/icons/outline/minus.svg?raw';
 import navigationNorth from '@tabler/icons/outline/navigation-north.svg?raw';
+import buildingBridge from '@tabler/icons/outline/building-bridge-2.svg?raw';
+import buildingWarehouse from '@tabler/icons/outline/building-warehouse.svg?raw';
+import bolt from '@tabler/icons/outline/bolt.svg?raw';
+import doorExit from '@tabler/icons/outline/door-exit.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -67,6 +71,10 @@ const RAW = {
   'plus': plus,
   'minus': minus,
   'navigation-north': navigationNorth,
+  'building-bridge-2': buildingBridge,
+  'building-warehouse': buildingWarehouse,
+  'bolt': bolt,
+  'door-exit': doorExit,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

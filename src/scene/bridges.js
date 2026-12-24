@@ -7,6 +7,7 @@ import { CLEAR_CIRCLES } from './route.js';
 import { ISLETS, hAt } from './terrain.js';
 import { WEATHERED, matte, pbrMat, timberBox } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
+import { addBigBridge } from './bigbridge.js';
 
 /** Tìm hai đầu cầu: từ đầu đường mòn (sx,sz) hướng về tâm đảo I */
 function span(sx, sz, I) {
@@ -170,8 +171,14 @@ export function addBridges(scene, { level = 'mid' } = {}) {
       surf: 'wood',
     });
   }
+  // cầu đá vòm lớn sang đảo lớn tây bắc
+  const big = addBigBridge(scene, { level });
+  scene.remove(big.group);
+  group.add(big.group);
+  segs.push(...big.colliders.segs);
+  decks.push(...big.colliders.decks);
   scene.add(group);
-  return { group, colliders: { circles: [], segs, decks } };
+  return { group, colliders: { circles: [], segs, decks }, setNight: big.setNight };
 }
 
 /** UV theo mét cho cọc tròn (u quanh thân, v dọc thân) */

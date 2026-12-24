@@ -3,6 +3,7 @@
 import { ISLETS, hAt, isletsAt } from './terrain.js';
 import { DIRT, LH, ROUTES, STONE, STREAM, SUMMIT, TUNNEL as T, pathDist, routeAt } from './route.js';
 import { BRIDGES } from './bridges.js';
+import { BIG } from './bigbridge.js';
 import { MILL } from './stream.js';
 import { PIER } from './props.js';
 import { branchNear, branchPath } from './tunnel.js';
@@ -20,6 +21,7 @@ export const LANDMARKS = [
   { x: PIER.x1, z: PIER.z, ic: 'anchor', name: 'Cầu tàu' },
   { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
   { x: SUMMIT.x + T.s0, z: SUMMIT.z, ic: 'building-tunnel', name: 'Lối xuống hầm (đỉnh)' },
+  { x: (BIG.A.x + BIG.B.x) / 2, z: (BIG.A.z + BIG.B.z) / 2, ic: 'building-bridge-2', name: 'Cầu đá lớn' },
 ];
 
 /** Màu theo độ cao (biển xanh theo độ sâu, cát, cỏ, rừng, đá) */
@@ -175,6 +177,19 @@ function paint(hs, W, H) {
     stroke('rgba(30,20,12,.6)', 3.6);
     stroke('#a57a4e', 2.6);
   }
+  // cầu đá vòm lớn: thân đá + mặt đường + đèn
+  line(BIG.A.x, BIG.A.z, BIG.B.x, BIG.B.z);
+  stroke('rgba(40,30,20,.55)', BIG.BW + 1.2);
+  stroke('#cdbb98', BIG.BW);
+  line(BIG.A.x, BIG.A.z, BIG.B.x, BIG.B.z);
+  stroke('#6f6a66', BIG.HW * 2 - 1.9);
+  c.setLineDash([]);
+  c.fillStyle = '#f3d79a';
+  for (const p of BIG.lamps) {
+    c.beginPath();
+    c.arc(p.x, p.z, 0.55, 0, Math.PI * 2);
+    c.fill();
+  }
   // cầu tàu
   line(PIER.x0, PIER.z, PIER.x1, PIER.z);
   stroke('rgba(30,20,12,.6)', PIER.w + 0.9);
@@ -208,6 +223,11 @@ export function areaAt(x, z, feet) {
     const t = (x - B.A.x) * B.ux + (z - B.A.z) * B.uz,
       l = Math.abs((x - B.A.x) * B.uz - (z - B.A.z) * B.ux);
     if (t > 0 && t < B.L && l < 2 && feet > g + 0.3) return 'Trên cầu';
+  }
+  {
+    const t = (x - BIG.A.x) * BIG.ux + (z - BIG.A.z) * BIG.uz,
+      l = Math.abs((x - BIG.A.x) * BIG.uz - (z - BIG.A.z) * BIG.ux);
+    if (t > 0 && t < BIG.L && l < BIG.HW + 0.6 && feet > g + 0.3) return 'Cầu đá lớn';
   }
   if (x < PIER.x0 + 0.5 && x > PIER.x1 - PIER.plat && Math.abs(z - PIER.z) < PIER.plat / 2 + 0.5 && feet > g + 0.3) return 'Cầu tàu';
   if (dl < 14) return 'Hải đăng';

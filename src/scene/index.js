@@ -223,6 +223,7 @@ export function createScene(stage, { onFrame } = {}) {
     paths.setNight(1 - ss(alt, -6, 1));
     tunnel.setNight(1 - ss(alt, -6, 1));
     nightK = 1 - ss(alt, -6, 1);
+    bridges.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -278,6 +279,7 @@ export function createScene(stage, { onFrame } = {}) {
     }
     stream = addStream(scene, { level: q });
     bridges = addBridges(scene, { level: q });
+    bridges.setNight(nightK);
     applyColliders();
   }
   // cụm cỏ 3D CC0 (Vừa / Cao): cỏ tự thêm vào khi nạp xong

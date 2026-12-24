@@ -222,20 +222,20 @@ export function addSurf(scene) {
       depthWrite: false,
       fog: false,
       /* pha sóng ph = d·k + t·ω: theo thời gian vạch có pha cố định chạy về phía độ sâu nhỏ -> sóng lan VÀO bờ.
-       * Dựng đỉnh ở chỗ nông, vỡ thành vạch bọt (0.3–2.5m nước), bọt ren phía sau, nước tràn lên cát rồi rút cùng nhịp */
+       * Dựng đỉnh ở chỗ nông, vỡ thành vạch bọt (0.1–1.5m nước, như sóng cao ~0.6m), bọt ren phía sau, nước tràn lên cát rồi rút cùng nhịp */
       vertexShader: `uniform sampler2D hMap;uniform vec3 org;uniform float span,uTime;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
  float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).r*12.-8.;vDepth=-h;
   float f=fract(wph(w.xz,vDepth)/6.2832);
-  float crest=pow(f,5.)*smoothstep(.2,1.,vDepth)*(1.-smoothstep(1.6,3.2,vDepth));
+  float crest=pow(f,5.)*smoothstep(.1,.7,vDepth)*(1.-smoothstep(1.1,1.9,vDepth));
   w.y=.05+crest*.38;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `uniform float uTime;uniform vec3 col;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
  float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
- void main(){float d=vDepth;if(d<-1.3||d>3.4)discard;
+ void main(){float d=vDepth;if(d<-1.3||d>1.7)discard;
   float n=fb(vW.xz*.45+uTime*.04),n2=fb(vW.xz*1.9-uTime*.07),lace=smoothstep(.35,.62,n*.65+n2*.5);
   float f=fract(wph(vW.xz,d)/6.2832);
-  float brk=smoothstep(.86,.97,f)*smoothstep(1.,.95,f)*smoothstep(.3,1.,d)*(1.-smoothstep(1.8,3.2,d));
-  float wash=smoothstep(.0,.06,f)*smoothstep(.45,.0,f)*smoothstep(2.4,.2,d)*smoothstep(-.3,.2,d);
+  float brk=smoothstep(.86,.97,f)*smoothstep(1.,.95,f)*smoothstep(.12,.6,d)*(1.-smoothstep(.9,1.5,d));
+  float wash=smoothstep(.0,.06,f)*smoothstep(.45,.0,f)*smoothstep(1.3,.15,d)*smoothstep(-.3,.2,d);
   float sw=fract(wph(vW.xz,0.)/6.2832),reach=.9*pow(1.-sw,1.6)*(.75+.5*n);
   float e=-d,run=smoothstep(reach,reach-.12,e)*smoothstep(-.35,.05,e);
   float front=smoothstep(.16,0.,abs(e-reach))*step(-.2,e)*(1.-sw*.6);
