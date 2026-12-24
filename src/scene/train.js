@@ -731,21 +731,32 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
     cooldown = 1.5;
   }
   function tryBoard(cam, E) {
-    if (!S.st || S.doors < 0.95) return false;
+    if (!S.st || S.doors < 0.6) return false;
     const w = worldToTrain(cam.position.x, cam.position.y - EYE, cam.position.z);
     if (!w) return false;
     const c = pax.cars[w.i];
     // chân gần mặt sàn toa (từ sân ga bước lên 0.15 m)
     if (Math.abs(w.ly - FL) > 0.7) return false;
+    const st = STN.find((q) => q.id == S.st),
+      sdz = -c.dir * st.side,
+      out = w.lz * sdz;
+    if (out < HW - 0.1) return false;
+    // E: cửa gần nhất trong 6 m (đo từ mép khung cửa trên sân ga); không E: bước thẳng qua khung cửa
+    let bestD = 1e9,
+      bestX = 0;
     for (const dx of c.C.doors) {
-      if (Math.abs(w.lx - dx) > c.C.DW / 2 + (E ? 1.2 : -0.1)) continue;
-      const st = STN.find((q) => q.id == S.st),
-        sdz = -c.dir * st.side;
-      const out = w.lz * sdz;
-      if (out > HW - 0.1 && out < HW + (E ? 2.4 : 0.55)) {
+      const dl = Math.max(0, Math.abs(w.lx - dx) - c.C.DW / 2),
+        dn = Math.max(0, out - HW),
+        dd = Math.hypot(dl, dn);
+      if (dd < bestD) (bestD = dd), (bestX = dx);
+      if (!E && Math.abs(w.lx - dx) < c.C.DW / 2 - 0.1 && out < HW + 0.55) {
         board(w.i, clamp(w.lx, dx - 0.4, dx + 0.4), sdz);
         return true;
       }
+    }
+    if (E && bestD < 6) {
+      board(w.i, bestX, sdz);
+      return true;
     }
     return false;
   }
@@ -802,7 +813,7 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
         const dn = doorNear(i, nx, nz);
         if (dn && nz * dn.sdz > IW - BODY - 0.02) {
           if (nz * dn.sdz > IW + 0.05) {
-            _v.set(nx, FL, dn.sdz * (HW + 0.55)).applyMatrix4(c.mtx);
+            _v.set(nx, FL, dn.sdz * (HW + 1.1)).applyMatrix4(c.mtx);
             leave(cam, _v.x, _v.z);
             setHint('');
             return;
@@ -831,7 +842,7 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
       if (E) {
         const dn = doorNear(i, lx, lz);
         if (dn) {
-          _v.set(lx, FL, dn.sdz * (HW + 0.55)).applyMatrix4(pax.cars[i].mtx);
+          _v.set(lx, FL, dn.sdz * (HW + 1.1)).applyMatrix4(pax.cars[i].mtx);
           leave(cam, _v.x, _v.z);
           setHint('');
           return;
@@ -841,6 +852,18 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
         for (const s of pax.cars[i].C.seats) {
           const d = Math.hypot(s.x - lx, s.z - lz);
           if (d < bd) (bd = d), (best = s);
+        }
+        if (!best && S.st && S.doors > 0.6) {
+          // đang đỗ ga, không cạnh ghế: xuống ở cửa phía sân ga gần nhất của toa này
+          const c = pax.cars[i],
+            st = STN.find((q) => q.id == S.st),
+            sdz = -c.dir * st.side;
+          let dx = c.C.doors[0];
+          for (const x of c.C.doors) if (Math.abs(x - lx) < Math.abs(dx - lx)) dx = x;
+          _v.set(dx, FL, sdz * (HW + 1.1)).applyMatrix4(c.mtx);
+          leave(cam, _v.x, _v.z);
+          setHint('');
+          return;
         }
         if (best) {
           ride.seat = best;
@@ -867,7 +890,7 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
     let t;
     if (ride.seat) t = st ? `Đang ngồi — ${nameOf(st)} · E: đứng dậy` : `Đang ngồi — ga kế: ${nameOf(S.next)} (${mmss(S.left)}) · E: đứng dậy`;
     else if (dn && st) t = `${nameOf(st)} — E hoặc bước ra cửa để xuống tàu`;
-    else if (st) t = `Tàu đỗ ${nameOf(st)} — rời ga sau ${mmss(S.left - 3)}${S.next ? ' · đi ' + nameOf(S.next) : ''} · E cạnh ghế: ngồi`;
+    else if (st) t = `Tàu đỗ ${nameOf(st)} — rời ga sau ${mmss(S.left - 3)}${S.next ? ' · đi ' + nameOf(S.next) : ''} · ${S.doors > 0.6 ? 'E: xuống tàu (cạnh ghế: ngồi)' : 'E cạnh ghế: ngồi'}`;
     else t = `Tàu Hòn Tây – Hoàng Hôn · ga kế: ${nameOf(S.next)} (${mmss(S.left)}) · ${Math.round(Math.abs(S.v) * 3.6)} km/h · E cạnh ghế: ngồi`;
     setHint(t);
   }
@@ -914,7 +937,8 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
         // trên sân ga: bảng giờ tàu
         const st = stations.at(cam.position.x, cam.position.z, cam.position.y - EYE);
         if (st) {
-          if (S.st == st.id && S.doors > 0.6) setHint(`Tàu ${S.next ? 'đi ' + nameOf(S.next) : ''} đang đỗ — E hoặc bước qua cửa để lên tàu (rời ga sau ${mmss(S.left - 3)})`);
+          if (S.st == st.id && S.doors <= 0.6) setHint(`Tàu ${S.next ? 'đi ' + nameOf(S.next) : ''} đang đỗ — ${S.left > 8 ? 'đang mở cửa' : 'đang đóng cửa'}`);
+          else if (S.st == st.id) setHint(`Tàu ${S.next ? 'đi ' + nameOf(S.next) : ''} đang đỗ — E hoặc bước qua cửa để lên tàu (rời ga sau ${mmss(S.left - 3)})`);
           else {
             const n = nextAt(st.id);
             setHint(n ? `${st.name} — tàu tới sau ${mmss(n.eta)}${n.next ? ' · đi ' + nameOf(n.next) : ''}` : st.name);
