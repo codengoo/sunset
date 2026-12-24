@@ -14,6 +14,7 @@ import { addPaths } from './paths.js';
 import { QUALITY, buildVegetation, layoutOf, loadGrassClumps, trunks } from './vegetation.js';
 import { createWalker } from './walk.js';
 import { addProps, loadModels } from './props.js';
+import { DRESS_MODELS, addDressing } from './dressing.js';
 import { addTunnel } from './tunnel.js';
 import { addStream } from './stream.js';
 import { addBridges } from './bridges.js';
@@ -232,9 +233,10 @@ export function createScene(stage, { onFrame } = {}) {
   }
 
   /* Model CC0 + vật dựng thêm: nạp nền, xong thì dựng cây lớn / cầu gỗ / đá / cây gãy */
-  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01'];
+  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01', ...DRESS_MODELS];
   let models = null,
-    props = null;
+    props = null,
+    dressing = null;
   function buildProps() {
     if (!models) return;
     if (props) {
@@ -242,6 +244,11 @@ export function createScene(stage, { onFrame } = {}) {
       props.group.traverse((o) => (o.isInstancedMesh ? o.dispose() : o.isMesh && o.geometry.dispose()));
     }
     props = addProps(scene, models, quality);
+    if (dressing) {
+      scene.remove(dressing.group);
+      dressing.group.traverse((o) => o.isInstancedMesh && o.dispose());
+    }
+    dressing = addDressing(scene, models, quality);
     // đường hầm dựng lại theo mức chất lượng (texture 512 ở Thấp) + đèn lồng CC0
     scene.remove(tunnel.group);
     tunnel.group.traverse((o) => o.isMesh && o.geometry.dispose());
@@ -255,7 +262,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, stream.colliders, bridges.colliders],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -289,14 +296,18 @@ export function createScene(stage, { onFrame } = {}) {
   {
     const tl = new THREE.TextureLoader();
     let n = 0;
-    const done = () => ++n == 2 && (TERRAIN_DETAIL.k.value = 1);
-    for (const [k, id] of [
-      ['grass', 'leafy_grass'],
-      ['sand', 'coast_sand_01'],
-    ]) {
-      const t = tl.load(import.meta.env.BASE_URL + 'assets/textures/' + id + '_diffuse_1024.webp', done);
+    const L = [
+      ['grass', 'leafy_grass', 'diffuse'],
+      ['sand', 'sand_03', 'diffuse'],
+      ['sandN', 'sand_03', 'nor_gl'],
+      ['wet', 'damp_beach_sand_02', 'diffuse'],
+      ['wetN', 'damp_beach_sand_02', 'nor_gl'],
+    ];
+    const done = () => ++n == L.length && (TERRAIN_DETAIL.k.value = 1);
+    for (const [k, id, map] of L) {
+      const t = tl.load(import.meta.env.BASE_URL + 'assets/textures/' + id + '_' + map + '_1024.webp', done);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.colorSpace = THREE.SRGBColorSpace;
+      if (map == 'diffuse') t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
       TERRAIN_DETAIL[k].value = t;
     }
@@ -550,6 +561,7 @@ export function createScene(stage, { onFrame } = {}) {
     cam.lookAt(tx, ty, tz);
   };
   debug.grass = () => veg && [veg.grassCount, veg.clumpCount, flowers && flowers.count];
+  debug.hide = (k) => { const o = { flowers: flowers && flowers.group, dressing: dressing && dressing.group, veg: veg && veg.group, water: water.mesh || water.water }[k]; if (o) o.visible = false; return !!o; };
   debug.camPos = () => cam.position.toArray().map((v) => +v.toFixed(2));
   debug.pick = (nx, ny) => {
     const rc = new THREE.Raycaster();

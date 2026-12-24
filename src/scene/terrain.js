@@ -234,7 +234,7 @@ function colorAt(x, z, h, tmp) {
       tmp
         .copy(cG)
         .lerp(cG2, n)
-        .lerp(cS, Math.max(0, (3.2 - h) / 1));
+        .lerp(cS, Math.min(1, Math.max(0, (3.4 + (n - 0.5) * 1.2 - h) / 1.6)));
     else tmp.copy(cG2).lerp(cR, Math.min(0.55, (h - 30) / 40) * (0.5 + n));
     tmp.multiplyScalar(0.9 + n * 0.2);
     // đường mòn: tô màu đất/sỏi, mép loang theo nhiễu
@@ -261,29 +261,56 @@ function colorAt(x, z, h, tmp) {
 export const TERRAIN_DETAIL = {
   k: { value: 0 },
   grass: { value: null },
-  sand: { value: null },
+  sand: { value: null }, // cát khô (Sand 03)
+  sandN: { value: null },
+  wet: { value: null }, // cát ướt sát mép nước (Damp Beach Sand 02, có vân gợn)
+  wetN: { value: null },
 };
+/* Mặt đất: vân texture CC0 nhân lên màu đỉnh; cát khô sáng / cát ướt sẫm và bóng hơn ở dải 0–0.9m (sóng tràn tới),
+ * vân gợn cát (normal map + gợn sóng thủ tục vuông góc hướng gió), chuyển sang cỏ mềm theo nhiễu */
 function detailMat(mat) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.dK = TERRAIN_DETAIL.k;
     sh.uniforms.tGrass = TERRAIN_DETAIL.grass;
     sh.uniforms.tSand = TERRAIN_DETAIL.sand;
+    sh.uniforms.tSandN = TERRAIN_DETAIL.sandN;
+    sh.uniforms.tWet = TERRAIN_DETAIL.wet;
+    sh.uniforms.tWetN = TERRAIN_DETAIL.wetN;
     sh.vertexShader =
       'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader =
-      'varying vec3 vWp;uniform float dK;uniform sampler2D tGrass,tSand;\n' +
-      sh.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      'varying vec3 vWp;uniform float dK;uniform sampler2D tGrass,tSand,tSandN,tWet,tWetN;float sK,wK,dF;\n' +
+      sh.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+        sK=0.;wK=0.;dF=0.;
         if(dK>0.){vec2 a=vWp.xz*.33,b=vWp.xz*.071;
          vec3 g=texture2D(tGrass,a).rgb*.6+texture2D(tGrass,b).rgb*.4,ga=texture2D(tGrass,a,14.).rgb+.03;
-         vec3 s=texture2D(tSand,a*.8).rgb*.6+texture2D(tSand,b).rgb*.4,sa=texture2D(tSand,a,14.).rgb+.03;
-         float sk=1.-smoothstep(1.8,3.4,vWp.y);vec3 d=mix(g/ga,s/sa,sk);
-         float f=dK*(1.-smoothstep(50.,240.,distance(vWp,cameraPosition)));
-         diffuseColor.rgb*=mix(vec3(1.),clamp(d,.35,1.8),f*.7);}`,
-      );
+         vec3 s=texture2D(tSand,a*.7).rgb*.65+texture2D(tSand,b).rgb*.35,sa=texture2D(tSand,a,14.).rgb+.03;
+         vec3 w=texture2D(tWet,a*.6).rgb*.7+texture2D(tWet,b*.9).rgb*.3,wa=texture2D(tWet,a,14.).rgb+.03;
+         float nz=texture2D(tGrass,vWp.xz*.013,5.).g/(ga.g)-1.;
+         sK=1.-smoothstep(1.6,3.8,vWp.y+nz*1.4);
+         wK=(1.-smoothstep(.12,.95,vWp.y+nz*.25))*sK;
+         vec3 sd=mix(s/sa,w/wa,wK),d=mix(g/ga,sd,sK);
+         dF=dK*(1.-smoothstep(50.,240.,distance(vWp,cameraPosition)));
+         diffuseColor.rgb*=mix(vec3(1.),clamp(d,.35,1.8),dF*.75);
+         diffuseColor.rgb*=mix(1.,.74,wK);}`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+        if(dF>0.&&sK>.01){vec2 a=vWp.xz*.33;
+         vec3 n1=texture2D(tSandN,a*.7).xyz*2.-1.,n2=texture2D(tWetN,a*.6).xyz*2.-1.;vec3 nt=mix(n1,n2,wK);
+         // gợn cát gió: sóng nhỏ ~14cm vuông góc hướng tây nam, chỉ trên cát khô
+         vec2 rd=normalize(vec2(.8,.6));float rp=dot(vWp.xz,rd)*44.+sin(dot(vWp.xz,vec2(-.6,.8))*3.)*2.;
+         float rip=cos(rp)*.35*(1.-wK)*(1.-smoothstep(25.,60.,distance(vWp,cameraPosition)));
+         vec3 pw=vec3(nt.x*.8+rd.x*rip,0.,nt.y*.8+rd.y*rip)*dF*sK;
+         normal=normalize(normal+(viewMatrix*vec4(pw,0.)).xyz);}`,
+        )
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.42,wK);');
   };
-  mat.customProgramCacheKey = () => 'terrainDetail';
+  mat.customProgramCacheKey = () => 'terrainDetail2';
   return mat;
 }
 

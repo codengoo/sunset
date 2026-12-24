@@ -110,14 +110,14 @@ export function polarGrid(rings, segs) {
 
 /* Sóng Gerstner: hướng (độ), bước sóng (m), biên độ (m), độ nhọn Q. Lớp sau nhỏ dần; Thấp dùng 3 lớp đầu */
 const WAVES = [
-  [200, 58, 0.3, 0.55],
-  [228, 33, 0.17, 0.6],
-  [172, 21, 0.1, 0.6],
-  [245, 12.5, 0.055, 0.55],
-  [190, 7.3, 0.032, 0.5],
-  [215, 4.4, 0.018, 0.45],
-  [160, 2.7, 0.01, 0.4],
-  [235, 1.7, 0.006, 0.35],
+  [205, 96, 0.62, 0.5],
+  [222, 61, 0.36, 0.55],
+  [188, 37, 0.2, 0.6],
+  [236, 22, 0.11, 0.6],
+  [198, 13, 0.06, 0.55],
+  [215, 7.6, 0.034, 0.5],
+  [175, 4.5, 0.018, 0.45],
+  [240, 2.6, 0.009, 0.4],
 ];
 const GW = WAVES.map(([deg, L, A, Q]) => {
   const a = (deg * Math.PI) / 180,
@@ -158,8 +158,18 @@ function patchWater(water) {
 					mirrorCoord = textureMatrix * mirrorCoord;
 					vec4 mvPosition = viewMatrix * wp0;`,
   );
+  m.transparent = true;
   m.fragmentShader = m.fragmentShader
-    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;')
+    .replace('varying vec4 worldPosition;', 'varying vec4 worldPosition;varying vec3 gN;uniform sampler2D gHM;uniform vec3 gOrg;uniform float gSpan;')
+    .replace(
+      'vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;',
+      // độ sâu từ bản đồ độ cao: nông -> xanh ngọc sáng, sâu -> xanh thẫm
+      `float dep=8.;{vec2 uv=(worldPosition.xz-gOrg.xz)/gSpan+.5;if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.))))dep=-(texture2D(gHM,uv).r*12.-8.);}
+      vec3 wc=mix(vec3(.07,.42,.40),waterColor,smoothstep(.4,7.5,dep));wc=mix(wc,vec3(.16,.5,.45),(1.-smoothstep(0.,1.6,dep))*.5);
+      vec3 scatter = (max( 0.0, dot( surfaceNormal, eyeDirection ) )*.8+.2) * wc;`,
+    )
+    // chỗ nông trong, thấy cát dưới đáy
+    .replace('gl_FragColor = vec4( outgoingLight, alpha );', 'gl_FragColor = vec4( outgoingLight, alpha*mix(.35,1.,smoothstep(-.05,2.2,dep)) );')
     .replace(
       'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
       // độ dốc sóng lớn cộng với gợn nhỏ của normal map
@@ -171,7 +181,7 @@ function patchWater(water) {
       'sunLight( surfaceNormal, eyeDirection, 100.0, 2.0, 0.5, diffuseLight, specularLight );{vec3 rr=normalize(reflect(-sunDirection,surfaceNormal));float dd=max(0.,dot(eyeDirection,rr));specularLight+=sunColor*(pow(dd,14.)*.35+step(.985,dd)*pow(noise.w*.5+.5,6.)*3.);}',
     )
     .replace('float rf0 = 0.3;', 'float rf0 = 0.12;');
-  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = 0.12'))
+  if (!m.vertexShader.includes('gerst(wp0') || !m.fragmentShader.includes('gn.x/gn.y') || !m.fragmentShader.includes('rf0 = 0.12') || !m.fragmentShader.includes('vec3 wc='))
     console.warn('[nước] không vá được shader Water');
   m.needsUpdate = true;
 }
@@ -211,19 +221,26 @@ export function addSurf(scene) {
       transparent: true,
       depthWrite: false,
       fog: false,
+      /* pha sóng ph = d·k + t·ω: theo thời gian vạch có pha cố định chạy về phía độ sâu nhỏ -> sóng lan VÀO bờ.
+       * Dựng đỉnh ở chỗ nông, vỡ thành vạch bọt (0.3–2.5m nước), bọt ren phía sau, nước tràn lên cát rồi rút cùng nhịp */
       vertexShader: `uniform sampler2D hMap;uniform vec3 org;uniform float span,uTime;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
+ float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);vec2 uv=(w.xz-org.xz)/span+.5;float h=texture2D(hMap,uv).r*12.-8.;vDepth=-h;
-  float ph=vDepth*1.25-uTime*1.1+fb(w.xz*.03)*3.;float crest=pow(.5+.5*sin(ph*6.2832/3.),6.)*exp(-max(vDepth,0.)*.35)*smoothstep(-.2,.6,vDepth);
-  w.y=.06+crest*.35;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  float f=fract(wph(w.xz,vDepth)/6.2832);
+  float crest=pow(f,5.)*smoothstep(.2,1.,vDepth)*(1.-smoothstep(1.6,3.2,vDepth));
+  w.y=.05+crest*.38;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `uniform float uTime;uniform vec3 col;varying vec3 vW;varying float vDepth;${NOISE_GLSL}
- void main(){float d=vDepth;if(d<-1.2||d>7.)discard;
-  float n=fb(vW.xz*.35+uTime*.05),n2=fb(vW.xz*1.7-uTime*.08);
-  float ph=d*1.25-uTime*1.1+fb(vW.xz*.03)*3.;float f=fract(ph/3.);
-  float line=smoothstep(.0,.05,f)*smoothstep(.22,.05,f)*exp(-max(d,0.)*.45);
-  float run=-.15+.45*sin(uTime*.7+n*4.);float shore=smoothstep(1.1,.0,abs(d-run))*smoothstep(-1.2,-.6,d);
-  float trail=smoothstep(.5,0.,f)*.35*exp(-max(d,0.)*.8);
-  float foam=max(max(line,shore*.9),trail)*smoothstep(.22,.5,n*.7+n2*.5);
-  if(foam<.01)discard;gl_FragColor=vec4(col,clamp(foam*1.3,0.,1.)*.95);}`,
+ float wph(vec2 p,float d){return d*.9+uTime*.78+fb(p*.025)*2.2;}
+ void main(){float d=vDepth;if(d<-1.3||d>3.4)discard;
+  float n=fb(vW.xz*.45+uTime*.04),n2=fb(vW.xz*1.9-uTime*.07),lace=smoothstep(.35,.62,n*.65+n2*.5);
+  float f=fract(wph(vW.xz,d)/6.2832);
+  float brk=smoothstep(.86,.97,f)*smoothstep(1.,.95,f)*smoothstep(.3,1.,d)*(1.-smoothstep(1.8,3.2,d));
+  float wash=smoothstep(.0,.06,f)*smoothstep(.45,.0,f)*smoothstep(2.4,.2,d)*smoothstep(-.3,.2,d);
+  float sw=fract(wph(vW.xz,0.)/6.2832),reach=.9*pow(1.-sw,1.6)*(.75+.5*n);
+  float e=-d,run=smoothstep(reach,reach-.12,e)*smoothstep(-.35,.05,e);
+  float front=smoothstep(.16,0.,abs(e-reach))*step(-.2,e)*(1.-sw*.6);
+  float foam=max(max(brk,wash*.55*lace),max(run*.45*lace,front*.9));
+  if(foam<.02)discard;gl_FragColor=vec4(col,clamp(foam*1.2,0.,.95));}`,
     }),
   );
   surf.rotation.x = -Math.PI / 2;
