@@ -30,7 +30,10 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     bobK = 1, // độ nhún đầu 0 (tắt)..2
     surf = 'grass',
     dipP = 0,
-    dipV = 0;
+    dipV = 0,
+    sup = 0; // độ cao mặt đỡ thật dưới chân khi đang đứng (feet chỉ là giá trị làm mượt cho máy quay)
+  /** độ cao chân dùng để chọn tầng (bậc xoắn, hầm dưới núi, sàn cầu): đứng -> mặt đỡ thật, đang bay -> chân */
+  const qf = () => (grounded ? sup : feet);
   const off = new THREE.Vector3(), // độ lệch nhún đầu đã cộng vào máy quay (trừ ra trước mỗi khung)
     eul = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -44,10 +47,12 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     for (const c of circles) {
       // cao độ chân vật cản (mặc định = mặt đất tại tâm): dưới hầm sâu hơn 2.5m thì không bị chặn bởi đá / cây trên mặt đất
       if (c.y == null) c.y = hAt(c.x, c.z);
-      const i0 = Math.floor((c.x - c.r) / CELL),
-        i1 = Math.floor((c.x + c.r) / CELL),
-        j0 = Math.floor((c.z - c.r) / CELL),
-        j1 = Math.floor((c.z + c.r) / CELL);
+      // chèn vào mọi ô mà vùng va chạm (bán kính + thân người) chạm tới
+      const m = c.r + BODY + 0.05,
+        i0 = Math.floor((c.x - m) / CELL),
+        i1 = Math.floor((c.x + m) / CELL),
+        j0 = Math.floor((c.z - m) / CELL),
+        j1 = Math.floor((c.z + m) / CELL);
       for (let i = i0; i <= i1; i++)
         for (let j = j0; j <= j1; j++) {
           const k = i + ',' + j;
@@ -158,14 +163,14 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
         if (Math.abs(a) > d.hl || Math.abs(b) > d.hw) continue;
         y = d.yf ? d.yf(a) : d.y;
       }
-      if (y > g - 0.4 || (d.over && feet > y - 0.6)) {
+      if (y > g - 0.4 || (d.over && qf() > y - 0.6)) {
         g = y;
         sf = d.surf;
       }
     }
     // đường hầm: sàn hầm khi đang ở dưới mặt núi
     for (const zn of zones) {
-      const f = zn.floor(x, z, feet);
+      const f = zn.floor(x, z, qf());
       if (f != null) {
         g = f;
         sf = 'stone';
@@ -191,6 +196,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     return g;
   }
 
+  /** vị trí nằm trong khối đặc (bề dày tường tháp...) theo các vùng đặc biệt */
+  const blocked = (x, z) => zones.some((zn) => zn.block && zn.block(x, z, qf()));
   function collide(p) {
     for (let it = 0; it < 2; it++) {
       const a = grid.get(Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL));
@@ -200,7 +207,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
             dz = p.z - c.z,
             d = Math.hypot(dx, dz),
             m = c.r + BODY;
-          if (d < m && d > 1e-4 && feet > c.y - 2.5) {
+          if (d < m && d > 1e-4 && qf() > c.y - 2.5) {
             p.x = c.x + (dx / d) * m;
             p.z = c.z + (dz / d) * m;
           }
@@ -216,7 +223,8 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
           d = Math.hypot(dx, dz),
           m = s.r + BODY;
         // lan can cao ~1m: nhảy qua được khi đang ở trên cao
-        if (d < m && d > 1e-4 && feet < (s.top != null ? s.top : PLAT + HUT.FL + 0.9) && (s.bot == null || feet > s.bot)) {
+        const ff = qf();
+        if (d < m && d > 1e-4 && ff < (s.top != null ? s.top : PLAT + HUT.FL + 0.9) && (s.bot == null || ff > s.bot)) {
           p.x = qx + (dx / d) * m;
           p.z = qz + (dz / d) * m;
         }
@@ -235,11 +243,15 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     // điểm xuất phát: trên đường mòn gần bãi biển, nhìn về hướng mặt trời
     const r = routeOf(DIRT),
       p = r.pts.find((q) => q.s >= 8) || r.pts[0];
-    feet = groundAt(p.x, p.z);
+    grounded = false;
+    feet = 1e9;
+    feet = sup = groundAt(p.x, p.z);
     vy = 0;
     grounded = true;
     off.set(0, 0, 0);
     dipP = dipV = bob = 0;
+    safe.length = 0;
+    stuckT = airT = 0;
     cam.position.set(p.x, feet + EYE, p.z);
     const d = new THREE.Vector3(sunDir.x, 0, sunDir.z);
     if (d.lengthSq() < 1e-6) d.set(-1, 0, 0);
@@ -281,6 +293,64 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
   }
   dom.addEventListener('click', lock);
 
+  /* ---- an toàn: nhớ các điểm đứng hợp lệ; kẹt trong hố / khối đặc > 2s hoặc rơi quá lâu -> về điểm an toàn gần nhất ---- */
+  const safe = [];
+  let stuckT = 0,
+    airT = 0,
+    safeT = 0,
+    pitT = 0,
+    inPit = false;
+  function pit(x, z) {
+    // bị vây: mọi hướng quanh đều cao hơn > 0.6m hoặc là khối đặc
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2,
+        px = x + Math.cos(a) * 0.7,
+        pz = z + Math.sin(a) * 0.7;
+      if (!blocked(px, pz) && groundAt(px, pz) - sup <= 0.6) return false;
+    }
+    return true;
+  }
+  function rescue() {
+    while (safe.length) {
+      const s = safe.pop();
+      if (Math.hypot(s.x - cam.position.x, s.z - cam.position.z) < 0.3 && safe.length) continue;
+      grounded = false;
+      feet = s.f + 0.3;
+      sup = feet = groundAt(s.x, s.z);
+      grounded = true;
+      vy = 0;
+      cam.position.set(s.x, feet + EYE, s.z);
+      stuckT = airT = 0;
+      walker.rescues = (walker.rescues || 0) + 1;
+      return true;
+    }
+    return false;
+  }
+  function safety(dt, moving) {
+    const x = cam.position.x,
+      z = cam.position.z;
+    pitT += dt;
+    if (pitT > 0.25) {
+      pitT = 0;
+      inPit = grounded && pit(x, z);
+    }
+    const bad = blocked(x, z) || inPit;
+    airT = grounded ? 0 : airT + dt;
+    stuckT = bad ? stuckT + dt : 0;
+    if (grounded && !bad) {
+      safeT += dt;
+      if (safeT > 0.4) {
+        safeT = 0;
+        const l = safe[safe.length - 1];
+        if (!l || Math.hypot(l.x - x, l.z - z) > 0.8 || Math.abs(l.f - sup) > 0.5) {
+          safe.push({ x, z, f: sup });
+          if (safe.length > 24) safe.shift();
+        }
+      }
+    }
+    if (stuckT > 2 || airT > 3.5) rescue();
+  }
+
   /* ---- mỗi khung hình (dt: giây) ---- */
   function update(dt) {
     if (!active) return;
@@ -297,14 +367,25 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     mv.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, s);
     const moving = mv.lengthSq() > 0;
     if (moving) mv.normalize().multiplyScalar((run ? RUN : WALK) * speedK * dt);
-    const p = { x: cam.position.x + mv.x, z: cam.position.z + mv.z };
-    collide(p);
-    // không đi ra biển quá mức nước nông; không leo vách quá dốc (> ~1.2m mỗi bước nhỏ)
-    const g = groundAt(p.x, p.z);
-    const steep = g - feet > Math.max(0.6, 8 * dt) && grounded;
-    if (g > SEA && !steep) {
+    // chia nhỏ bước (≤ 0.1m): chạy nhanh / FPS thấp cũng không xuyên tường, không trượt qua bậc
+    const nSub = Math.max(1, Math.ceil(Math.hypot(mv.x, mv.z) / 0.1));
+    for (let k = 0; k < nSub; k++) {
+      const p = { x: cam.position.x + mv.x / nSub, z: cam.position.z + mv.z / nSub };
+      collide(p);
+      if (blocked(p.x, p.z)) continue;
+      // không đi ra biển quá mức nước nông; không leo vách cao quá 0.6m mỗi bước nhỏ
+      const g = groundAt(p.x, p.z);
+      if (g <= SEA || (grounded && g - sup > 0.6)) continue;
       cam.position.x = p.x;
       cam.position.z = p.z;
+      if (grounded) {
+        if (g < sup - 0.8) {
+          // hụt chân khỏi mép: bắt đầu rơi từ độ cao hiện tại
+          grounded = false;
+          vy = 0;
+          feet = Math.max(feet, sup);
+        } else sup = g;
+      }
     }
     const gHere = groundAt(cam.position.x, cam.position.z);
     surf = groundAt.surf;
@@ -329,16 +410,18 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
         const impact = Math.min(1, Math.abs(vy) / 9);
         dipV -= (0.6 + 1.6 * impact) * Math.max(bobK, 0.25);
         if (onLand) onLand(impact, surf);
-        feet = gHere;
+        feet = sup = gHere;
         vy = 0;
         grounded = true;
       }
     } else {
-      // lên: nội suy mượt (bậc, dốc); xuống: rơi nhanh nhưng không giật
+      sup = gHere;
+      // lên: nội suy mượt (bậc, dốc); xuống: rơi nhanh nhưng không giật; không để máy quay trễ quá xa mặt đỡ
       const a = 1 - Math.exp(-dt * (gHere > feet ? 14 : 20));
       feet += (gHere - feet) * a;
-      if (gHere < feet - 0.8) grounded = false; // rơi khỏi mép
+      feet = Math.min(Math.max(feet, sup - 0.3), sup + 0.5);
     }
+    safety(dt, moving);
     // nhún đầu: lên xuống (thấp nhất lúc chân chạm đất) + lắc ngang + nghiêng nhẹ; chạy mạnh hơn; dừng thì êm dần
     const goingFast = moving && grounded;
     bob += ((goingFast ? (run ? 1.6 : 1) : 0) - bob) * (1 - Math.exp(-dt * (goingFast ? 6 : 4)));
@@ -366,7 +449,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     cam.quaternion.setFromEuler(eul);
   }
 
-  return {
+  const walker = {
     setSpeed: (k) => (speedK = Math.max(0.5, Math.min(3, k))),
     get speed() {
       return speedK;
@@ -380,8 +463,11 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     addStatic,
     /** (kiểm thử) dịch chuyển tới (x,z); y: độ cao chân gần đúng (để chọn tầng: trong hầm / trên mặt núi) */
     teleport(x, z, y = 1e9) {
+      grounded = false;
       feet = y;
-      feet = groundAt(x, z);
+      feet = sup = groundAt(x, z);
+      safe.length = 0;
+      stuckT = airT = 0;
       vy = 0;
       grounded = true;
       off.set(0, 0, 0);
@@ -397,4 +483,5 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     lock,
     controls: plc,
   };
+  return walker;
 }

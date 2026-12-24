@@ -557,6 +557,8 @@ export function createScene(stage, { onFrame } = {}) {
     pr: renderer.getPixelRatio(),
   });
   debug.walk = walk;
+  debug.walker = walker;
+  debug.camera = cam;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);
     walker.teleport(x, z, y);

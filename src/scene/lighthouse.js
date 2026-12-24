@@ -282,6 +282,22 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
     ironParts.push(new THREE.SphereGeometry(0.28, 12, 8).translate(CX, yt + 4.85, CZ));
   }
 
+  /* ---- tay vịn sắt xoắn dọc tường trong (cao 0.9m trên mũi bậc) + giá đỡ mỗi 4 bậc ---- */
+  {
+    const rr = RI - 0.09,
+      pts = [];
+    for (let i = 0; i <= (N - 1) * 3; i++) {
+      const u = i / 3,
+        a = a0 + (u + 0.5) * dA;
+      pts.push(new THREE.Vector3(CX + Math.cos(a) * rr, lhStep(0) + u * LH.rise + 0.92, CZ + Math.sin(a) * rr));
+    }
+    ironParts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), (N - 1) * 3, 0.025, 6, false));
+    for (let i = 0; i < N; i += 4) {
+      const a = a0 + (i + 0.5) * dA;
+      ironParts.push(atAngle(new THREE.BoxGeometry(0.03, 0.03, 0.12), a, RI - 0.04, lhStep(i) + 0.92));
+    }
+  }
+
   /* ---- cửa sổ: khung sắt; trong: ô sáng (ánh trời), ngoài: kính tối ---- */
   const winIn = [],
     winOut = [];
@@ -388,11 +404,26 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
         ? [{ bot: yb + 0.4, top: yt - 0.45 }]
         : [{ top: yt - 0.45 }],
   );
-  // vách ngoài: chừa cửa ở mặt đất
-  ring(R0 + 0.08, 40, (a) => (near(a, aDoor, R0, doorW / 2 + 0.1) ? [{ top: yD - 0.4 }, { bot: yD + 0.6, top: yt - 1 }] : [{ top: yt - 1 }]));
-  // vách kính phòng đèn (chừa cửa ban công) + lan can ban công
-  ring(RG, 32, (a) => (near(a, aBal, RG, 0.48) ? [] : [{ bot: yt - 0.5, top: yt + 4 }]));
-  ring(RB - 0.08, 48, () => [{ bot: yt - 0.5, top: yt + 4 }]);
+  // vách ngoài: chừa cửa ở mặt đất và lối hầm nhánh ở tầng hầm (hầm nhánh có vách riêng)
+  ring(R0 + 0.08, 40, (a) =>
+    near(a, aDoor, R0, doorW / 2 + 0.1)
+      ? [{ top: yD - 0.4 }, { bot: yD + 0.6, top: yt - 1 }]
+      : near(a, aTun, R0, HW + 0.1)
+        ? [{ bot: yb + 2.6, top: yt - 1 }]
+        : [{ top: yt - 1 }],
+  );
+  // vách kính phòng đèn: cung kín, chừa đúng cửa ban công rộng 1m
+  {
+    const gap = Math.asin(0.5 / RG),
+      n = 40;
+    for (let i = 0; i < n; i++) {
+      const a1 = aBal + gap + ((TAU - 2 * gap) * i) / n,
+        a2 = aBal + gap + ((TAU - 2 * gap) * (i + 1)) / n;
+      segs.push({ ax: CX + Math.cos(a1) * RG, az: CZ + Math.sin(a1) * RG, bx: CX + Math.cos(a2) * RG, bz: CZ + Math.sin(a2) * RG, r: 0.05, bot: yt - 0.5, top: yt + 4 });
+    }
+  }
+  // lan can ban công (cao 1.05m: không nhảy qua được)
+  ring(RB - 0.08, 64, () => [{ bot: yt - 0.5, top: yt + 4 }]);
   // hai má lối cửa
   for (const sd of [-1, 1]) {
     const px = Math.cos(aDoor),
@@ -414,6 +445,8 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
       // lối cửa xuyên tường
       if (r > RI - 0.1 && r < R0 + 2.1 && Math.abs(tang(a, aDoor, r)) < (r > R0 + 0.3 ? doorW / 2 + 0.45 : doorW / 2 + 0.05) && ahead(a, aDoor) && Math.abs(feet - yD) < 1.2)
         return yD - 0.12 * THREE.MathUtils.clamp(Math.ceil((r - R0 - 0.84) / 0.45), 0, 3);
+      // lối hầm nhánh xuyên tường ở tầng hầm: sàn liền bằng sàn tầng hầm (không lộ hố khoét địa hình)
+      if (r > RI - 0.2 && r < R0 + 0.6 && feet < yb + 2.2 && ahead(a, aTun) && Math.abs(tang(a, aTun, r)) < HW + 0.1) return yb;
       if (r > RB + 0.1) return null;
       if (r > RI + 0.05) return feet > yt - 1 ? yt : null; // ban công (trong bề dày tường: va chạm chặn)
       const lim = feet + 0.4,
@@ -430,6 +463,20 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
     },
     ceil() {
       return 1e9;
+    },
+    /** khối đặc: bề dày tường tháp (trừ lối cửa, lối hầm), cột giữa, ngoài lan can ban công */
+    block(x, z, feet) {
+      const dx = x - CX,
+        dz = z - CZ,
+        r = Math.hypot(dx, dz);
+      if (r > R0 + 0.3) return false;
+      if (r < RC + 0.05) return feet < yt + 3;
+      if (feet > yt - 0.6) return r > RB - 0.12 && r < RB + 0.4;
+      if (feet < yb - 1.5 || r <= RI + 0.06 || r >= R0 - 0.05) return false;
+      const a = Math.atan2(dz, dx);
+      if (ahead(a, aDoor) && Math.abs(tang(a, aDoor, r)) < doorW / 2 && Math.abs(feet - yD) < 1.2) return false;
+      if (ahead(a, aTun) && Math.abs(tang(a, aTun, r)) < HW && feet < yb + 2.2) return false;
+      return true;
     },
   };
 
