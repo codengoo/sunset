@@ -27,6 +27,7 @@ import { NE_MARKS, drawNeMap, neArea } from './nesite.js';
 import { BUNGALOWS, CAFE, honNgocArea } from './honngocsite.js';
 import { BOAT_PIER } from './boatdata.js';
 import { PAGODA } from './pagoda.js';
+import { TERRACE_MARKS, drawTerraces, terracePlace } from './terracemap.js';
 
 const HW = T.W / 2;
 /** Vùng bản đồ (m) và độ phân giải ảnh nền */
@@ -85,6 +86,7 @@ export const LANDMARKS = [
   ...NE_MARKS,
   { x: CAFE.cx, z: CAFE.cz, ic: 'coffee', name: CAFE.name },
   { x: BUNGALOWS.reduce((a, b) => a + b.cx, 0) / BUNGALOWS.length, z: BUNGALOWS.reduce((a, b) => a + b.cz, 0) / BUNGALOWS.length, ic: 'bed', name: 'Bungalow' },
+  ...TERRACE_MARKS,
 ];
 /** Cầu (bản đồ lớn vẽ đè, bề rộng thật m; tối thiểu vài px để thấy ở toàn cảnh) */
 export function bridgeLines() {
@@ -298,6 +300,7 @@ export function bakeMtn(budget = 4) {
         c.stroke();
       }
       drawLake(c);
+      drawTerraces(c);
       // ga cáp treo (bê tông) + ụ đá đỉnh
       c.save();
       c.translate(CC.B.x, CC.B.z);
@@ -582,6 +585,8 @@ function placeAt(x, z, feet) {
       if (q.e < 0) return 'Lội nước ' + LAKE.name;
       if (q.e < 25) return LAKE.name;
     }
+    const tp = terracePlace(x, z, feet);
+    if (tp) return tp;
     if (h < 2.4) return 'Bãi biển';
     const t = trailQ(x, z);
     if (t && t.d < 1.6) return 'Đường mòn';

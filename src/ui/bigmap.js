@@ -7,7 +7,7 @@ import { icon, iconImage } from './icons.js';
 const K_MAX = 8; // px CSS mỗi mét (phóng to tối đa)
 const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
 // thứ tự ưu tiên khi mốc chồng nhau (mốc trước được vẽ, mốc sau bị ẩn nếu đè)
-const PRI = ['building-lighthouse', 'home', 'building-bridge-2', 'building-pavilion', 'aerial-lift', 'windmill', 'anchor', 'building-warehouse', 'building-tunnel', 'directions'];
+const PRI = ['building-lighthouse', 'home', 'building-bridge-2', 'building-pavilion', 'aerial-lift', 'windmill', 'anchor', 'building-warehouse', 'wheat', 'building-cottage', 'building-tunnel', 'directions'];
 
 export function createBigMap({ scene, onToggle }) {
   const root = document.createElement('div');

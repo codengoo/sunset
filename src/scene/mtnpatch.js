@@ -170,7 +170,7 @@ export function trailQ(x, z) {
 /** Sửa địa hình thêm từ module khác (san nền công trình): f(x, z, h) -> h mới; đăng ký lúc nạp module (trước khi dựng lưới) */
 export const MTN_MODS = [];
 /** độ cao cuối (trước khi lấy mẫu lưới): mặt đất + rãnh đường mòn + sửa thêm (MTN_MODS) */
-function detailH(x, z) {
+export function detailH(x, z) {
   let h = baseH(x, z);
   const t = trailQ(x, z);
   if (t) {
@@ -183,10 +183,23 @@ function detailH(x, z) {
 }
 /* lưới độ cao mịn: tính dần khi cần (Float32, NaN = chưa tính) */
 const GH = new Float32Array(GN * GN).fill(NaN);
+/** chỉnh độ cao lưới theo vùng do module khác dựng (ruộng bậc thang...): f(x, z, h) -> h; box = {x0,x1,z0,z1} xoá ô đã tính */
+const DETAIL_MODS = [];
+export function addDetailMod(f, box) {
+  DETAIL_MODS.push(f);
+  for (let j = Math.max(0, Math.floor((box.z0 - Z0) / GS)); j <= Math.min(NG, Math.ceil((box.z1 - Z0) / GS)); j++)
+    for (let i = Math.max(0, Math.floor((box.x0 - X0) / GS)); i <= Math.min(NG, Math.ceil((box.x1 - X0) / GS)); i++) GH[j * GN + i] = NaN;
+}
 function hv(i, j) {
   const k = j * GN + i;
   let h = GH[k];
-  if (h !== h) GH[k] = h = detailH(X0 + i * GS, Z0 + j * GS);
+  if (h !== h) {
+    const x = X0 + i * GS,
+      z = Z0 + j * GS;
+    h = detailH(x, z);
+    for (const f of DETAIL_MODS) h = f(x, z, h);
+    GH[k] = h;
+  }
   return h;
 }
 /** độ cao đúng trên lưới tam giác mịn (-99 ngoài đảo) */
@@ -249,7 +262,7 @@ const cS = new THREE.Color(0xd8c39a),
   cGravel = new THREE.Color(0x7d766a),
   cDry = new THREE.Color(0x7c7642),
   tmp = new THREE.Color();
-function colorAt(x, z, h, slope) {
+export function colorAt(x, z, h, slope) {
   const n = fbm(x * 0.05, z * 0.05);
   if (h < 0.4) tmp.copy(cWet).lerp(cS, Math.max(0, (h + 1.5) / 1.9));
   else if (h < 2.2) tmp.copy(cS);

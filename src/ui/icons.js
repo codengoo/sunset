@@ -55,6 +55,8 @@ import scubaMask from '@tabler/icons/outline/scuba-mask.svg?raw';
 import coffee from '@tabler/icons/outline/coffee.svg?raw';
 import bed from '@tabler/icons/outline/bed.svg?raw';
 import sailboat from '@tabler/icons/outline/sailboat.svg?raw';
+import wheat from '@tabler/icons/outline/wheat.svg?raw';
+import buildingCottage from '@tabler/icons/outline/building-cottage.svg?raw';
 
 const RAW = {
   'sunrise': sunrise,
@@ -113,6 +115,8 @@ const RAW = {
   'coffee': coffee,
   'bed': bed,
   'sailboat': sailboat,
+  'wheat': wheat,
+  'building-cottage': buildingCottage,
 };
 /** SVG gốc (đã chuẩn hóa nét) để vẽ lên canvas */
 export function rawIcon(name) {

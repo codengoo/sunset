@@ -229,3 +229,26 @@ Chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (src/scene/pagoda.js,
 - Bark Platanus (thân cây bồ đề) — Dimitrios Savva — https://polyhaven.com/a/bark_platanus — CC0 1.0
 - Dùng lại: Old Wood Floor (mặt dưới mái), Metal 035 (chuông đồng, lư hương, tượng Phật thếp vàng, viền bệ thờ), Rock 07 + Namaqualand Boulder 02 (hòn non bộ)
 - Chuông, lư hương, tượng Phật toà sen, đèn lồng lụa, mái cong + đầu đao, cây đại / bồ đề: dựng bằng code; thẻ lá + hoa, chữ Hán hoành phi / câu đối vẽ canvas; tiếng chuông đồng, chuông gió, mõ tổng hợp bằng WebAudio. Icon bản đồ: Tabler Icons (MIT).
+
+Ruộng bậc thang + Bản Mây trên Đảo núi lớn (src/scene/terracesite.js, terraces.js, village.js, terracemap.js, src/audio/villageSound.js — texture WebP 1024+512, ARM ghép từ Roughness/AO cho ambientCG):
+- Brown Mud 03 (bùn ruộng, sàn ruộng mới cấy ngập nước) — Rob Tuytel — https://polyhaven.com/a/brown_mud_03 — CC0 1.0
+- Sparse Grass (cỏ trên bờ ruộng, vách bậc) — Amal Kumar — https://polyhaven.com/a/sparse_grass — CC0 1.0
+- Dry Ground 01 (lối đi trên bờ, sân nhà) — Rob Tuytel — https://polyhaven.com/a/dry_ground_01 — CC0 1.0
+- Rocks Ground 02 (bờ đá kè suối, chỗ thác nhỏ) — Rob Tuytel — https://polyhaven.com/a/rocks_ground_02 — CC0 1.0
+- Farm Soil (luống vườn rau, đất bếp) — Amal Kumar — https://polyhaven.com/a/farm_soil — CC0 1.0
+- Rough Wood (cột nhà sàn, dầm, khung cửa, kèo) — Rob Tuytel — https://polyhaven.com/a/rough_wood — CC0 1.0
+- Worn Planks (sàn nhà + hiên) — Dimitrios Savva — https://polyhaven.com/a/worn_planks — CC0 1.0
+- Bamboo Wall 02 (vách phên tre đan) — Amal Kumar — https://polyhaven.com/a/bamboo_wall_02 — CC0 1.0
+- Wood Plank Wall (vách ván gỗ) — Dimitrios Savva — https://polyhaven.com/a/wood_plank_wall — CC0 1.0
+- Thatch Roof Angled (mái lá) — Rob Tuytel, Dimitrios Savva — https://polyhaven.com/a/thatch_roof_angled — CC0 1.0
+- Clay Roof Tiles 02 (mái ngói) — Amal Kumar — https://polyhaven.com/a/clay_roof_tiles_02 — CC0 1.0
+- Old Planks 02 (cầu thang gỗ, cánh cửa) — Rob Tuytel — https://polyhaven.com/a/old_planks_02 — CC0 1.0
+- Medieval Wood (cối giã gạo sức nước, cối + chày tay) — Rob Tuytel — https://polyhaven.com/a/medieval_wood — CC0 1.0
+- Wood Chips (thóc phơi trên nong, nhuộm vàng) — eye-candy.xyz — https://polyhaven.com/a/wood_chips — CC0 1.0
+- Bamboo 001A (cầu tre, rào tre, lan can, ống dẫn nước, gác bếp) — ambientCG — https://ambientcg.com/view?id=Bamboo001A — CC0 1.0
+- Wicker 004 (nong nia đan) — ambientCG — https://ambientcg.com/view?id=Wicker004 — CC0 1.0
+- Thatched Roof 001A (đống rơm) — ambientCG — https://ambientcg.com/view?id=ThatchedRoof001A — CC0 1.0
+- Thatched Roof 002A (lông gà, nhuộm màu từng con) — ambientCG — https://ambientcg.com/view?id=ThatchedRoof002A — CC0 1.0
+- Leather 026 (da trâu, nhuộm xám đen) — ambientCG — https://ambientcg.com/view?id=Leather026 — CC0 1.0
+- Model: Wicker Basket 01, Wooden Stool 02, Pot Enamel 01 — Kuutti Siitonen; Wooden Bucket 01 — James Ray Cock; Shrub Sorrel 01 (rau trong vườn) — Rico Cilliers — https://polyhaven.com/models — CC0 1.0
+Tự làm: bậc ruộng theo đồng mức, bờ, nước ruộng phản chiếu, cây lúa (mạ xanh / lúa chín, gợn sóng gió) tính bằng code + shader; nhà sàn, gà, trâu, khói bếp, lửa bếp dựng bằng code; âm gà gáy, trâu, chày cối nước, suối tổng hợp bằng WebAudio. Icon bản đồ (lúa, nhà): Tabler Icons (MIT).

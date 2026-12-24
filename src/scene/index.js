@@ -44,6 +44,8 @@ import { addDive } from './dive.js';
 import { addNeSplit } from './nesplit.js';
 import { addHonNgoc } from './honngoc.js';
 import { addBoats } from './boats.js';
+import { addTerraces } from './terraces.js';
+import { VILLAGE_MODELS, addVillage } from './village.js';
 
 const ss = THREE.MathUtils.smoothstep;
 const FOG_N = new THREE.Color(0.01, 0.014, 0.03),
@@ -114,6 +116,20 @@ export function createScene(stage, { onFrame } = {}) {
   addIslets(scene);
   // Đảo núi lớn: cả đảo đi bộ được (lưới chia ô, mức chi tiết theo khoảng cách); cáp treo vượt biển (2 ga, cột, cabin) — va chạm + sàn ga
   const mtn = addMountainPatch(scene);
+  // ruộng bậc thang (sườn đông bắc Đảo núi lớn): mặt ruộng chia ô theo khoảng cách, lúa lay theo gió, suối
+  const terraces = addTerraces(scene);
+  {
+    // lúa không vẽ trong lượt phản chiếu mặt biển (quá nhỏ để thấy, rất nhiều tam giác)
+    const br = water.onBeforeRender;
+    water.onBeforeRender = function (...a) {
+      const v = terraces.rice.visible;
+      terraces.rice.visible = false;
+      br.apply(this, a);
+      terraces.rice.visible = v;
+    };
+  }
+  // Bản Mây dưới chân ruộng bậc thang: nhà sàn (một nhà vào được), cối giã gạo sức nước, gà, trâu, khói bếp
+  const village = addVillage(scene, { level: 'mid' });
   const cable = addCableCar(scene, { level: 'mid', hud: stage });
   walker.addStatic({ segs: cable.colliders.segs, circles: cable.colliders.circles, zones: cable.zones });
   // chòi ngắm cảnh trên đỉnh Đảo núi lớn + biển chỉ đường gỗ trên các đường mòn
@@ -309,6 +325,7 @@ export function createScene(stage, { onFrame } = {}) {
     honNgoc.setSun(alt);
     boats.setNight(nightK);
     pagoda.setNight(nightK);
+    village.setNight(nightK);
     // làm mới PMREM khi mặt trời đổi độ cao 0.5° hoặc phương vị 3°
     const key = Math.round(alt * 2) * 1000 + Math.round((Math.atan2(v.x, v.z) * 57.3) / 3) + day * 1e6;
     if (key !== lastEnvKey) {
@@ -320,7 +337,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
 
   /* Model CC0 + vật dựng thêm: nạp nền, xong thì dựng cây lớn / cầu gỗ / đá / cây gãy */
-  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01', ...DRESS_MODELS, ...BARN_MODELS];
+  const MODEL_IDS = ['namaqualand_boulder_02', 'rock_07', 'dead_tree_trunk', 'dead_tree_trunk_02', 'tree_stump_01', 'tree_stump_02', 'wooden_lantern_01', ...DRESS_MODELS, ...BARN_MODELS, ...VILLAGE_MODELS];
   let models = null,
     props = null,
     dressing = null,
@@ -362,7 +379,7 @@ export function createScene(stage, { onFrame } = {}) {
   }
   /** Va chạm vật dựng thêm + suối / nhà guồng + cầu dài */
   function applyColliders() {
-    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders, neProps || {}],
+    const X = [props ? props.colliders : {}, dressing ? dressing.colliders : {}, stream.colliders, bridges.colliders, mill.colliders, mtnProps ? mtnProps.colliders : {}, lake.colliders(), tideProps ? tideProps.colliders : {}, harbor.colliders, beach.colliders, neProps || {}, village.colliders],
       cat = (k) => [].concat(...X.map((c) => c[k] || []));
     walker.setProps({
       circles: cat('circles'),
@@ -392,6 +409,7 @@ export function createScene(stage, { onFrame } = {}) {
       models = M;
       barn.addModels(M);
       pagoda.addModels(M);
+      village.addModels(M);
       if (quality) buildProps();
       return true;
     })
@@ -553,6 +571,8 @@ export function createScene(stage, { onFrame } = {}) {
       lake.update(WIND.value, cam.position);
       updateGrime();
       ne.update(cam.position, WIND.value, dt / 1000, walker.active);
+      terraces.update(cam.position);
+      village.update(t / 1000, cam.position);
       // đá / gốc cây Đảo núi lớn: ẩn khi ở xa (> 1 km từ tâm đảo) — quá nhỏ để thấy, đỡ tải cả lượt vẽ phản chiếu nước
       if (mtnProps) mtnProps.group.visible = mtn.near(cam.position, 1000);
       bigSummit.update(cam, mtn.near(cam.position, 1000));
@@ -663,6 +683,7 @@ export function createScene(stage, { onFrame } = {}) {
       cafe: honNgoc.audio(p),
       boat: boats.audio(cam),
       pagoda: pagoda.audio(cam),
+      village: village.audio,
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -731,6 +752,8 @@ export function createScene(stage, { onFrame } = {}) {
   debug.car = car;
   debug.boats = boats;
   debug.mtn = mtn;
+  debug.terraces = terraces;
+  debug.village = village;
   debug.bigSummit = bigSummit;
   debug.lake = lake;
   debug.grime = grimeStats;
