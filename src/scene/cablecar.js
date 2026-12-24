@@ -16,12 +16,10 @@ import { hAt } from './terrain.js';
 import { pbr, roughDesat } from './props.js';
 import { ISLE_NAMES } from './islenames.js';
 import { addGrime, skirtRect } from './groundgrime.js';
+import { BUILT, COL_FOOT, LEN, PIER, SA, TOWERS, U, checkFootings, colFoot, towerPlan } from './cablefoot.js';
 
 /* ---------------- Bố cục ---------------- */
-const SA = { x: 43.5, z: 82.0 }; // dưới nhà kho + cụm đào (barnsite.js), sườn tây nam
-const SB = { x: -1125.15, z: 843.59 }; // ga trên sườn Đảo núi lớn
-const LEN = Math.hypot(SB.x - SA.x, SB.z - SA.z); // khoảng cách 2 tâm ga (~1395 m)
-const U = { x: (SB.x - SA.x) / LEN, z: (SB.z - SA.z) / LEN }; // hướng ga A -> ga B (qua đảo nhỏ tây nam, cột trên đảo)
+// SA (ga A, sườn tây nam dưới nhà kho), SB (ga trên sườn Đảo núi lớn), LEN (~1395 m), U (hướng A -> B), TOWERS: cablefoot.js
 /** Hình học tuyến cáp (chung cho cảnh, bản đồ, đảo núi). Toạ độ ga: x dọc tuyến (về phía ga kia), z ngang (bên phải). */
 export const CC = {
   ux: U.x,
@@ -40,12 +38,7 @@ export const CC = {
   V: 7, // tốc độ cáp (m/s)
   vs: 0.45, // tốc độ cabin trong ga
   N: 50, // số cabin
-  towers: [
-    { t: 185, y: 46, foot: 'islet' },
-    { t: 470, y: 54 },
-    { t: 760, y: 58 },
-    { t: 1050, y: 56 },
-  ],
+  towers: TOWERS.map((T) => ({ ...T })), // 1 trên đảo nhỏ tây nam, 3 giữa biển (cablefoot.js)
 };
 const { hs, xw, xSlow, xNose, xBack, xEdge, W, drop } = CC;
 const LANE = 1.0; // nửa bề rộng làn cabin trong ga
@@ -543,12 +536,14 @@ function buildStation(S, kit, lights) {
     zc = W + 0.25;
   for (const cx of colX) {
     for (const sd of [-1, 1]) {
-      const y0 = cx > xEdge + 0.1 ? gAt(cx, sd * zc) - 0.4 : P;
+      // cột ngoài mũi ga đứng trên móng bê tông: đáy móng theo đất thấp nhất dưới cả đáy, mặt móng nhô trên đất cao nhất
+      const F = cx > xEdge + 0.1 ? colFoot(S, cx, sd * zc) : null,
+        y0 = F ? F.top : P;
       kit.box('steel', 0.36, yR - y0, 0.36, place(cx, (yR + y0) / 2, sd * zc));
-      if (cx > xEdge + 0.1) {
-        // móng bê tông cột ngoài mũi ga
-        kit.box('wall', 0.9, 0.9, 0.9, place(cx, y0 + 0.25, sd * zc));
+      if (F) {
+        kit.box('wall', 2 * COL_FOOT, F.top - F.bot, 2 * COL_FOOT, place(cx, (F.top + F.bot) / 2, sd * zc));
         circles.push({ ...xzOf(S, cx, sd * zc), r: 0.55 });
+        BUILT.push({ name: `${S === CC.A ? 'ga A' : 'ga B'} cột mũi x${cx} ${sd < 0 ? 'trái' : 'phải'}`, cx: S.x, cz: S.z, ux: S.ux, uz: S.uz, lx: cx, lz: sd * zc, h: COL_FOOT, bot: F.bot, top: F.top });
       }
     }
     // dầm ngang chữ I (bản cánh + bụng)
@@ -722,27 +717,51 @@ function legNode(kit, P, d, faces, seed, rust = true) {
 }
 function buildTower(T, kit, sheaves) {
   const yTop = T.y - 0.75, // đỉnh dàn (dưới cụm puly)
-    ground = T.foot == 'islet' ? hAt(T.x, T.z) : -4.5;
-  const yBase = T.foot == 'islet' ? ground + 0.3 : 3.2; // mặt móng
+    islet = T.foot == 'islet',
+    plan = islet ? towerPlan(T) : null, // chân trên sườn dốc: trụ móng + nối chân theo đất (cablefoot.js)
+    ground = islet ? hAt(T.x, T.z) : -4.5;
+  const yBase = islet ? plan.yBase : 3.2; // mặt móng (cao nhất) = chân dàn bắt đầu
   const rot = Math.atan2(-U.z, U.x),
     M = M4().makeRotationY(rot).setPosition(T.x, 0, T.z);
   const at = (lx, y, lz) => V3(lx, y, lz).applyMatrix4(M);
   const place = (lx, y, lz) => M4().setPosition(lx, y, lz).premultiply(M);
   const H = yTop - yBase,
-    b0 = Math.max(3.2, H * 0.11), // nửa bề rộng chân
+    b0 = islet ? plan.b0 : Math.max(3.2, H * 0.11), // nửa bề rộng chân
     b1 = 1.05; // nửa bề rộng đỉnh
   const half = (y) => b0 + (b1 - b0) * Math.pow((y - yBase) / H, 0.8);
-  // móng: trên đảo -> 4 khối bê tông; giữa biển -> trụ giếng chìm + gờ chống va
-  if (T.foot == 'islet') {
-    for (const [a, b] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ])
-      kit.box('wall', 1.6, 2.2, 1.6, place(a * b0, ground - 0.8, b * b0));
+  // móng: trên đảo -> 4 trụ bê tông cao thấp theo sườn; giữa biển -> trụ giếng chìm + gờ chống va
+  const C4 = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  if (islet) {
+    plan.legs.forEach((L, i) => {
+      // trụ móng: đáy dưới đất thấp nhất EMBED, mặt nhô trên đất cao nhất; vát mép trên (đầu trụ 1.4 m) cho đỡ thô
+      kit.box('wall', 2 * PIER, L.top - 0.12 - L.bot, 2 * PIER, place(L.lx, (L.top - 0.12 + L.bot) / 2, L.lz));
+      kit.box('wall', 2 * PIER - 0.2, 0.12, 2 * PIER - 0.2, place(L.lx, L.top - 0.06, L.lz));
+      // bản đế thép + 4 bulông neo
+      kit.box('steel', 0.7, 0.04, 0.7, place(L.lx, L.top + 0.02, L.lz));
+      for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) kit.cyl('bolt', 0.025, 0.025, 0.14, 6, place(L.lx + p * 0.26, L.top + 0.09, L.lz + q * 0.26));
+      // chân thấp: thanh nối dài theo đúng độ loe chân, từ mặt trụ lên chân dàn ở yBase + giằng ngang về 2 chân kề
+      if (yBase - L.top > 0.05) {
+        const pa = at(L.lx, L.top + 0.04, L.lz),
+          pb = at(L.a * b0, yBase, L.b * b0);
+        kit.bar('tower', pa, pb, 0.3, 0.3);
+        if (yBase - L.top > 1.6) {
+          const m = pa.clone().lerp(pb, 0.5);
+          for (const [na, nb] of [[-L.a, L.b], [L.a, -L.b]]) kit.bar('tower', m, at(na * b0 * 0.5 + L.a * b0 * 0.5, yBase, nb * b0 * 0.5 + L.b * b0 * 0.5), 0.1, 0.1);
+        }
+      }
+      // thanh giằng ngang chân dàn ở mặt móng chung (nối chân này sang chân kề theo chiều kim đồng hồ)
+      const [na, nb] = C4[(i + 1) % 4];
+      kit.bar('tower', at(L.a * b0, yBase + 0.07, L.b * b0), at(na * b0, yBase + 0.07, nb * b0), 0.14, 0.14);
+      BUILT.push({ name: `cột ${CC.towers.indexOf(T) + 1} chân ${i + 1}`, cx: T.x, cz: T.z, ux: U.x, uz: U.z, lx: L.lx, lz: L.lz, h: PIER, bot: L.bot, top: L.top });
+    });
   } else {
     kit.cyl('wall', b0 + 1.6, b0 + 2.2, 3.2 + 9, 32, place(0, yBase - (3.2 + 9) / 2, 0));
+    BUILT.push({ name: `cột ${CC.towers.indexOf(T) + 1} (giếng chìm giữa biển)`, cx: T.x, cz: T.z, ux: U.x, uz: U.z, lx: 0, lz: 0, h: b0 + 2.2, r: b0 + 2.2, bot: yBase - 3.2 - 9, top: yBase });
     kit.cyl('steel', b0 + 1.75, b0 + 1.75, 0.35, 32, place(0, 1.2, 0), true);
     // thang lên móng
     kit.box('steel', 0.05, 4.4, 0.5, place(b0 + 2.25, 1.0, 0));
@@ -812,13 +831,14 @@ function buildTower(T, kit, sheaves) {
   }
   // thang leo dọc 1 chân
   {
-    const p0 = at(-b0 + 0.05, yBase, -b0 - 0.35),
+    const L0 = islet ? plan.legs[0] : { lx: -b0, lz: -b0, top: yBase }, // chân (-1, -1)
+      p0 = at(L0.lx + 0.05, L0.top + 0.05, L0.lz - 0.35),
       p1 = at(-b1 + 0.05, yTop - 1.2, -b1 - 0.35);
     kit.bar('tower', p0, p1, 0.05, 0.05);
     const off = V3(0.45, 0, 0).applyMatrix4(M4().makeRotationY(rot));
     kit.bar('tower', p0.clone().add(off), p1.clone().add(off), 0.05, 0.05);
   }
-  return { top: at(0, yTop + 0.5, 0), legs: C.map(([a, b]) => at(a * b0, 0, b * b0)), b0, ground, foot: T.foot };
+  return { top: at(0, yTop + 0.5, 0), legs: islet ? plan.legs.map((L) => V3(L.x, 0, L.z)) : C.map(([a, b]) => at(a * b0, 0, b * b0)), b0, ground, foot: T.foot };
 }
 
 /* ---------------- Cabin ---------------- */
@@ -1488,6 +1508,12 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
         swing: r ? r.swing : 0,
         inStation: r ? (r.st.st >= 0 ? 1 : 0) : 0,
       };
+    },
+    /** (debug) __sx.cable.footCheck(): khe hở đáy móng chân cột / cột mũi ga với đất (lấy mẫu 5 cm) — maxGap phải 0 */
+    footCheck: (step = 0.05) => {
+      const r = checkFootings(BUILT, step);
+      console.table(r.rows.map((o) => ({ móng: o.name, 'khe hở': +o.gap.toFixed(3), 'cắm sâu': +o.embed.toFixed(2), 'nhô': +o.reveal.toFixed(2) })));
+      return { maxGap: r.maxGap, minEmbed: r.minEmbed, minReveal: r.minReveal, n: r.rows.length };
     },
     /** (debug) trạng thái */
     debug: () => ({ clock, period: LOOP.period, len: LOOP.len, rider: rider && { ...rider, st: { ...cab[rider.i].st } } }),
