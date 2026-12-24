@@ -33,6 +33,29 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
     insExpr = `smoothstep(-0.5,7.,dot(vTL.xz-vec2(${f(Pp.x)},${f(Pp.z)}),vec2(${f(-Pp.tx)},${f(-Pp.tz)})))`;
   const rockM = tunnelLight(matte(pbrMat('rock_face_03', texSize, 1, { side: THREE.DoubleSide }), { sat: 0.45, k: 0.9, moss: 0.15, rough: 0.85, env: 0.2 }), insExpr);
   const stoneM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.35 }), texSize, 0.55, 0.5), insExpr);
+  // đá lát ngoài trời (rãnh hở, sân, bậc): tông xám ấm như Grey Stone Path trên đường đá, mỗi phiến đậm nhạt / bám rêu bẩn khác nhau (màu đỉnh)
+  const outM = tunnelLight(stoneLook(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.3, vertexColors: true }), texSize, 0.55, 0.9), insExpr);
+  const _tc = new THREE.Color(),
+    _moss = new THREE.Color(0.3, 0.36, 0.22),
+    _mud = new THREE.Color(0.36, 0.3, 0.22);
+  /** tô màu cả khối: xám ấm sáng 0.56..0.72 (sRGB), ngẫu nhiên ngả rêu / bùn; mặt dưới + chân tối hơn */
+  const grime = (g, wet = 0) => {
+    _tc.setHSL(0.08 + K.r(0, 0.04), 0.05 + K.r(0, 0.06), K.r(0.56, 0.72) - wet * 0.08, THREE.SRGBColorSpace);
+    const r = K.rng();
+    if (r < 0.3) _tc.lerp(_moss, K.r(0.15, 0.35));
+    else if (r < 0.5) _tc.lerp(_mud, K.r(0.1, 0.25));
+    const P = g.attributes.position,
+      c = [];
+    let y0 = 1e9,
+      y1 = -1e9;
+    for (let i = 0; i < P.count; i++) (y0 = Math.min(y0, P.getY(i))), (y1 = Math.max(y1, P.getY(i)));
+    for (let i = 0; i < P.count; i++) {
+      const k = 0.62 + 0.38 * Math.min(1, Math.max(0, 1 - (y1 - P.getY(i)) / 0.25));
+      c.push(_tc.r * k, _tc.g * k, _tc.b * k);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    return g;
+  };
   const blockM = tunnelLight(
     stoneLook(new THREE.MeshStandardMaterial({ color: 0xa29d94, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.3 }), texSize, 0.5, 0.45, 'medieval_blocks_02'),
     insExpr,
@@ -94,13 +117,15 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
 
   /* --- sàn lát: 4 dải phiến đá mỗi 0.9m từ ngã ba ra hết rãnh; sân lát ngoài cửa --- */
   {
-    const parts = [];
-    const slab = (x, z, y, yaw, w, d, slope, th = 0.16) => {
+    const parts = [],
+      outP = [];
+    const slab = (x, z, y, yaw, w, d, slope, th = 0.16, out = false) => {
       const b = new THREE.BoxGeometry(w, th, d);
       b.rotateX(-Math.atan(slope));
       b.rotateY(yaw + K.r(-0.03, 0.03));
       b.translate(x + K.r(-0.015, 0.015), y - th / 2 + K.r(-0.008, 0.008), z + K.r(-0.015, 0.015));
-      parts.push(b.toNonIndexed());
+      if (out) outP.push(grime(b.toNonIndexed()));
+      else parts.push(b.toNonIndexed());
     };
     for (let t = 0.1; t < EXIT.L - 0.05; t += 0.9) {
       const d = Math.min(0.9, EXIT.L - t),
@@ -112,7 +137,7 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
         open = t > EXIT_TP - 1;
       for (const l of [-1.26, -0.42, 0.42, 1.26]) {
         // ngoài cửa (rãnh hở) phiến dày xuống tận đất khoét để không hở chân
-        slab(p.x + p.nx * l, p.z + p.nz * l, F, yaw, 0.87, open ? d + 0.02 : d - 0.03, slope, open ? 0.3 : 0.16);
+        slab(p.x + p.nx * l, p.z + p.nz * l, F, yaw, 0.87, open ? d + 0.08 : d - 0.03, slope, open ? 0.3 : 0.16, t > EXIT_TP + 0.3);
       }
     }
     // sân: 4 x 3 phiến lớn hơn, mép ngoài là bó vỉa dày
@@ -122,11 +147,14 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
         const u = 0.05 + (r + 0.5) * ((SQ_L - 0.1) / 3);
         const x = END.x + END.tx * u + END.nx * l,
           z = END.z + END.tz * u + END.nz * l;
-        slab(x, z, F_END, yaw, 0.86, (SQ_L - 0.1) / 3 - 0.03, 0, Math.max(0.3, F_END - hAt(x, z) + 0.35));
+        slab(x, z, F_END, yaw, 0.86, (SQ_L - 0.1) / 3 - 0.03, 0, Math.max(0.3, F_END - hAt(x, z) + 0.35), true);
       }
     const fl = new THREE.Mesh(mergeGeometries(parts), stoneM);
     fl.receiveShadow = true;
     group.add(fl);
+    const fo = new THREE.Mesh(mergeGeometries(outP), outM);
+    fo.receiveShadow = true;
+    group.add(fo);
   }
 
   /* --- vòng đá cuốn ở ngã ba (trên vách hầm chính) --- */
@@ -260,9 +288,9 @@ export function buildStreamExit(group, { texSize, tunnelLight, profile, archRing
         b = new THREE.BoxGeometry(STAIR.w * K.r(0.97, 1.03), th, STAIR.run + 0.06);
       b.rotateY(yaw + K.r(-0.03, 0.03));
       b.translate(q.x, top - th / 2, q.z);
-      parts.push(b.toNonIndexed());
+      parts.push(grime(b.toNonIndexed(), k / STAIR.n)); // bậc gần nước ẩm, sẫm hơn
     }
-    const m = new THREE.Mesh(mergeGeometries(parts), stoneM);
+    const m = new THREE.Mesh(mergeGeometries(parts), outM);
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   }

@@ -147,7 +147,8 @@ export function exitCut(x, z, h) {
   const q = exitNear(x, z);
   if (q && Math.abs(q.lat) < HW + 0.3 && q.t > EXIT_TP - 0.6 && q.along < 0.6) h = Math.min(h, exitF(q.t) - 0.03);
   const { u, v } = endUV(x, z);
-  if (u > -0.5 && u < SQ_L + 0.05 && Math.abs(v) < HW + 0.3) h = Math.min(h, F_END - 0.03);
+  // sân: đặt đúng mặt sân (đất thấp hơn cũng được đắp lên, để chân đứng đúng trên phiến lát)
+  if (u > -0.5 && u < SQ_L + 0.05 && Math.abs(v) < HW + 0.3) h = u < 0.5 ? Math.min(h, F_END - 0.03) : F_END - 0.03;
   else {
     // đắp đất thoải quanh sân (sườn dốc về phía bắc / suối thấp hơn mặt sân): bờ đất ôm mép phiến lát
     const du = Math.max(0, u - SQ_L, -0.5 - u),
@@ -156,7 +157,7 @@ export function exitCut(x, z, h) {
     if (u > -1.5) h = Math.max(h, F_END - 0.06 - 0.35 * d - 0.45 * d * d);
   }
   const k = stairAt(x, z);
-  if (k >= 0) h = Math.min(h, stairTop(k) - 0.03);
+  if (k >= 0) h = stairTop(k) - 0.03; // bậc: đúng mặt bậc (cả chỗ bờ thấp hơn bậc)
   return h;
 }
 /** Hộp cần vá lưới mịn [x0, x1, z0, z1]: quanh rãnh + sân + bậc */

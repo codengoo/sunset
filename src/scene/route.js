@@ -234,8 +234,13 @@ const DEFS = [
     type: DIRT,
     width: 1.2,
     cut: 0.2,
+    // đầu trên nối vào vòng giữa phía đông cửa hầm ra suối, đi vòng ngoài tường rãnh (cách chân tường >= 2m)
     pts: [
-      [176, -60],
+      [182.2, -43.6],
+      [182.5, -49],
+      [181, -55.5],
+      [179.4, -61.5],
+      [178.5, -67],
       [178, -72],
       [177, -84],
       [175, -95],
@@ -343,8 +348,8 @@ const DEFS = [
     cut: 0.12,
     pts: [
       [175.3, -64.6],
-      [176.3, -65.1],
-      [177.2, -65.5],
+      [176.8, -65.2],
+      [178.6, -65.7],
     ],
   },
   { type: STREAM, width: 1.5, cut: 0.75, pts: streamPts(), ribbon: false },
