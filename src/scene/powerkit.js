@@ -6,18 +6,18 @@ import { pbr, roughDesat } from './props.js';
 
 /* id texture, tile (m), màu nhuộm, tuỳ chọn */
 const SPEC = {
-  conc: { id: 'concrete_wall_008', tile: 4, color: 0xd8d4cc }, // tường bê tông, bệ, móng
+  conc: { id: 'concrete_wall_008', tile: 4, color: 0xd8d4cc, desat: 0.55 }, // tường bê tông, bệ, móng
   shell: { id: 'concrete_layers_02', tile: 9, color: 0xd6d4d0, desat: 0.85 }, // tháp giải nhiệt (vệt ván khuôn trượt ngang)
   dome: { id: 'concrete_wall_008', tile: 6, color: 0xeeece6, desat: 0.6 }, // vỏ lò bê tông dự ứng lực
   slab: { id: 'concrete_floor_worn_001', tile: 6, color: 0xc9c5bc }, // mặt nền, sân ga hàng, nắp hào cáp
-  clad: { id: 'box_profile_metal_sheet', tile: 3, color: 0x9fb2c2, rmin: 0.45, metal: 0.35, desat: 1 }, // vách tôn sóng nhà tua-bin
-  cladW: { id: 'box_profile_metal_sheet', tile: 3, color: 0xdcdad4, rmin: 0.45, metal: 0.3, desat: 1 }, // vách tôn trắng (kho, nhà phụ)
+  clad: { id: 'box_profile_metal_sheet', tile: 3, color: 0x9fb2c2, k: 2.3, rmin: 0.45, metal: 0.3, desat: 1 }, // vách tôn sóng nhà tua-bin
+  cladW: { id: 'box_profile_metal_sheet', tile: 3, color: 0xdcdad4, k: 2.5, rmin: 0.45, metal: 0.25, desat: 1 }, // vách tôn trắng (kho, nhà phụ)
   steel: { id: 'metal016', tile: 2, color: 0xb4b8b8, rmin: 0.4, metal: 0.6 }, // thép mạ kẽm: cột điện, cổng, giá đỡ
   steelD: { id: 'metal032', tile: 2, color: 0x8a8e90, rmin: 0.4, metal: 0.5 }, // khung thép, lan can, cửa
   red: { id: 'painted_metal004', tile: 2, color: 0xffffff, rmin: 0.45 }, // sơn đỏ báo không (cột vượt biển)
   white: { id: 'painted_metal004', tile: 2, color: 0xf2f2f2, rmin: 0.45, desat: 1 }, // sơn trắng
-  tank: { id: 'blue_metal_plate', tile: 2, color: 0x9ea6a8, rmin: 0.45, metal: 0.3, desat: 0.85 }, // vỏ máy biến áp (xám)
-  kiosk: { id: 'container_side', tile: 3, color: 0x6f8a70, rmin: 0.5, desat: 0.9 }, // kiốt TBA (sơn xanh)
+  tank: { id: 'blue_metal_plate', tile: 2, color: 0x9ea6a8, k: 1.9, rmin: 0.45, metal: 0.2, desat: 0.9 }, // vỏ máy biến áp (xám)
+  kiosk: { id: 'container_side', tile: 3, color: 0x7fa080, k: 1.6, rmin: 0.5, desat: 0.9 }, // kiốt TBA (sơn xanh)
   gravel: { id: 'clean_pebbles', tile: 2.5, color: 0xb8b2a6 }, // sân trạm rải sỏi
   asph: { id: 'asphalt_02', tile: 6, color: 0xb0b0b0 }, // đường nội bộ
   rock: { id: 'rock_face_03', tile: 5, color: 0xa29a8e }, // đá hộc kè chắn sóng
@@ -25,7 +25,7 @@ const SPEC = {
   slate: { id: 'roof_slates_02', tile: 3, color: 0xa8a8a8 }, // mái ngói đá
   roofM: { id: 'rusty_corrugated_iron', tile: 3, color: 0x9a9a96, desat: 0.7 }, // mái tôn
   glass: { id: 'surface_imperfections003', tile: 1.5, color: 0x6f9a92, rmin: 0.2, metal: 0.1 }, // sứ / kính cách điện
-  win: { id: 'surface_imperfections003', tile: 2, color: 0x3a4a58, rmin: 0.15, metal: 0.2, win: true }, // cửa kính (sáng đèn ban đêm)
+  win: { id: 'surface_imperfections003', tile: 2, color: 0x5d7286, rmin: 0.12, metal: 0.5, win: true }, // cửa kính (sáng đèn ban đêm)
   wire: { id: 'metal027', tile: 2, color: 0x55595c, rmin: 0.45, metal: 0.7 }, // dây nhôm lõi thép
   lamp: { id: 'plastic006', tile: 1, color: 0xf6f0e0, rmin: 0.3, lamp: 0xffd9a0 }, // chụp đèn (tự sáng ban đêm)
   beacon: { id: 'plastic006', tile: 1, color: 0xd02018, rmin: 0.3, lamp: 0xff2010 }, // đèn báo không đỏ
@@ -52,6 +52,7 @@ export function mat(key) {
   });
   const rmin = o.rmin ?? 0.6,
     ds = o.desat ?? 0;
+  if (o.k) m.color.multiplyScalar(o.k); // ảnh gốc tối (tôn sơn đỏ, thép xanh) -> nâng sáng sau khi khử màu
   roughDesat(m, rmin, ds); // hằng số là uniform: mọi vật liệu dùng chung 1 chương trình shader
   if (o.lamp || o.win) {
     m.emissive = new THREE.Color(o.lamp || 0xffc887);
