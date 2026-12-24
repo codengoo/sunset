@@ -186,3 +186,15 @@ select.tg option{background:#141a2e;color:#fff}
 .tidel{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:rgba(255,255,255,.72);margin-top:6px}
 .tidel i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
 .tidel b{font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+/* bảng thời tiết */
+.wxpop{width:340px}
+.wxpop .qh{flex-wrap:wrap}
+.wxnow{margin-left:auto;opacity:.7;font-size:11.5px}
+.wxg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.wxo{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;background:transparent;border:1px solid transparent;color:#fff;border-radius:10px;padding:6px 8px;cursor:pointer;font:inherit}
+.wxo .ic{grid-row:1/3;width:1.6em;height:1.6em}
+.wxo small{opacity:.68;font-size:10.5px;line-height:1.3}
+.wxo:hover,.wxo:focus-visible{background:rgba(255,255,255,.1);outline:none}
+.wxo.on{border-color:rgba(255,138,77,.55);background:rgba(255,122,61,.16)}
+.wxo[data-v=auto]{grid-column:1/3}
+.wxhint{font-size:11px;opacity:.6;padding:4px 4px 0}

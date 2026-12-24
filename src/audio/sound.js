@@ -11,6 +11,7 @@ import { createLakeSound } from './lakeSound.js';
 import { createCarSound } from './carSound.js';
 import { createCampfireSound } from './campfireSound.js';
 import { createDiveSound } from './diveSound.js';
+import { createWeatherSound } from './weatherSound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ss = (x, a, b) => {
@@ -67,6 +68,8 @@ export function createSound() {
   dvol.connect(comp);
   const diveSnd = createDiveSound(ctx, master, dvol, noise);
   master.connect(diveSnd.muffle).connect(comp);
+  // mưa / mưa trên mái / gió mạnh / sấm (theo thời tiết)
+  const wxSnd = createWeatherSound(ctx, master, buf);
 
   /* Sóng: hai lớp (rì rào xa + đợt vỗ gần) */
   const waveFar = ctx.createBiquadFilter();
@@ -458,6 +461,7 @@ export function createSound() {
     set(windG.gain, 0.05 + 0.12 * gust + 0.12 * up, 0.25);
     set(wind.frequency, 380 + 380 * gust, 0.3);
     set(leavesG.gain, (0.02 + 0.06 * gust) * (1 - up * 0.7) * (0.4 + 0.6 * day), 0.2);
+    wxSnd.update(s.wx);
     // đêm / ngày
     set(nightG.gain, night * (1 - near * 0.4), 1.2);
     set(birdG.gain, day * (1 - near * 0.5), 1.2);

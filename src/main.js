@@ -11,6 +11,7 @@ import { drawYear, initYearChart, selYear, updRange } from './charts/yearChart.j
 import { S, arcTime, emit, now, on, recompute, setTime } from './state.js';
 import { hydrateIcons, icon, setIconLabel } from './ui/icons.js';
 import { initQuality } from './ui/quality.js';
+import { initWeatherUI } from './ui/weather.js';
 import { createMinimap } from './ui/minimap.js';
 import { createBigMap } from './ui/bigmap.js';
 import { createCompass } from './ui/compass.js';
@@ -70,6 +71,7 @@ const quality = initQuality({
   },
 });
 quality.render();
+const wxUI = initWeatherUI({ store });
 
 /* ---- Âm thanh: chỉ nạp module khi người dùng bật ---- */
 let sound = null,
@@ -277,6 +279,7 @@ function updateScene(dayChanged) {
   curAlt = alt;
   renderTime(t, alt, phase(alt));
   if (!scene) return;
+  scene.weather.clock(t, S.SEL, S.Y);
   scene.setSun(v, S.SEL);
   if (dayChanged) showPath ? scene.buildPath(vecAt) : scene.clearPath();
 }
@@ -393,9 +396,11 @@ requestAnimationFrame(() =>
           if (minimap) minimap.frame();
           if (compass) compass.frame();
           if (bigmap) bigmap.frame();
+          wxUI.frame();
         },
       });
       quality.attach(scene.gpu);
+      wxUI.attach(scene.weather);
       bigmap = createBigMap({
         scene,
         onToggle(open) {

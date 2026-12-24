@@ -1,5 +1,8 @@
 /* Ráp cảnh 3D: renderer, ánh sáng, máy quay, cập nhật theo vị trí mặt trời, vòng lặp, chất lượng */
 import * as THREE from 'three';
+// thời tiết: móc vật liệu toàn cục phải nạp trước mọi module cảnh
+import './weatherhook.js';
+import { createWeather } from './weather.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { addBirds } from './birds.js';
 import { CL_DAY, CL_NIGHT, CL_ORG, CL_PINK, addClouds } from './clouds.js';
@@ -69,7 +72,7 @@ export function createScene(stage, { onFrame } = {}) {
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 80000);
 
-  const { su, stars, twi, refreshEnv, setMoon } = addSky(scene, renderer);
+  const { sky, su, stars, twi, refreshEnv, setMoon } = addSky(scene, renderer);
   const water = addWater(scene);
   addTerrain(scene);
   let veg = null,
@@ -94,7 +97,7 @@ export function createScene(stage, { onFrame } = {}) {
   let mill = addMillInterior(scene, { level: 'mid' });
   mill.castInto(stream.group);
   let bridges = addBridges(scene, { level: 'mid' });
-  const { cloudU } = addClouds(scene);
+  const { clouds, cloudU } = addClouds(scene);
   const { surfU } = addSurf(scene);
   const birds = addBirds(scene);
   // hải đăng leo được (cầu thang xoắn, phòng đèn, ban công) — va chạm + sàn đi bộ
@@ -160,6 +163,8 @@ export function createScene(stage, { onFrame } = {}) {
   const { composer, bloom, grade, ao } = createComposer(renderer, scene, cam);
   // bơi + lặn ở điểm lặn (Hòn Ngọc, nam đảo chính): rạn san hô, cá, xác tàu, hậu kỳ dưới nước
   const dive = addDive(scene, { cam, walker, composer, water, stage });
+  // thời tiết: mây, mưa, giông, sương sớm, cầu vồng; ghi đè ánh sáng/sương/nước sau setSun
+  const weather = createWeather({ scene, renderer, cam, su, sky, hemi, sunL, cloudU, clouds, water, surfU, bloom, grade, stars, birds });
 
   /* Máy quay */
   cam.position.copy(CAM0);
@@ -295,6 +300,7 @@ export function createScene(stage, { onFrame } = {}) {
       lastEnvKey = key;
       envDirty = true;
     }
+    weather.onSun(alt, v);
     return alt;
   }
 
@@ -459,6 +465,7 @@ export function createScene(stage, { onFrame } = {}) {
       buildMs: Math.round(performance.now() - t0),
     };
     buildProps();
+    weather.setLevel(q);
     resize();
     return stats;
   }
@@ -544,6 +551,8 @@ export function createScene(stage, { onFrame } = {}) {
       stream.update(WIND.value);
       harbor.update(WIND.value);
       mill.update(WIND.value, stream.wheelAngle, cam.position);
+      weather.update(dt / 1000);
+      if (weather.takeEnvDirty()) envDirty = true;
       if (envDirty && frame % (quality == 'low' ? 12 : 6) == 0) {
         envDirty = false;
         refreshEnv();
@@ -631,6 +640,7 @@ export function createScene(stage, { onFrame } = {}) {
       car: car.audio(),
       camp: camp.audio,
       dive: dive.audio(),
+      wx: weather.audio(),
     };
   }
   /** Bật/tắt góc nhìn thứ nhất; ra thì trả máy quay về đúng tư thế quỹ đạo trước đó */
@@ -700,6 +710,7 @@ export function createScene(stage, { onFrame } = {}) {
   debug.dive = dive;
   debug.ne = ne;
   debug.camera = cam;
+  debug.weather = weather;
   debug.tp = (x, z, y, tx, ty, tz) => {
     setWalk(true);
     walker.teleport(x, z, y);
@@ -745,5 +756,6 @@ export function createScene(stage, { onFrame } = {}) {
     mapData: () => import('./mapdata.js'),
     clearPath: path.clear,
     renderer,
+    weather,
   };
 }
