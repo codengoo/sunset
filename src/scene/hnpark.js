@@ -15,6 +15,7 @@ import { metalMat } from './watchtower.js';
 import { hAt } from './terrain.js';
 import { registerRegion } from './regions.js';
 import { EXTRA_LINES } from './mapextra.js';
+import { CLEAR_FNS } from './route.js';
 import { WAY, roadQ, wayAt } from './roadnet.js';
 import { BAYS, BAY_D, GATE, HATCH, HN_PARK, HP, LEN, RAMPS, ROAD_B, WALK, WID, ZEBRA_S, hpL, hpW, walkTop } from './hnparksite.js';
 
@@ -27,6 +28,19 @@ const Y = HP.Y,
   RP = 4.25, // nửa bề rộng mặt nhựa đường vào
   RWALK = 2.0;
 const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
+
+/** chừa trống cây / cỏ / hoa: vỉa hè đường vào (+ bó + 0.5 m), dốc lát (cổng, vạch đi bộ đầu cầu), chân giá long môn (mặt bãi: roads.js roadClear) */
+CLEAR_FNS.push((x, z, pad = 0) => {
+  const q = roadQ(x, z);
+  if (q && q.w === RW && q.l > 0 && q.d < RP + RWALK + 1.4 + pad) return true;
+  for (const R of RAMPS) {
+    const dx = x - R.x,
+      dz = z - R.z,
+      t = dx * R.dx + dz * R.dz;
+    if (t > -0.5 && t < R.L + 0.6 && Math.abs(-dx * R.dz + dz * R.dx) < R.hw + 0.7 + pad) return true;
+  }
+  return false;
+});
 
 // bản đồ: mặt bãi (phần phía bắc nằm ngoài lưới đảo Hòn Ngọc, bản đồ địa hình không thấy)
 EXTRA_LINES.push({ pts: [hpW(0.5, WID / 2), hpW(LEN - 0.5, WID / 2)].map(([x, z]) => ({ x, z })), w: WID, col: '#4b4e54', edge: 'rgba(250,246,236,.85)', min: 2.2, name: 'Bãi đỗ Hòn Ngọc' });
