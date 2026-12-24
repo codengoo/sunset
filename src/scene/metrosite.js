@@ -344,7 +344,8 @@ for (const st of MST) {
   for (const k of st.exits) {
     const c = kioskW(k, (KIOSK.a0 + KIOSK.a1) / 2 + (k.apron + k.steps.length * 0.32) / 2, 0),
       len = KIOSK.a1 - KIOSK.a0 + k.apron + k.steps.length * 0.32;
-    CLEAR_RECTS.push({ x: c.x, z: c.z, hx: len / 2 + 1.2, hz: KIOSK.b + 1.2, rot: Math.atan2(k.fz, k.fx) });
+    // chừa cây quanh kiốt (tán cây lớn trùm lên mái / che cửa): 3.5 m trước-sau, 3 m hai bên
+    CLEAR_RECTS.push({ x: c.x, z: c.z, hx: len / 2 + 3.5, hz: KIOSK.b + 3, rot: Math.atan2(k.fz, k.fx) });
     CLEAR_CIRCLES.push({ x: k.x, z: k.z, r: 1 });
   }
 }

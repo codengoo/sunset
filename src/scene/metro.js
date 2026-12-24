@@ -62,7 +62,6 @@ const sm = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const f3 = (v) => (+v).toFixed(3);
 
 /* ======================= ánh sáng ngầm (chèn shader) ======================= */
 export const MU = {
@@ -74,7 +73,9 @@ export const MU = {
 };
 /** mode 'ug': luôn dưới đất; 'cab': theo uCab (cabin thang máy đi từ mặt đất xuống) */
 function ugLight(mat, { mode = 'ug', spec = 1, amb = 1, wet = 0 } = {}) {
-  const ob = mat.onBeforeCompile,
+  // (spec, amb, cab) riêng từng vật liệu là uniform, không nối vào GLSL -> mọi vật liệu ngầm dùng chung 1 chương trình / loại vật liệu gốc
+  const uM1 = { value: new THREE.Vector3(spec, amb, mode == 'cab' ? 1 : 0) },
+    ob = mat.onBeforeCompile,
     ck = mat.customProgramCacheKey;
   mat.fog = false;
   mat.onBeforeCompile = (sh, r) => {
@@ -84,6 +85,7 @@ function ugLight(mat, { mode = 'ug', spec = 1, amb = 1, wet = 0 } = {}) {
     sh.uniforms.uLc = MU.uLc;
     sh.uniforms.uGain = MU.uGain;
     sh.uniforms.uCab = MU.uCab;
+    sh.uniforms.uM1 = uM1;
     sh.vertexShader =
       'varying vec3 vMW;\n' +
       sh.vertexShader.replace(
@@ -96,22 +98,22 @@ hw=instanceMatrix*hw;
 vMW=(modelMatrix*hw).xyz;}`,
       );
     sh.fragmentShader =
-      `varying vec3 vMW;uniform vec3 uL[${NL}];uniform float uLk[${NL}];uniform vec3 uLc;uniform float uGain;uniform float uCab;\n` +
+      `varying vec3 vMW;uniform vec3 uL[${NL}];uniform float uLk[${NL}];uniform vec3 uLc;uniform float uGain;uniform float uCab;uniform vec3 uM1;\n` +
       sh.fragmentShader.replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-{float ins=${mode == 'cab' ? 'uCab' : '1.'};
+{float ins=mix(1.,uCab,uM1.z);
 reflectedLight.indirectDiffuse*=1.-.97*ins;reflectedLight.indirectSpecular*=1.-.9*ins;reflectedLight.directDiffuse*=1.-.98*ins;reflectedLight.directSpecular*=1.-.98*ins;
 vec3 acc=vec3(0.),sp=vec3(0.);vec3 V=normalize(vViewPosition);float gl=1.-roughnessFactor;float pw=mix(8.,160.,gl*gl);
 for(int i=0;i<${NL};i++){vec3 d=uL[i]-vMW;float l2=dot(d,d);if(l2>1600.)continue;vec3 ld=normalize((viewMatrix*vec4(d,0.)).xyz);float at=uLk[i]/(1.+l2*.09)*(1.-smoothstep(900.,1600.,l2));
 float nd=max(dot(ld,normal),0.);acc+=(nd*.8+.2)*at;sp+=pow(max(dot(normal,normalize(ld+V)),0.),pw)*nd*at;}
-vec3 fill=uLc*${f3(0.05 * amb)};
+vec3 fill=uLc*.05*uM1.y;
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*fill*uGain*ins;
-reflectedLight.directDiffuse+=diffuseColor.rgb*uLc*acc*uGain*1.5*ins;reflectedLight.directSpecular+=uLc*sp*(.04+gl*gl)*uGain*${f3(2.2 * spec)}*ins;}`,
+reflectedLight.directDiffuse+=diffuseColor.rgb*uLc*acc*uGain*1.5*ins;reflectedLight.directSpecular+=uLc*sp*(.04+gl*gl)*uGain*2.2*uM1.x*ins;}`,
       );
     void wet;
   };
-  mat.customProgramCacheKey = () => (ck ? ck.call(mat) : '') + 'm1' + mode + spec + amb;
+  mat.customProgramCacheKey = () => (ck ? ck.call(mat) : '') + 'm1';
   mat.needsUpdate = true;
   return mat;
 }
@@ -1349,7 +1351,8 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
 
   /* ================= cửa lên: giếng thang máy + cabin + kiốt ================= */
   const kioskM = {
-    granite: matte(pbrMat('granite_tile', texSize, 1), { sat: 0.6, k: 0.95, rough: 0.55, env: 0.3 }),
+    // bệ kiốt: granite sẫm của texture nâng sáng (ngoài trời trông như khối đá xám, không đen kịt)
+    granite: matte(pbrMat('granite_tile', texSize, 1), { sat: 0.5, k: 1.7, rough: 0.55, env: 0.3 }),
     steel: matte(pbrMat('metal032', texSize, 1, { color: 0x3c4146 }), { sat: 0.3, k: 1, rough: 0.4, env: 0.4 }),
     clad: matte(pbrMat('box_profile_metal_sheet', texSize, 1, { color: 0x9aa3ab }), { sat: 0.3, k: 1, rough: 0.5, env: 0.35 }),
     roof: matte(pbrMat('concrete_floor_worn_001', texSize, 1, { color: 0xc9c6bf }), { sat: 0.4, k: 1, rough: 0.8, env: 0.25 }),
@@ -1833,7 +1836,43 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
 
   /* ================= cập nhật mỗi khung ================= */
   let under = false,
-    hideWater = false;
+    hideWater = false,
+    deep = false;
+  /* Không vẽ ngoài trời khi ở sâu dưới đất. regions.js (registerPortal) đã ẩn phần lớn vùng ở xa, nhưng giữ các nhóm gốc lớn
+   * (thảm thực vật, địa hình > 1200 m) và vùng có máy quay nằm trong khung bao — ở ga Hoàng Hôn vẫn còn ~11 triệu tam giác
+   * của đảo chính bị vẽ rồi bị vách ga che hết. Ở đây ẩn các nhóm gốc ngoài trời CHỈ trong lúc renderer.render() chạy
+   * (scene.onBeforeRender -> onAfterRender), trả lại đúng `visible` cũ ngay sau đó: không đụng trạng thái của module khác.
+   * Nhóm có đèn bên trong thì giữ (đổi số đèn = biên dịch lại mọi shader). */
+  {
+    const keep = new Set([root, ...kiosks]), // cabin thang máy nằm trong nhóm kiốt
+      lit = new Map(),
+      hid = [],
+      B0 = scene.onBeforeRender,
+      A0 = scene.onAfterRender;
+    let litT = 0;
+    scene.onBeforeRender = function (...a) {
+      B0.apply(this, a);
+      if (!deep) return;
+      if (++litT > 240) ((litT = 0), lit.clear()); // nhóm có thể được gắn thêm đèn sau (stageAdd)
+      for (const c of scene.children) {
+        if (!c.visible || keep.has(c) || c.isLight || c.isCamera) continue;
+        let L = lit.get(c);
+        if (L === undefined) {
+          L = false;
+          c.traverse((o) => o.isLight && (L = true));
+          lit.set(c, L);
+        }
+        if (L) continue;
+        c.visible = false;
+        hid.push(c);
+      }
+    };
+    scene.onAfterRender = function (...a) {
+      for (const c of hid) c.visible = true;
+      hid.length = 0;
+      A0.apply(this, a);
+    };
+  }
   const lampOrder = lamps.map((_, i) => i),
     dist2 = new Float32Array(lamps.length + 8);
   const yawOf = (p) => Math.atan2(p.tz, p.tx);
@@ -2013,6 +2052,8 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
     under = walking && P.y < gY - 3 && P.y < 0;
     hideWater = under && P.y < -6;
     if (hideWater && water) water.visible = false;
+    // sâu từ sảnh trên trở xuống (cửa thang máy đã khép sau lưng): không chỗ nào nhìn ra ngoài trời
+    deep = under && feet < CONC_Y + 2.5;
     let nearCab = null,
       nd = 1e9;
     for (const E of elevs) {

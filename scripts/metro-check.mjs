@@ -9,11 +9,22 @@
  *        đi bộ thật (walker.update 60 khung/s): kiốt -> thang máy xuống -> hành lang -> sảnh -> thang bộ -> sân ga,
  *        lên tàu khi cửa mở, đi theo tàu tới ga sau, xuống tàu.
  * Thoát mã 1 nếu có lỗi. */
-import '../src/scene/mtnpatch.js';
-import { BED_Y, CAR, CONC_H, CONC_Y, HALL_H, KIOSK, LAT_BACK, LAT_WALL, M1, MST, PLAT_Y, SHAFT, STAIR, TUBE_R, TUBE_YC, fW, groundY, kioskW, m1At, m1Lat } from '../src/scene/metrosite.js';
-import { METRO, ROADS, STD, nearest } from '../src/scene/routes-plan.js';
-import { HN, hnAt, hnF } from '../src/scene/hnroute.js';
-import { BRANCH, LH } from '../src/scene/route.js';
+import { register } from 'node:module';
+// chạy module của Vite trong Node: texload.js nhập ktx2-list.json không kèm `with { type: 'json' }` và dùng import.meta.env
+const HOOK = `export async function load(u, c, n) {
+  const r = await n(u, u.endsWith('.json') ? { ...c, importAttributes: { type: 'json' } } : c);
+  if (r.format == 'module' && r.source && /\\/src\\//.test(u)) {
+    const s = String(r.source);
+    if (s.includes('import.meta.env')) return { ...r, source: s.replaceAll('import.meta.env', '({ BASE_URL: "/", DEV: false, PROD: true })') };
+  }
+  return r;
+}`;
+register('data:text/javascript,' + encodeURIComponent(HOOK));
+await import('../src/scene/mtnpatch.js');
+const { BED_Y, CAR, CONC_H, CONC_Y, HALL_H, KIOSK, LAT_BACK, LAT_WALL, M1, MST, PLAT_Y, SHAFT, STAIR, TUBE_R, TUBE_YC, fW, groundY, kioskW, m1At, m1Lat } = await import('../src/scene/metrosite.js');
+const { METRO, ROADS, STD, nearest } = await import('../src/scene/routes-plan.js');
+const { HN, hnAt, hnF } = await import('../src/scene/hnroute.js');
+const { BRANCH, LH } = await import('../src/scene/route.js');
 
 let bad = 0;
 const fail = (m) => (bad++, console.log('  ✗ ' + m));
@@ -216,7 +227,7 @@ if (cdp) {
     step(30);
     log.push(['ngoài kiốt', __sx.camPos()]);
     log.push(['vào kiốt', goTo(inK.x, inK.z)]);
-    const E = M.elevs.find((e) => e.k === k);
+    const E = M.elevs.find((e) => e.k.key === k.key); // so khoá: sau HMR trang có thể nạp metrosite.js?t=... khác bản import ở đây
     log.push(['chờ cửa thang máy', wait(() => E.door > 0.95, 60 * 20)]);
     log.push(['vào cabin', goTo(cabC.x, cabC.z)]);
     log.push(['xuống tới sảnh dưới', wait(() => E.at == 0 && E.door > 0.95, 60 * 40), __sx.camPos()]);
