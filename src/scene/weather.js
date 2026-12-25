@@ -120,8 +120,8 @@ export function createWeather({ scene, renderer, cam, su, sky, hemi, sunL, cloud
   water.material.fragmentShader = water.material.fragmentShader
     .replace('uniform vec3 waterColor;', 'uniform vec3 waterColor;uniform float wxCap;uniform vec3 wxCapC;')
     .replace(
-      'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
-      `vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );
+      'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) * (1.-.6*hcK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );',
+      `vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) * mix(.55,1.,shK) * (1.-.6*hcK) + vec3(gn.x/gn.y,0.,gn.z/gn.y)*2.2 );
       if(wxRain>.01){float rf=1.-smoothstep(15.,60.,distance(worldPosition.xyz,eye));vec2 rr=wxRipple(worldPosition.xz,wxT)*wxRain*rf;surfaceNormal=normalize(surfaceNormal+vec3(rr.x,0.,rr.y)*1.6);}`,
     )
     .replace(

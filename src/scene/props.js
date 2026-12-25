@@ -45,7 +45,10 @@ function loadShared(url) {
   else e.users.push(t);
   return t;
 }
+/** ảnh chỉ có bản 512 trong repo: xin 1024 vẫn trả 512 (tránh 404 -> texture trống) */
+const MAX_SIZE = { rusty_metal_02: 512, roof_slates_02: 512 };
 export function pbr(id, size, repeat = 1) {
+  size = Math.min(size, MAX_SIZE[id] || size);
   const k = id + size + repeat;
   if (TEX[k]) return TEX[k];
   const load = (kind, srgb) => {

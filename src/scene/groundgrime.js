@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hAt } from './terrain.js';
-import { pbrMat } from './props.js';
+import { loadTex } from './texload.js';
 
 /* ---------------- atlas cao độ mặt đất ---------------- */
 const CELL = 16, // m mỗi ô
@@ -408,7 +408,12 @@ let _sm = null,
   _tm = null;
 function skirtMat() {
   if (_sm) return _sm;
-  _sm = pbrMat('stony_dirt_path', 1024, 1, { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // repo chỉ có ảnh màu của stony_dirt_path (không có nor_gl / arm)
+  const map = loadTex(`${import.meta.env.BASE_URL}assets/textures/stony_dirt_path_diffuse_1024.webp`);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  _sm = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   _sm.color.setRGB(0.78, 0.72, 0.62);
   _sm.envMapIntensity = 0.25;
   return _sm;
