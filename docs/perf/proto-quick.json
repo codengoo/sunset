@@ -1,0 +1,511 @@
+{
+ "when": "2026-12-25T04:30:52.725Z",
+ "q": "high",
+ "unlocked": false,
+ "sec": 16,
+ "points": {
+  "fly": {
+   "name": "Bay đảo chính → Núi Mây",
+   "frames": 401,
+   "sec": 18,
+   "fps": 22.2,
+   "low1": 0.8,
+   "p50": 18.1,
+   "max": 2539.2,
+   "over50": 29,
+   "long": [
+    [
+     439,
+     2539
+    ],
+    [
+     5811,
+     2168
+    ],
+    [
+     4085,
+     531
+    ],
+    [
+     5081,
+     372
+    ],
+    [
+     5453,
+     358
+    ],
+    [
+     7978,
+     267
+    ],
+    [
+     4885,
+     196
+    ],
+    [
+     8405,
+     175
+    ]
+   ],
+   "calls": 1986,
+   "tris": 20278396,
+   "programs": 338,
+   "textures": 622,
+   "geometries": 1552,
+   "heapMB": 818,
+   "newPrograms": 2,
+   "vramMB": 2678,
+   "cam": [
+    -551.53,
+    645,
+    1652.66
+   ]
+  },
+  "all": {
+   "name": "Toàn cảnh 12:00",
+   "frames": 654,
+   "sec": 16.1,
+   "fps": 40.5,
+   "low1": 27.4,
+   "p50": 18,
+   "max": 37.1,
+   "over50": 0,
+   "long": [],
+   "calls": 2573,
+   "tris": 12186634,
+   "programs": 338,
+   "textures": 623,
+   "geometries": 1653,
+   "heapMB": 748,
+   "newPrograms": 0,
+   "vramMB": 2682,
+   "cam": [
+    -43.71,
+    1651.59,
+    3743.38
+   ]
+  },
+  "mainDay": {
+   "name": "Đảo chính 12:00",
+   "frames": 572,
+   "sec": 16.2,
+   "fps": 35.3,
+   "low1": 17.6,
+   "p50": 35.1,
+   "max": 71.5,
+   "over50": 11,
+   "long": [
+    [
+     6025,
+     72
+    ],
+    [
+     1624,
+     54
+    ],
+    [
+     8283,
+     54
+    ],
+    [
+     9828,
+     54
+    ],
+    [
+     9882,
+     54
+    ],
+    [
+     9936,
+     54
+    ],
+    [
+     2283,
+     53
+    ],
+    [
+     6096,
+     53
+    ]
+   ],
+   "calls": 2116,
+   "tris": 24719916,
+   "programs": 338,
+   "textures": 624,
+   "geometries": 1581,
+   "heapMB": 701,
+   "newPrograms": 0,
+   "vramMB": 2702,
+   "cam": [
+    514.8,
+    243.46,
+    289.48
+   ]
+  },
+  "dusk": {
+   "name": "Chuyển 12:00 → 19:30",
+   "frames": 577,
+   "sec": 16.2,
+   "fps": 35.6,
+   "low1": 17.6,
+   "p50": 35.1,
+   "max": 70.6,
+   "over50": 10,
+   "long": [
+    [
+     8412,
+     71
+    ],
+    [
+     1800,
+     54
+    ],
+    [
+     5504,
+     54
+    ],
+    [
+     8358,
+     54
+    ],
+    [
+     8535,
+     54
+    ],
+    [
+     12188,
+     54
+    ],
+    [
+     12241,
+     54
+    ],
+    [
+     1747,
+     53
+    ]
+   ],
+   "calls": 2177,
+   "tris": 24898233,
+   "programs": 338,
+   "textures": 625,
+   "geometries": 1588,
+   "heapMB": 735,
+   "newPrograms": 0,
+   "vramMB": 2704,
+   "cam": [
+    514.8,
+    243.46,
+    289.48
+   ]
+  },
+  "weather": {
+   "name": "Đổi thời tiết quang → mưa",
+   "frames": 572,
+   "sec": 18.3,
+   "fps": 31.3,
+   "low1": 2.4,
+   "p50": 35,
+   "max": 2225.2,
+   "over50": 10,
+   "long": [
+    [
+     1905,
+     2225
+    ],
+    [
+     4130,
+     90
+    ],
+    [
+     1672,
+     54
+    ],
+    [
+     7866,
+     54
+    ],
+    [
+     11587,
+     54
+    ],
+    [
+     11641,
+     54
+    ],
+    [
+     602,
+     53
+    ],
+    [
+     15290,
+     53
+    ]
+   ],
+   "calls": 2069,
+   "tris": 24715680,
+   "programs": 341,
+   "textures": 626,
+   "geometries": 1588,
+   "heapMB": 746,
+   "newPrograms": 3,
+   "vramMB": 2729,
+   "cam": [
+    514.8,
+    243.46,
+    289.48
+   ]
+  },
+  "mainNight": {
+   "name": "Đảo chính 19:30",
+   "frames": 574,
+   "sec": 16.2,
+   "fps": 35.5,
+   "low1": 18.6,
+   "p50": 35.1,
+   "max": 54.1,
+   "over50": 9,
+   "long": [
+    [
+     5114,
+     54
+    ],
+    [
+     5168,
+     54
+    ],
+    [
+     5257,
+     54
+    ],
+    [
+     8910,
+     54
+    ],
+    [
+     1370,
+     53
+    ],
+    [
+     3974,
+     53
+    ],
+    [
+     9178,
+     53
+    ],
+    [
+     12351,
+     53
+    ]
+   ],
+   "calls": 2124,
+   "tris": 24893388,
+   "programs": 341,
+   "textures": 626,
+   "geometries": 1588,
+   "heapMB": 723,
+   "newPrograms": 0,
+   "vramMB": 2731,
+   "cam": [
+    514.8,
+    243.46,
+    289.48
+   ]
+  },
+  "mtnRoad": {
+   "name": "Đường Núi Mây (đứng)",
+   "frames": 717,
+   "sec": 16,
+   "fps": 44.7,
+   "low1": 27.6,
+   "p50": 18,
+   "max": 36.6,
+   "over50": 0,
+   "long": [],
+   "calls": 704,
+   "tris": 28007755,
+   "programs": 344,
+   "textures": 635,
+   "geometries": 1723,
+   "heapMB": 713,
+   "newPrograms": 0,
+   "vramMB": 2770,
+   "cam": [
+    -1267.56,
+    82.21,
+    1067.03
+   ]
+  },
+  "drive": {
+   "name": "Lái xe đường Núi Mây",
+   "frames": 405,
+   "sec": 14.2,
+   "fps": 28.5,
+   "low1": 1,
+   "p50": 18,
+   "max": 2723.8,
+   "over50": 25,
+   "long": [
+    [
+     3874,
+     2724
+    ],
+    [
+     1932,
+     1942
+    ],
+    [
+     6598,
+     143
+    ],
+    [
+     13412,
+     90
+    ],
+    [
+     12523,
+     89
+    ],
+    [
+     10829,
+     71
+    ],
+    [
+     12826,
+     71
+    ],
+    [
+     13608,
+     71
+    ]
+   ],
+   "calls": 713,
+   "tris": 27027042,
+   "programs": 364,
+   "textures": 638,
+   "geometries": 1818,
+   "heapMB": 771,
+   "newPrograms": 20,
+   "vramMB": 2813,
+   "cam": [
+    -1308.63,
+    86.64,
+    1084.98
+   ],
+   "end": {
+    "v": 0,
+    "driving": true
+   }
+  },
+  "tunnel": {
+   "name": "Hầm, ngã ba Hòn Ngọc",
+   "frames": 556,
+   "sec": 16.1,
+   "fps": 34.5,
+   "low1": 23.7,
+   "p50": 35.1,
+   "max": 54,
+   "over50": 2,
+   "long": [
+    [
+     10769,
+     54
+    ],
+    [
+     14540,
+     52
+    ]
+   ],
+   "calls": 1728,
+   "tris": 37280284,
+   "programs": 365,
+   "textures": 668,
+   "geometries": 1832,
+   "heapMB": 819,
+   "newPrograms": 0,
+   "vramMB": 2885,
+   "cam": [
+    92.81,
+    9.31,
+    55.77
+   ]
+  },
+  "train": {
+   "name": "Ngồi tàu đang chạy",
+   "frames": 919,
+   "sec": 16.1,
+   "fps": 57,
+   "low1": 54.5,
+   "p50": 17.5,
+   "max": 18.6,
+   "over50": 0,
+   "long": [],
+   "calls": 720,
+   "tris": 10150411,
+   "programs": 366,
+   "textures": 690,
+   "geometries": 2090,
+   "heapMB": 757,
+   "newPrograms": 0,
+   "vramMB": 2913,
+   "cam": [
+    -919.73,
+    33.3,
+    366.74
+   ],
+   "end": {
+    "v": 16.7,
+    "riding": true
+   }
+  },
+  "walk": {
+   "name": "Đi bộ đảo chính",
+   "frames": 636,
+   "sec": 16.1,
+   "fps": 39.5,
+   "low1": 27.5,
+   "p50": 18.1,
+   "max": 36.6,
+   "over50": 0,
+   "long": [],
+   "calls": 989,
+   "tris": 32204670,
+   "programs": 366,
+   "textures": 691,
+   "geometries": 1872,
+   "heapMB": 744,
+   "newPrograms": 0,
+   "vramMB": 2914,
+   "cam": [
+    97.61,
+    24.7,
+    50.99
+   ],
+   "end": {
+    "walk": true
+   }
+  }
+ },
+ "chrome": "Chrome/159.0.8154.113",
+ "hz": 55.9,
+ "load": {
+  "first3d": 6834,
+  "main": 24765,
+  "built": 79499,
+  "compiled": 80709
+ },
+ "proto": {
+  "inject": "proto/envfix.js,proto/quickfix.js",
+  "run": "await __quick();Q.set({trans:true,single:true,hoist:true,matrix:true});await __bench.wait(6000)"
+ },
+ "viewport": [
+  1600,
+  900,
+  1
+ ],
+ "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 (0x00002584) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "errors": [
+  "warning: THREE.BufferGeometry.toNonIndexed(): BufferGeometry is already non-indexed."
+ ]
+}
