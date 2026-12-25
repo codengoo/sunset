@@ -57,6 +57,7 @@ function glass(size, tint, op) {
     opacity: op,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     envMapIntensity: 1.6,
     emissive: new THREE.Color(1, 0.72, 0.42),
     emissiveIntensity: 0,

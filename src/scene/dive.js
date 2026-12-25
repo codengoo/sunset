@@ -6,6 +6,7 @@
  *    (trong góc tới hạn thấy trời, ngoài phản xạ toàn phần), bọt khí thở ra
  *  - rạn san hô / sinh vật / xác tàu chỉ dựng khi lại gần lần đầu, chỉ vẽ khi ở dưới nước hoặc gần */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { DIVE_SITES, MAX_DEPTH, diveSiteAt, floorAt, seaLevel, waveY } from './divesite.js';
 import { GERST, polarGrid } from './water.js';
@@ -275,6 +276,7 @@ const DBG = {};
 export function addDive(scene, { cam, walker, composer, water, stage, sunL, hemi }) {
   const wu = water.material.uniforms;
   const under = underSurface(water);
+  moving(under.mesh);
   scene.add(under.mesh);
   const grab = new DepthGrab(),
     uwPass = new UnderwaterPass(cam, grab);

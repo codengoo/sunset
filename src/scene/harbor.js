@@ -6,6 +6,7 @@
  * - đèn cảng (Street Lamp 01) ban đêm, đường nhựa có vạch sơn lên vòng đường mòn ngoài
  * Texture / model CC0: xem public/assets/CREDITS.md (mục Bến cảng). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BW, BWC, CONTAINERS, HB, ROAD, bwH, crestY, toL, toW } from './harborsite.js';
 import { meshH } from './terrain.js';
@@ -786,6 +787,7 @@ export function addHarbor(scene, { level = 'mid' } = {}) {
     bb.build(boat);
     boat.position.set(J.a0 + 12, 0, J.b - J.hw - 0.35 - H.B / 2);
     G.add(boat);
+    moving(boat);
     // dây neo mũi / đuôi tới cột neo cầu gỗ: dựng lại khi mực triều đổi (tàu nổi theo triều, dây chùng / căng)
     const bx = boat.position.x,
       bz = boat.position.z;

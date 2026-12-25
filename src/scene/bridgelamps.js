@@ -314,12 +314,21 @@ export function addBridgeLamps(parent, B, { level = 'mid', mats = [] } = {}) {
       gm.metalness = 0;
       gm.emissive.setRGB(1, 0.72, 0.42);
       gm.emissiveIntensity = 0;
-      perLampEmissive(gm, ON, NL);
-      inst(lanternGeo(glass.geo, true), gm, false);
+      // hộp kính kín: mặt sau trước, mặt trước sau (hai nhóm vẽ, mỗi nhóm một mặt; vẽ một lượt thì các tấm chồng sai thứ tự)
+      gm.side = THREE.BackSide;
+      const gf = gm.clone();
+      gf.side = THREE.FrontSide;
+      for (const m of [gm, gf]) perLampEmissive(m, ON, NL);
+      const gg = lanternGeo(glass.geo, true),
+        gn = (gg.index || gg.attributes.position).count;
+      gg.clearGroups();
+      gg.addGroup(0, gn, 0);
+      gg.addGroup(0, gn, 1);
+      inst(gg, [gm, gf], false);
       const bm = new THREE.MeshStandardMaterial({ color: 0xfff1dd, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.3 });
       perLampEmissive(bm, ON, NL);
       inst(lanternGeo(bulb.geo, true), bm, false);
-      lantern.glassM = gm;
+      lantern.glassM = [gm, gf];
       lantern.bulbM = bm;
       apply();
     })
@@ -358,7 +367,7 @@ export function addBridgeLamps(parent, B, { level = 'mid', mats = [] } = {}) {
     });
     halo.visible = streak.visible = any > 0.001;
     if (lantern.glassM) {
-      lantern.glassM.emissiveIntensity = any > 0 ? 3.2 : 0;
+      for (const m of lantern.glassM) m.emissiveIntensity = any > 0 ? 3.2 : 0;
       lantern.bulbM.emissiveIntensity = any > 0 ? 14 : 0;
     }
   }

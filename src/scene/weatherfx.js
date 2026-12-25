@@ -38,6 +38,23 @@ vec4 w=modelMatrix*p;vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
     st.cpu = true;
     return true;
   }
+  /** biên dịch trước mọi biến thể (instancing, khung xương…) của vật liệu ghi độ cao: cơn mưa đầu tiên không khựng */
+  function prepare() {
+    const kinds = new Map();
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry,
+        k = [o.isInstancedMesh, !!o.instanceColor, o.isSkinnedMesh, Object.keys(g.morphAttributes).join(), !!g.attributes.tangent].join('|');
+      if (kinds.has(k)) return;
+      const p = Object.create(o); // vật giả: hình của vật thật + vật liệu ghi độ cao
+      p.material = mat;
+      kinds.set(k, p);
+    });
+    const prevRT = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt);
+    renderer.compile({ traverse: (cb) => kinds.forEach(cb), traverseVisible() {} }, cam, scene);
+    renderer.setRenderTarget(prevRT);
+  }
   const hidden = [];
   function render(cx, cz, top) {
     cx = Math.round(cx / 16) * 16;
@@ -47,6 +64,7 @@ vec4 w=modelMatrix*p;vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
     cam.far = top + 60;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    scene.updateMatrixWorld(); // chạy trong bước cập nhật, trước bước tính ma trận của khung (frame.js)
     const t0 = performance.now();
     hidden.length = 0;
     scene.traverse((o) => {
@@ -59,11 +77,9 @@ vec4 w=modelMatrix*p;vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
       }
     });
     const prevRT = renderer.getRenderTarget(),
-      prevAU = renderer.shadowMap.autoUpdate,
       prevOM = scene.overrideMaterial,
       prevCC = renderer.getClearColor(new THREE.Color()),
       prevCA = renderer.getClearAlpha();
-    renderer.shadowMap.autoUpdate = false;
     scene.overrideMaterial = mat;
     renderer.setRenderTarget(rt);
     renderer.setClearColor(0x000000, 0);
@@ -87,7 +103,6 @@ vec4 w=modelMatrix*p;vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
     renderer.setRenderTarget(prevRT);
     renderer.setClearColor(prevCC, prevCA);
     scene.overrideMaterial = prevOM;
-    renderer.shadowMap.autoUpdate = prevAU;
     for (const o of hidden) o.visible = true;
     st.cx = cx;
     st.cz = cz;
@@ -140,7 +155,7 @@ vec4 w=modelMatrix*p;vY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
     }
     return out.slice(0, max);
   }
-  return { render, poll, at, eaves, st, span, tex: rt.texture };
+  return { prepare, render, poll, at, eaves, st, span, tex: rt.texture };
 }
 
 /* ---------- Mưa: hạt dạng vệt (kéo theo vận tốc) quanh máy quay, nghiêng theo gió, tắt dưới mái / trong hầm ---------- */
@@ -290,8 +305,8 @@ export function createDrips(scene) {
 
 /* ---------- Tia chớp: đường gấp khúc chia đôi ngẫu nhiên + nhánh, dải quay về máy quay, sáng HDR (bloom) ---------- */
 export function createBolt(scene) {
-  const core = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.5, 14), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.55, 0.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const core = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9.5, 14), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true });
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.55, 0.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true });
   const grp = new THREE.Group();
   grp.userData.wxNoOcc = true;
   grp.visible = false;

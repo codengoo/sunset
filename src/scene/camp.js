@@ -12,6 +12,7 @@
  * - va chạm: lều (vách + cửa), cọc dây, ghế, bàn, lửa, khúc gỗ, xe; sàn lều + sàn bến đi được (bậc ≤ 0.2 m)
  * - LOD: xa > 260 m ẩn đồ nhỏ + hiệu ứng lửa (chỉ còn đèn); xa > 900 m ẩn cả trại */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CLEAR_FNS } from './route.js';
@@ -879,6 +880,7 @@ function fireFx(scene, base, cam) {
   const group = new THREE.Group();
   group.position.copy(base);
   scene.add(group);
+  moving(group);
   // ngọn lửa: 5 tấm xoay theo máy quay (trục đứng), mỗi tấm pha nhiễu riêng
   const flames = [];
   const fl = [
@@ -1302,6 +1304,7 @@ export function addCamp(scene, { level = 'mid' } = {}) {
   fireLight.position.set(flx, fy + 0.9, flz);
   fireLight.visible = false;
   scene.add(fireLight);
+  moving(fireLight);
   // vệt ánh lửa hắt trên mặt hồ (dải sáng dọc hướng nhìn, chỉ ban đêm)
   const glowMat = new THREE.ShaderMaterial({
     uniforms: { k: { value: 0 }, t: { value: 0 } },
@@ -1321,6 +1324,7 @@ void main(){float x=abs(vUv.x-.5)*2.;float w=smoothstep(1.,.1,x)*smoothstep(0.,.
   glow.renderOrder = 5;
   glow.frustumCulled = false;
   scene.add(glow);
+  moving(glow);
 
   // cầu gỗ qua suối trên đường mòn tới trại (toạ độ thế giới)
   const Bw = new Bins(),

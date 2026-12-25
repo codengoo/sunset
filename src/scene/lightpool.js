@@ -7,6 +7,7 @@
  * Đèn có tầm chiếu ngoài khung nhìn không chiếu sáng điểm ảnh nào thấy được -> bỏ không đổi hình. Đèn đổ bóng (castShadow) giữ nguyên.
  * Module mới: cứ thêm PointLight như thường, bể tự nhận (quét lại mỗi 2 s). Muốn đèn luôn vẽ riêng: light.userData.noPool = true. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 
 const HIDE = 1 << 30;
 
@@ -18,6 +19,7 @@ export function createLightPool(scene, cam, K = 8) {
     L.position.set(0, -1e4, 0);
     pool.push(L);
     scene.add(L);
+    moving(L);
   }
   let src = [],
     t = -1e9;

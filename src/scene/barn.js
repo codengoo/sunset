@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BARN } from './barnsite.js';
 import { mulberry32, rngKit } from './rng.js';
-import { boxUV, matte, pbrMat, timberGeo } from './props.js';
+import { bulbGlass, boxUV, matte, pbrMat, timberGeo } from './props.js';
 import { addGrime, skirtRect } from './groundgrime.js';
 
 export { BARN };
@@ -518,7 +518,7 @@ export function addBarn(scene) {
 
   {
     // tôn nhựa lấy sáng: trong mờ, không đổ bóng
-    const m = new THREE.Mesh(merge(skyl), new THREE.MeshStandardMaterial({ color: 0xb9b8a2, transparent: true, opacity: 0.55, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.5 }));
+    const m = new THREE.Mesh(merge(skyl), new THREE.MeshStandardMaterial({ color: 0xb9b8a2, transparent: true, opacity: 0.55, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, envMapIntensity: 0.5 }));
     m.name = 'barn-skylight';
     m.receiveShadow = true;
     group.add(m);
@@ -641,12 +641,12 @@ export function addBarn(scene) {
     if (bm) {
       const g = new THREE.Group();
       for (const p of bm.parts) {
-        const mat = p.mat.clone();
+        const { geo, mat } = /glass/.test(p.name) ? bulbGlass(p) : { geo: p.geo, mat: p.mat.clone() };
         if (mat.emissive) {
           mat.emissive.setRGB(1, 0.62, 0.3);
           mat.emissiveIntensity = 0.9;
         }
-        g.add(new THREE.Mesh(p.geo, mat));
+        g.add(new THREE.Mesh(geo, mat));
       }
       const k = 0.11 / Math.max(bm.size.y, 1e-3);
       g.scale.setScalar(k);

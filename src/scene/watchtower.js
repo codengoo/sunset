@@ -9,6 +9,7 @@
  * đường mòn lát đá Grey Stone Path. Ban đêm: đèn hắt sáng thân tháp (tô trong shader, không thêm đèn thật), ô cửa sổ sáng,
  * đèn pha quét chậm (chùm sáng cộng màu), đèn tầng đỉnh. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOWER, ZIP, towerL, towerW } from './towersite.js';
 import { TRAILS, mtnH } from './mtnpatch.js';
@@ -153,6 +154,7 @@ function glassMat(size) {
     opacity: 0.28,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     envMapIntensity: 1.5,
   });
   m.normalScale.set(0.15, 0.15);
@@ -755,7 +757,7 @@ export function addWatchtower(scene, { level = 'mid' } = {}) {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.24, 20).rotateY(Math.PI / 2).translate(0.281, 0, 0), M.lens);
     spot.add(bm, lens);
     // chùm sáng (cộng màu, chỉ ban đêm)
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0d2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0d2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
     const cone = new THREE.Mesh(new THREE.ConeGeometry(9, 170, 24, 1, true).rotateZ(Math.PI / 2).translate(85 + 0.3, 0, 0), beamMat);
     // mờ dần về xa: tô theo toạ độ dọc chùm
     beamMat.onBeforeCompile = (sh) => {
@@ -766,6 +768,7 @@ export function addWatchtower(scene, { level = 'mid' } = {}) {
     spot.add(cone);
     spot.userData.beamMat = beamMat;
     far.add(spot);
+    moving(spot);
   }
   // đèn hắt chân tháp: hộp đèn trên sân trước 3 mặt (+x, +z, -z) và sau (-x)
   for (let s = 0; s < 4; s++) {

@@ -14,6 +14,7 @@
  *   - vũng nước đọng trên bãi giữa các cụm đá khi triều rút (ẩn khi nước còn ngập)
  *   - 3 phao neo (Painted Metal 004 + dây Rope 001) nổi theo triều + sóng */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { getSeaLevel, getTideInfo } from '../tide.js';
 import { arcTime, S } from '../state.js';
 import { IC, hAt, seabedAt } from './terrain.js';
@@ -388,6 +389,7 @@ export function addTideScene(scene, M, level = 'mid') {
       const line = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6, 1, true).translate(0, -0.5, 0), rope);
       group.add(line);
       buoys.push({ g, line, x, z, bed: b, ph: K.r(0, 6) });
+      moving(g, line);
     }
   }
 

@@ -11,6 +11,7 @@
  * Yellow Plaster, Worn Mossy Plasterwall, Mossy Brick, Sandstone Blocks 05, Red Sandstone Pavement,
  * Terracotta Floor Tiles, Chinese Hackberry Bark, Bark Platanus; + Old Wood Floor, Metal 035 (ambientCG) đã có. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLEAR_CIRCLES, CLEAR_FNS } from './route.js';
 import { MTN_MODS, TRAILS, trailQ } from './mtnpatch.js';
@@ -794,6 +795,7 @@ export function addPagoda(scene, { hud = document.body } = {}) {
     hook.position.y = -0.1;
     bellPivot.add(body, hook);
     root.add(bellPivot);
+    moving(bellPivot);
     circ(s, v, 0.45, BT.y);
   }
   const striker = new THREE.Group();
@@ -809,6 +811,7 @@ export function addPagoda(scene, { hud = document.body } = {}) {
     striker.add(log, rope);
     striker.rotation.y = 0;
     root.add(striker);
+    moving(striker);
   }
   // chày dọc trục v (đánh vào hông chuông theo phương v): đặt chày theo phương v
   striker.children[0].rotation.set(0, 0, 0);
@@ -950,6 +953,7 @@ void main(){float t=texture2D(uMap,gl_PointCoord).a;gl_FragColor=vec4(uCol,t*vA*
     return L;
   });
   near.add(candle, flames, yardL, ...extraL);
+  moving(flames);
   scene.add(root);
   root.updateMatrixWorld(true);
   const nearW = new THREE.Group(); // chi tiết gần, toạ độ thế giới (non bộ)

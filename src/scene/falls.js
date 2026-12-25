@@ -8,6 +8,7 @@
  * - lối bậc đá (natstone) từ cao nguyên xuống chân thác; lan can gỗ mép vách; cầu ván nhỏ nơi suối cắt đường ven biển
  * - va chạm: chặn nước sâu (> 0.5 m), vách + lòng hốc, lan can, đá tảng; sàn bậc + cầu */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { natural, trailQ } from './mtnpatch.js';
 import { lakeCarve, lakeQ } from './lakesite.js';
@@ -503,6 +504,7 @@ export function addFalls(scene, { level = 'mid' } = {}) {
   group.add(mist, fog);
   const rainbow = rainbowMesh(C);
   group.add(rainbow);
+  moving(rainbow);
   // hồ chân thác
   const pool = poolMesh(C, normals);
   group.add(pool);

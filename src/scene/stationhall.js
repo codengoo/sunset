@@ -357,7 +357,7 @@ export function addStationHall(scene, { walker = null } = {}) {
     // kính
     const gl = new THREE.Mesh(
       new THREE.PlaneGeometry(qz1 - qz0 - 0.1, 1.55).rotateY(Math.PI / 2).translate(qx0 + 0.05, F + 1.9, (qz0 + qz1) / 2),
-      new THREE.MeshStandardMaterial({ color: 0x9fb6c0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: 0x9fb6c0, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     );
     detail.add(gl);
     // biển "Bán vé"

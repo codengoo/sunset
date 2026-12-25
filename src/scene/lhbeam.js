@@ -8,6 +8,7 @@
  *  - Loé: billboard ở bầu đèn, sáng bừng + tia sao khi trục chùm quét qua máy quay; bị che bởi địa hình / thân tháp.
  *  - Đậm hơn khi sương / mưa (đọc weather.params). Tất cả cộng sáng, không ghi chiều sâu, không đổ / nhận bóng. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { SEA } from './sealevel.js';
 import { hAt } from './terrain.js';
 
@@ -194,6 +195,7 @@ export function addLighthouseBeam(rot, group, { tower, level = 'mid' } = {}) {
   flare.frustumCulled = false;
   flare.renderOrder = 10;
   flare.visible = false;
+  moving(flare);
   group.add(flare);
 
   const lamp = new THREE.Vector3(),

@@ -1,5 +1,6 @@
 /* Bầu trời vật lý (Preetham) + lớp chạng vạng + sao + môi trường PMREM */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { NOISE_GLSL } from './util.js';
 
@@ -34,6 +35,50 @@ function moonTex() {
   return t;
 }
 
+/* Bản đồ môi trường làm mới nhiều lần (đổi giờ, đổi thời tiết). PMREMGenerator của three r160 mỗi lần tạo một render target mới
+ * và huỷ vật liệu nền của nó: shader 'PMREM.Background' biên dịch lại (đứng hình 0.3–3 s) và texture môi trường đổi danh tính nên
+ * mọi vật liệu tính lại khoá chương trình. Ở đây giữ nguyên vật liệu nền + render target, chỉ vẽ đè nội dung; ảnh ra như cũ. */
+class EnvMap extends THREE.PMREMGenerator {
+  constructor(renderer) {
+    super(renderer);
+    this.rt = null;
+    this.cam = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
+    this.bg = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name: 'PMREM.Background', side: THREE.BackSide, depthWrite: false, depthTest: false }));
+  }
+  _allocateTargets() {
+    if (!this.rt) this.rt = super._allocateTargets();
+    this.rt.scissorTest = true; // _cleanup() của three tắt sau mỗi lần
+    return this.rt;
+  }
+  _sceneToCubeUV(scene, near, far, rt) {
+    const r = this._renderer,
+      size = this._cubeSize,
+      { cam, bg } = this,
+      { autoClear, toneMapping } = r;
+    r.getClearColor(bg.material.color);
+    r.toneMapping = THREE.NoToneMapping;
+    r.autoClear = false;
+    cam.near = near;
+    cam.far = far;
+    cam.updateProjectionMatrix();
+    for (let i = 0; i < 6; i++) {
+      const col = i % 3,
+        up = i == 1 ? -1 : 1,
+        fwd = i < 3 ? 1 : -1;
+      if (col == 1) cam.up.set(0, 0, up);
+      else cam.up.set(0, up, 0);
+      cam.lookAt(col == 0 ? fwd : 0, col == 1 ? fwd : 0, col == 2 ? fwd : 0);
+      rt.viewport.set(col * size, i > 2 ? size : 0, size, size);
+      rt.scissor.copy(rt.viewport);
+      r.setRenderTarget(rt);
+      r.render(bg, cam);
+      r.render(scene, cam);
+    }
+    r.toneMapping = toneMapping;
+    r.autoClear = autoClear;
+  }
+}
+
 export function addSky(scene, renderer) {
   const sky = new Sky();
   // chặn NaN/HDR quá lớn ngay trong shader bầu trời
@@ -52,18 +97,19 @@ export function addSky(scene, renderer) {
   scene.add(sky);
 
   // môi trường phản chiếu từ bầu trời
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  let envRT = null;
+  // (vẽ bản sao dùng chung hình + vật liệu: không phải gỡ bầu trời ra khỏi cảnh rồi gắn lại)
+  const env = new EnvMap(renderer),
+    envScene = new THREE.Scene();
   // gồm cả lớp chạng vạng để ánh sáng môi trường khớp màu trời lúc bình minh/hoàng hôn
   function refreshEnv() {
-    envScene.add(sky);
-    envScene.add(twi);
-    if (envRT) envRT.dispose();
-    envRT = pmrem.fromScene(envScene, 0, 0.1, 50000);
-    scene.add(sky);
-    scene.add(twi);
-    scene.environment = envRT.texture;
+    if (!envScene.children.length)
+      for (const o of [sky, twi]) {
+        const c = new THREE.Mesh(o.geometry, o.material);
+        c.scale.copy(o.scale);
+        c.renderOrder = o.renderOrder;
+        envScene.add(c);
+      }
+    scene.environment = env.fromScene(envScene, 0, 0.1, 50000).texture;
   }
 
   // sao
@@ -136,6 +182,7 @@ export function addSky(scene, renderer) {
   halo.scale.setScalar(5200);
   moon.renderOrder = halo.renderOrder = -1;
   scene.add(halo, moon);
+  moving(halo, moon);
   /** Đặt mặt trăng theo hướng (đơn vị) và độ hiện (0..1) */
   function setMoon(dir, vis) {
     moon.position.copy(dir).multiplyScalar(19000);

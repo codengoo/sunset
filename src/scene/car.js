@@ -8,6 +8,7 @@
  * Vật lý động học (mô hình xe đạp): bám mặt đất / mặt cầu (walker.groundAt), nghiêng theo dốc, giảm xóc, không xuống nước,
  * không vào hầm / tháp / nhà; va chạm thân cây, lan can, tường bằng 3 hình tròn dọc thân xe (trượt dọc vật cản). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './props.js';
 import { BIG } from './bigbridge.js';
@@ -316,8 +317,8 @@ function materials(ts) {
     plastic: std({ color: 0x18191b, roughness: 0.78, metalness: 0, normalMap: rub.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.4 }),
     chrome: std({ color: 0xe4e6ea, roughness: 0.1, metalness: 1, envMapIntensity: 1.4 }),
     satin: std({ color: 0xb9bcc2, roughness: 0.3, metalness: 1, envMapIntensity: 1.1 }),
-    glassF: std({ color: 0x1b252c, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6, roughnessMap: dirt.map }),
-    glassR: std({ color: 0x0b1014, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }),
+    glassF: std({ color: 0x1b252c, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, envMapIntensity: 1.6, roughnessMap: dirt.map }),
+    glassR: std({ color: 0x0b1014, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, envMapIntensity: 1.6 }),
     drl: std({ color: 0xffffff, emissive: 0xf2f6ff, emissiveIntensity: 0.4, roughness: 0.2 }),
     head: std({ color: 0x0c0e12, emissive: 0xfff4e0, emissiveIntensity: 0, roughness: 0.05, metalness: 0.5, envMapIntensity: 1.5 }),
     proj: std({ color: 0x9aa4b0, emissive: 0xfff6e8, emissiveIntensity: 0, roughness: 0.15, metalness: 1 }),
@@ -581,6 +582,7 @@ function buildCar(ts) {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
+  moving(group); // thân, bánh, vô lăng
   for (const [k, list] of Object.entries(parts)) {
     const m = new THREE.Mesh(mergeGeometries(list), M[k]);
     m.name = 'car_' + k;

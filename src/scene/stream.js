@@ -3,6 +3,7 @@
  * hai cầu ván chỗ đường mòn cắt ngang. Bên suối: nhà guồng nước (đá + gỗ + mái đá phiến), guồng quay, nước bắn.
  * Trả về vị trí để định vị âm thanh (tiếng suối gần nhất, thác, guồng). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROUTES, STREAM_R as R, SPRING, STREAM_S } from './route.js';
 import { hAt, meshH } from './terrain.js';
@@ -102,6 +103,7 @@ function waterMat() {
     opacity: 1,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
   });
   /* uv.y tăng theo chiều xuôi dòng -> trừ thời gian để vân / bọt trôi xuôi; tốc độ theo độ dốc (aF.x).
    * Trong suốt ở giữa dòng (thấy sỏi lòng suối), Fresnel: nhìn xiên thì phản chiếu trời và đục hơn; bọt trắng ở chỗ dốc / quanh đá */
@@ -276,6 +278,7 @@ export function addStream(scene, { level = 'mid' } = {}) {
     const bedMat = matte(
       pbrMat('river_small_rocks', 512, 1, {
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         transparent: true,
         polygonOffset: true,
         polygonOffsetFactor: -1,
@@ -853,6 +856,7 @@ function addMill(group, { texSize, timberMat, stoneMat, K, circles, segs, decks 
   wm2.castShadow = wm2.receiveShadow = true;
   wheel.add(wm2);
   group.add(wheel);
+  moving(wheel);
   // trục sắt + giá đỡ
   const metal = matte(pbrMat('rusty_metal_02', 512, 1), {
     sat: 0.35,

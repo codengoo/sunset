@@ -9,6 +9,7 @@
  *   càng trượt, rotor chính 2 cánh rủ ở đầu cánh quay chậm theo gió, rotor đuôi
  * - va chạm: sàn bê tông (bậc 0.12 m), trực thăng, cột ống gió, lan can */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WXU } from './weatherhook.js';
 import { matte, pbr } from './props.js';
@@ -595,6 +596,7 @@ export function addHelipad(scene, { level = 'mid' } = {}) {
     WS = { x: PAD.x + 9.6, z: PAD.z - 9.8 };
   ws.grp.position.set(WS.x, HELI.y, WS.z);
   group.add(ws.grp);
+  moving(ws.head);
   const wsBase = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.25, 14), new THREE.MeshStandardMaterial({ color: 0x8f8a82, roughness: 0.9 }));
   wsBase.position.set(WS.x, HELI.y + 0.1, WS.z);
   group.add(wsBase);
@@ -605,6 +607,7 @@ export function addHelipad(scene, { level = 'mid' } = {}) {
   H.grp.position.set(HP.x, PAD.y, HP.z);
   H.grp.rotation.y = HP.yaw;
   group.add(H.grp);
+  moving(H.rotor, H.tail);
 
   // lan can thép mép vách hướng biển: dò chỗ đất ngoài mỏm tụt > 2.5 m
   const steel = new THREE.MeshStandardMaterial({ color: 0xa4a9ab, roughness: 0.42, metalness: 0.55 }),

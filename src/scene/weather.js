@@ -3,6 +3,7 @@
  * setSun() của cảnh đặt giá trị "trời quang" cho ánh sáng / phơi sáng / sương / mây / nước; onSun() chụp lại các giá trị đó
  * làm nền, rồi mỗi khung hình apply() ghi đè = nền × ảnh hưởng thời tiết (không cộng dồn). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { WXU } from './weatherhook.js';
 import { createBolt, createDrips, createOccluder, createRain, createRainbow, createSplash } from './weatherfx.js';
 
@@ -144,6 +145,7 @@ export function createWeather({ scene, renderer, cam, su, sky, hemi, sunL, cloud
     drips = createDrips(scene),
     bolt = createBolt(scene),
     bow = createRainbow(scene);
+  moving(bow.mesh);
   const WIND_DIR = new THREE.Vector2(1, 0.45).normalize();
 
   /* ---- nền (từ setSun) ---- */
@@ -471,6 +473,8 @@ export function createWeather({ scene, renderer, cam, su, sky, hemi, sunL, cloud
       nextStrike = 0;
     },
     occ,
+    /** gọi khi cả cảnh đã nạp: biên dịch trước phần vẽ mưa cần */
+    prepare: occ.prepare,
     renderer,
   };
 }

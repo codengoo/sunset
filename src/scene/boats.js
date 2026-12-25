@@ -11,6 +11,7 @@
  *  - Tàu thứ ba chạy tuyến vòng quanh các đảo khi không ai lái (đỗ chờ khách ở đầu bến chữ T).
  *  - Thuyền ở xa dùng bản đơn giản (LOD). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildJunk, buildYacht, boatMats } from './boatmodels.js';
 import { BOAT_PIER, MOORINGS } from './boatdata.js';
@@ -520,6 +521,8 @@ export function addBoats(scene, { water, hud = document.body } = {}) {
       model.group.add(gang);
     }
     scene.add(root);
+    moving(model.flag); // thân: compose() tự tính ma trận
+    moving.self(root);
     const b = {
       id: d.id,
       model,
@@ -585,6 +588,7 @@ export function addBoats(scene, { water, hud = document.body } = {}) {
   scene.add(headL, headL.target);
   const pierL = new THREE.PointLight(0xffd8a8, 0, 22, 1.7);
   scene.add(pierL);
+  moving(cabinL, headL, headL.target, pierL);
   let night = 0;
 
   /* ---- bàn phím ---- */

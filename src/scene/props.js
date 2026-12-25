@@ -2,6 +2,7 @@
  * cầu gỗ ra biển, cây gãy cạnh chòi, tảng đá trên đỉnh, đá / gốc cây / khúc gỗ rải rác.
  * Trả về danh sách va chạm cho chế độ đi bộ. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mulberry32, rngKit } from './rng.js';
@@ -213,6 +214,61 @@ function toFloat(g) {
   }
   return g;
 }
+/* ---------- Kính của model ----------
+ * Vài glb khai transmission = 1: three vẽ lại TOÀN BỘ vật đục của cảnh vào một texture riêng (~19 ms/khung) rồi kính mới lấy nền từ đó.
+ * Ở đây không dùng transmission:
+ *  - Lantern_01_brass là đồng thau đục (lỗi xuất file): bỏ transmission là đúng vật liệu gốc.
+ *  - bóng đèn: bulbGlass() trộn với nền đã vẽ (kính mỏng, độ khúc xạ quá nhỏ để thấy). */
+/** Chỉ giữ vỏ ngoài của lưới (mảng tam giác liền nhau có bán kính quanh trục y lớn nhất): bỏ mặt trong trùng lên */
+function outerShell(geo) {
+  const P = geo.attributes.position,
+    I = geo.index ? geo.index.array : Uint32Array.from({ length: P.count }, (_, i) => i),
+    at = new Map(),
+    up = [];
+  for (let i = 0; i < P.count; i++) {
+    const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v.toFixed(5)).join();
+    if (!at.has(k)) at.set(k, i);
+    up[i] = at.get(k);
+  }
+  const root = (a) => {
+    while (up[a] !== a) a = up[a] = up[up[a]];
+    return a;
+  };
+  for (let t = 0; t < I.length; t += 3) for (const k of [1, 2]) up[root(I[t + k])] = root(I[t]);
+  const shells = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    const r = root(I[t]);
+    if (!shells.has(r)) shells.set(r, { r: 0, idx: [] });
+    const s = shells.get(r);
+    for (let k = 0; k < 3; k++) {
+      s.idx.push(I[t + k]);
+      s.r = Math.max(s.r, Math.hypot(P.getX(I[t + k]), P.getZ(I[t + k])));
+    }
+  }
+  const out = geo.clone();
+  out.setIndex([...shells.values()].sort((a, b) => b.r - a.r)[0].idx);
+  return out;
+}
+/** Kính bóng đèn từ một phần của model lightbulb_01: { geo, mat } mới, một lượt vẽ, nền thấy xuyên qua.
+ * Mặt trước: phản chiếu + phát sáng, che bớt nền; mặt sau: chỉ góp phản chiếu yếu. */
+export function bulbGlass(part) {
+  const mat = part.mat.clone();
+  mat.color.setRGB(0, 0, 0); // không có phần khuếch tán: kính trong
+  mat.side = THREE.DoubleSide;
+  mat.forceSinglePass = mat.transparent = true;
+  mat.depthWrite = false;
+  mat.blending = THREE.CustomBlending;
+  mat.blendSrc = THREE.OneFactor;
+  mat.blendDst = THREE.OneMinusSrcAlphaFactor;
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(!gl_FrontFacing)totalEmissiveRadiance*=0.;')
+      .replace('#include <opaque_fragment>', 'gl_FragColor=gl_FrontFacing?vec4(outgoingLight*diffuseColor.a,diffuseColor.a*.6):vec4(outgoingLight*diffuseColor.a*.15,0.);');
+  };
+  mat.customProgramCacheKey = () => 'bulbGlass';
+  return { geo: outerShell(part.geo), mat };
+}
+
 /** Nạp model: gộp các mesh theo vật liệu, đặt gốc ở chân (y=0) và tâm thân (xz=0) */
 async function loadModel(id) {
   const g = await gltf.loadAsync(`${BASE}models/${id}.glb`);
@@ -223,6 +279,8 @@ async function loadModel(id) {
     const geo = toFloat(o.geometry.clone()).applyMatrix4(o.matrixWorld);
     const mat = o.material;
     if (mat.map) mat.map.anisotropy = 8;
+    if (mat.transmission) mat.transmission = 0; // xem "Kính của model"
+    if (mat.transparent && mat.side == THREE.DoubleSide) mat.forceSinglePass = true;
     parts.push({ geo, mat, name: mat.name || '' });
   });
   const box = new THREE.Box3();
@@ -719,6 +777,7 @@ export function addProps(scene, M, level) {
         cs = Math.cos(ry),
         sn = Math.sin(ry);
       let last = -1;
+      moving(grp);
       grp.children[0].onBeforeRender = () => {
         const now = performance.now();
         if (now == last) return;

@@ -5,6 +5,7 @@
  *  - rùa biển bơi chậm (mai có vảy, chân chèo vỗ), sứa trong suốt phát sáng nhẹ (sáng rõ ban đêm)
  *  Chỉ cập nhật khi máy quay ở dưới nước / gần điểm lặn. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { DIVE_SITES, floorAt, seaLevel } from './divesite.js';
 import { SEA_LOW, turtleBrain } from './seaswim.js';
 import { mulberry32, rngKit } from './rng.js';
@@ -800,6 +801,7 @@ function makeTurtle(group, idx, site, K) {
   const sc = 1.1 + idx * 0.1;
   root.scale.setScalar(sc);
   group.add(root);
+  moving(root);
   const H = site.S,
     G = site.G,
     R = H.id == 'honngoc' ? 34 : 18,

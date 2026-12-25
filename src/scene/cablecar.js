@@ -9,6 +9,7 @@
  * Texture CC0: Metal Plate / Metal Plate 02 / Blue Metal Plate / Concrete Wall 008 / Concrete Floor Worn 001 /
  * Box Profile Metal Sheet (Poly Haven), Rope 001 + Surface Imperfections 003 (ambientCG). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CLEAR_CIRCLES, CLEAR_RECTS } from './route.js';
@@ -1140,6 +1141,7 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
     m.castShadow = m.receiveShadow = true;
     const [x, z] = stW(S, xw, 0);
     m.position.set(x, S.P + drop - 0.12, z);
+    moving(m);
     group.add(m);
     return m;
   });
@@ -1452,6 +1454,7 @@ export function addCableCar(scene, { level = 'mid', hud = document.body } = {}) 
   const plight = new THREE.PointLight(0xffd9a8, 0, 48, 1.7);
   plight.position.copy(lights[0]);
   group.add(plight);
+  moving(plight);
   function setNight(k) {
     night = k;
     M.lamp.emissiveIntensity = 6 * k;
@@ -1536,6 +1539,7 @@ function glassMat(size, op) {
     opacity: op,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     envMapIntensity: 1.4,
     emissive: 0x000000,
   });

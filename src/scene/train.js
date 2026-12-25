@@ -8,6 +8,7 @@
  *    ngồi / đứng dậy; máy quay đi theo toa; khi tàu đỗ đi ra cửa (hoặc E cạnh cửa) để xuống sân ga.
  *  - Âm thanh: audio(cam) -> trainSound.js (máy, bánh xe qua mối ray, còi, chuông ga). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { FRT, PAX, PAX_CYCLE, PLAT, STN, TRK, Y, freightAt, paxAt } from './railsite.js';
 import { Bin, boxG, glow, lineTrack, mat, sweep, tubeG } from './railgeo.js';
 import { registerRegion } from './regions.js';
@@ -38,6 +39,7 @@ function glassMat() {
     opacity: 0.32,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     envMapIntensity: 1.4,
   });
   GLASS.name = 'rail_glass';
@@ -438,6 +440,7 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
     pax.group.add(g);
   }
   root.add(pax.group);
+  moving(...pax.cars.map((c) => c.g));
   // cửa (instanced: lá cửa thân + kính)
   const doorList = [];
   for (const c of pax.cars) for (const dx of c.C.doors) for (const sd of [1, -1]) doorList.push({ c, dx, sd });
@@ -480,6 +483,7 @@ export function addTrains(scene, { walker, hud = document.body, stations, qualit
       frt.group.add(g);
     });
     root.add(frt.group);
+    moving(...frt.cars.map((c) => c.g));
   }
 
   /* --- va chạm thân tàu (đoạn thẳng động hai bên mỗi toa) --- */

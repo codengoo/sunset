@@ -5,6 +5,7 @@
  * xuống tới điểm thấp nhất của mặt đất dưới mép sân, lan can sắt gỉ chừa ba lối (miệng bậc hầm phía đông, hai đường mòn phía tây).
  * Kích thước / góc dùng chung trong route.js (LH) để va chạm, đường hầm và đường mòn khớp nhau. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LH, lhStep } from './route.js';
 import { hAt } from './terrain.js';
@@ -426,7 +427,7 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   {
     const gap = Math.asin(0.5 / RG);
     const g = new THREE.CylinderGeometry(RG, RG, 2.35, 48, 1, true, Math.PI / 2 - aBal - TAU + gap, TAU - 2 * gap).translate(CX, yt + 1.2, CZ);
-    const glass = new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    const glass = new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
     group.add(new THREE.Mesh(g, glass));
   }
 
@@ -443,6 +444,7 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
     rot.add(lens);
   }
   group.add(rot);
+  moving(rot);
   // chùm sáng thể tích + vệt trên biển + loé (lhbeam.js)
   const beamFx = addLighthouseBeam(rot, group, { tower: { x: CX, z: CZ, r: R0 + 0.3, yTop: yt }, level });
   const beam = new THREE.PointLight(0xffc47a, 0, 140, 1.6);

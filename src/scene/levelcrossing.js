@@ -7,6 +7,7 @@
  *  - Hoạt động theo tàu khách (rail.trains.state()): tàu tới gần (≤ 170 m, đang chạy về phía đường ngang) hoặc đang chiếm đường
  *    ngang, hoặc đỗ ở Ga Hoàng Hôn sắp chạy -> đèn nháy, sau 4 s cần hạ (≈ 6 s); tàu qua hết -> cần nâng, tắt đèn. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GAUGE, PAX, TRK, XING } from './railsite.js';
 import { WAY, XS, wayAt } from './roadnet.js';
@@ -168,6 +169,7 @@ export function addLevelCrossing(scene, { walker = null } = {}) {
     piv.rotation.y = yaw;
     const arm = new THREE.Group();
     piv.add(arm);
+    moving(arm);
     const boom = new THREE.Mesh(stripeGeo(LB, 0.13, 0.09).translate(0.25, 0, 0), boomMat);
     boom.castShadow = true;
     arm.add(boom);
@@ -218,7 +220,7 @@ export function addLevelCrossing(scene, { walker = null } = {}) {
       top = Q.y + 2.6;
     parts.steel.push(boxUV(new THREE.CylinderGeometry(0.04, 0.04, top - g0, 8).translate(Q.x, (top + g0) / 2, Q.z), 1));
     circles.push({ x: Q.x, z: Q.z, r: 0.08, y: Q.y });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshStandardMaterial({ map: warnTex(256), transparent: true, alphaTest: 0.5, roughness: 0.5, metalness: 0, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshStandardMaterial({ map: warnTex(256), transparent: true, alphaTest: 0.5, roughness: 0.5, metalness: 0, side: THREE.DoubleSide, forceSinglePass: true }));
     m.position.set(Q.x + Math.sin(face) * 0.05, top - 0.2, Q.z + Math.cos(face) * 0.05);
     m.rotation.y = face;
     group.add(m);

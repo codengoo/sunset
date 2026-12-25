@@ -14,6 +14,7 @@
  *  - Hiệu năng: khi ở trên mặt đất chỉ vẽ kiốt + cabin thang máy (0 lượt vẽ ngầm); dưới đất chỉ vẽ ga / khúc hầm trong 320 m.
  *    registerPortal cho mỗi cửa kiốt; vùng 'metro' (PLAN_REGIONS) chạy mô phỏng; mặt biển ẩn khi ở dưới đất. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { matte, pbrMat } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
@@ -338,7 +339,7 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
   const cableM = ugLight(P('rubber004', { sat: 0.2, k: 0.45, rough: 0.6 }, { color: 0x2a2a2a }), { spec: 0.6 });
   const benchM = ugLight(P('plastic010', { sat: 0.6, k: 1, rough: 0.4, tint: [0.4, 0.6, 1] }, { color: 0x2f6fb3 }), { spec: 0.8 });
   const panelM = ugLight(P('painted_metal004', { sat: 0.1, k: 0.9, rough: 0.5, tint: [0.25, 0.32, 0.4] }, { color: 0x6c7a88 }), { spec: 0.6 });
-  const glassM = ugLight(new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, side: D, envMapIntensity: 0.3 }), { spec: 2.2 });
+  const glassM = ugLight(new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false, side: D, forceSinglePass: true, envMapIntensity: 0.3 }), { spec: 2.2 });
   const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.98, 0.94).multiplyScalar(2.2), fog: false });
   const lampWarmM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.55).multiplyScalar(2.0), fog: false });
   const blackM = ugLight(new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.4, side: D }), { spec: 0.6 });
@@ -1109,7 +1110,7 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
     const pole = ugLight(P('metal016', { sat: 0.2, k: 1.2, rough: 0.25 }, { color: 0xd8dadc }), { spec: 1.6 });
     const under = ugLight(P('rusty_metal_02', { sat: 0.3, k: 0.45, rough: 0.7 }), { spec: 0.4 });
     const bellow = ugLight(P('rubber004', { sat: 0.2, k: 0.4, rough: 0.7 }, { color: 0x262626 }), { spec: 0.3 });
-    const glass = ugLight(new THREE.MeshStandardMaterial({ color: 0x1d2a30, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.32, depthWrite: false, side: D, envMapIntensity: 0.4 }), { spec: 2.5 });
+    const glass = ugLight(new THREE.MeshStandardMaterial({ color: 0x1d2a30, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.32, depthWrite: false, side: D, forceSinglePass: true, envMapIntensity: 0.4 }), { spec: 2.5 });
     const light = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.98, 0.95).multiplyScalar(2.4), fog: false });
     const head = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.85).multiplyScalar(4), fog: false });
     const tail = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.1, 0.05).multiplyScalar(3), fog: false });
@@ -1348,6 +1349,7 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
     train.add(b);
     bellows.push(b);
   }
+  moving(...cars.map((c) => c.g), ...bellows); // cửa toa nằm trong c.g
 
   /* ================= cửa lên: giếng thang máy + cabin + kiốt ================= */
   const kioskM = {
@@ -1356,7 +1358,7 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
     steel: matte(pbrMat('metal032', texSize, 1, { color: 0x3c4146 }), { sat: 0.3, k: 1, rough: 0.4, env: 0.4 }),
     clad: matte(pbrMat('box_profile_metal_sheet', texSize, 1, { color: 0x9aa3ab }), { sat: 0.3, k: 1, rough: 0.5, env: 0.35 }),
     roof: matte(pbrMat('concrete_floor_worn_001', texSize, 1, { color: 0xc9c6bf }), { sat: 0.4, k: 1, rough: 0.8, env: 0.25 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x9fb9bf, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false, side: D, envMapIntensity: 1 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x9fb9bf, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.25, depthWrite: false, side: D, forceSinglePass: true, envMapIntensity: 1 }),
     floor: matte(pbrMat('granite_tile', texSize, 1, { color: 0xd8d6d0 }), { sat: 0.6, k: 1.05, rough: 0.45, env: 0.3 }),
     lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.9).multiplyScalar(1.6) }),
   };
@@ -1587,6 +1589,7 @@ export function addMetro(scene, { walker, cam, water, renderer, level = 'mid' } 
           landLeaves.push({ m, e, y: ly });
         }
       }
+      moving(cab, ...landLeaves.map((l) => l.m));
       const E = {
         k,
         st,

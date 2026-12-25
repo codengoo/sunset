@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 // thời tiết: móc vật liệu toàn cục phải nạp trước mọi module cảnh
 import './weatherhook.js';
+import { createFrame, moving } from './frame.js';
 import { createWeather } from './weather.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { addBirds } from './birds.js';
@@ -236,6 +237,7 @@ export function createScene(stage, { onFrame } = {}) {
     () => {
       // Hồ Núi Mây trên Đảo núi lớn: mặt nước phản chiếu, bờ sỏi, lau sậy, súng, suối, bến gỗ + thuyền — chặn nước sâu, sàn bến
       lake = addLake(scene, { sea: water, level: 'mid' });
+      frames.mirror(lake.water, lake.mirror);
       walker.addStatic({ zones: [lake.zone] });
       lake.onColliders = () => applyColliders();
     },
@@ -266,17 +268,6 @@ export function createScene(stage, { onFrame } = {}) {
     },
   ];
   MTN_PARTS.forEach((build, i) => deferBuild({ name: 'mtn' + i, ...near(MTN_I), pri: i * 30, build: () => (build(), afterBuild()) }));
-  {
-    // lúa không vẽ trong lượt phản chiếu mặt biển (quá nhỏ để thấy, rất nhiều tam giác)
-    const br = water.onBeforeRender;
-    water.onBeforeRender = function (...a) {
-      if (!terraces) return br.apply(this, a);
-      const v = terraces.rice.visible;
-      terraces.rice.visible = false;
-      br.apply(this, a);
-      terraces.rice.visible = v;
-    };
-  }
   deferBuild({
     name: 'vongHai',
     ...near(NE_I),
@@ -593,19 +584,19 @@ export function createScene(stage, { onFrame } = {}) {
   registerRegion({ name: 'mainIsland', center: { x: IC.x, z: IC.y }, radius: 260, occlude: false });
   // bể 8 đèn điểm (lightpool.js): mỗi điểm ảnh chỉ lặp 8 đèn thay vì ~18; chọn đèn đang bật có tầm chiếu trong khung nhìn
   const lightPool = createLightPool(scene, cam, 8);
-  {
-    // lượt phản chiếu mặt biển (texture 1024): bỏ thêm vật nhỏ hơn 1 texel phản chiếu
-    const br = water.onBeforeRender;
-    water.onBeforeRender = function (...a) {
-      REG.reflect(() => br.apply(this, a));
-    };
-  }
+  // thứ tự khung: ma trận -> bóng -> phản chiếu -> lượt chính -> hậu kỳ (frame.js)
+  const frames = createFrame({ renderer, scene, cam, composer });
+  moving(water, sunL, sunL.target);
+  frames.mirror(water, {
+    when: () => quality != 'low' || frame % 2 == 0, // máy yếu: vẽ lại cách 1 khung hình
+    hide: () => [terraces?.rice], // lúa: quá nhỏ để thấy, rất nhiều tam giác
+    cull: REG.reflect, // texture 1024: bỏ thêm vật nhỏ hơn 1 texel phản chiếu
+  });
 
   /* Chất lượng: 'low' | 'mid' (mặc định) | 'high' */
   let quality = null,
     frame = 0,
     stats = {};
-  const waterBR = water.onBeforeRender;
   function setQuality(q) {
     if (!QUALITY[q]) q = 'mid';
     if (q == quality) return stats;
@@ -632,12 +623,6 @@ export function createScene(stage, { onFrame } = {}) {
     wu.gCount.value = low ? 3 : high ? 8 : 6;
     water.geometry.dispose();
     water.geometry = low ? polarGrid(90, 128) : high ? polarGrid(230, 360) : polarGrid(170, 256);
-    // máy yếu: phản chiếu mặt biển vẽ lại cách 1 khung hình
-    water.onBeforeRender = low
-      ? function (...a) {
-          if (frame % 2 == 0) waterBR.apply(this, a);
-        }
-      : waterBR;
     // dựng lại thực vật theo mức chi tiết
     const t0 = performance.now();
     if (veg) {
@@ -698,6 +683,7 @@ export function createScene(stage, { onFrame } = {}) {
     refreshEnv();
     envDirty = false;
     loader.start();
+    let rainReady = false;
     renderer.setAnimationLoop((t) => {
       const dt = Math.min(100, t - last);
       last = t;
@@ -839,11 +825,15 @@ export function createScene(stage, { onFrame } = {}) {
       PERF.e();
       PERF.b('loader');
       loader.tick();
+      if (loader.marks.compiled && !rainReady) {
+        rainReady = true;
+        weather.prepare();
+      }
       if (!loader.marks.main && !loader.pendingNear({ x: IC.x, z: IC.y }, 260)) loader.mark('main');
       PERF.e();
       renderer.info.reset();
       PERF.b('render');
-      composer.render();
+      frames.render();
       PERF.e();
       perf.frameEnd();
       if (!loader.marks.first3d) loader.mark('first3d');
@@ -1008,6 +998,7 @@ export function createScene(stage, { onFrame } = {}) {
     pr: renderer.getPixelRatio(),
   });
   debug.walk = walk;
+  debug.frame = frames;
   // module dựng trễ: đọc qua getter (null tới khi dựng xong)
   Object.defineProperties(debug, {
     mtn: { get: () => mtn, enumerable: true },

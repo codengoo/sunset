@@ -11,6 +11,7 @@
  *   chậu cây (Potted Plant 01, Potted Plant 04, Planter Pot Clay), gối tựa (Throw Pillows 01), giỏ mây (Wicker Basket 01),
  *   ấm điện (Vintage Electric Kettle), đèn lồng bàn (Wooden Lantern 01). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hAt } from './terrain.js';
 import { boxUV, instanced, loadModels, matte, pbr, pbrMat } from './props.js';
@@ -455,9 +456,9 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
     steel: metal('metal027', 512, { color: 0xd8dadc }),
     copper: metal('copper_metal035', 512),
     ceramic: new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.4, roughnessMap: pbr('surface_imperfections003', 512).arm, envMapIntensity: 0.7 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0xe6efec, transparent: true, opacity: 0.32, roughness: 0.06, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide }),
+    glass: new THREE.MeshStandardMaterial({ color: 0xe6efec, transparent: true, opacity: 0.32, roughness: 0.06, envMapIntensity: 1.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     beans: new THREE.MeshStandardMaterial({ color: 0x3a2214, roughness: 0.55 }),
-    net: new THREE.MeshStandardMaterial({ map: linenT.map, color: 0xd8d0c2, transparent: true, opacity: 0.2, roughness: 1, envMapIntensity: 0.15, side: THREE.DoubleSide, depthWrite: false }),
+    net: new THREE.MeshStandardMaterial({ map: linenT.map, color: 0xd8d0c2, transparent: true, opacity: 0.2, roughness: 1, envMapIntensity: 0.15, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }),
     curtain: matte(pbrMat('rough_linen', ts, 1, { emissive: new THREE.Color(1, 0.62, 0.3), emissiveMap: linenT.map, emissiveIntensity: 0, side: THREE.DoubleSide }), { sat: 0.5, k: 1.1, rough: 0.95, env: 0.15, tint: [1.05, 0.98, 0.88] }),
     shade: matte(pbrMat('rough_linen', 512, 1, { emissive: new THREE.Color(1, 0.66, 0.34), emissiveMap: linenT.map, emissiveIntensity: 0, side: THREE.DoubleSide }), { sat: 0.5, k: 1.1, rough: 0.95, env: 0.15 }),
     bulb: new THREE.MeshStandardMaterial({ color: 0x3a3024, emissive: new THREE.Color(1, 0.66, 0.3), emissiveIntensity: 0, roughness: 0.3 }),
@@ -1143,6 +1144,7 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
     piv.add(g);
     group.add(piv);
     swingObjs.push({ piv, ph: s.ph });
+    moving(piv);
   }
 
   /* ---- đèn điểm: trong quán, trên hiên, bungalow gần nhất ---- */
@@ -1159,6 +1161,7 @@ export function addHonNgoc(scene, { level = 'mid' } = {}) {
   mkLight(CAFE, 0, CAFE.F + 2.3, 5.0, 45, 16);
   const bgLight = new THREE.PointLight(0xffb878, 0, 9, 2);
   group.add(bgLight);
+  moving(bgLight);
 
   scene.add(group);
   // chân cọc / cột nhà sàn / bậc / vách sát đất: ẩm, rêu tảo, vệt bẩn (groundgrime: mạnh hơn ở cọc sát nước)

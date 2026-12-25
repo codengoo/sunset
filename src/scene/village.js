@@ -10,6 +10,7 @@
  *   cầu tre qua suối.
  * Va chạm: sàn nhà / hiên / cầu thang / cầu tre (mặt sàn), vách + lan can (đoạn thẳng), cột / cối / đống rơm (hình tròn). */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BRIDGES_T, BROOK, HOUSES, MEADOW, brookQ, designH, stairFoot } from './terracesite.js';
 import { detailH } from './mtnpatch.js';
@@ -326,6 +327,7 @@ function fire(x, y, z) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
   });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uT = WIND;
@@ -628,6 +630,7 @@ function waterMortar(M, bag, col) {
   const rz = new THREE.Group();
   rz.add(lm);
   piv.add(rz);
+  moving(rz);
   // nước trong máng
   const wm = new THREE.Mesh(
     new THREE.BoxGeometry(0.66, 0.16, 0.26),
@@ -1134,6 +1137,7 @@ export function addVillage(scene, { level = 'mid', models = null } = {}) {
     b.tz = b.z;
     b.root.scale.setScalar(i ? 0.92 : 1.0);
     group.add(b.root);
+    moving(b.root);
     return b;
   });
   addGrime(group);

@@ -7,6 +7,7 @@
  * - bến gỗ nhỏ (Weathered Planks) + thuyền gỗ buộc dây (Rope 001) dập dềnh nhẹ
  * - va chạm: lội được chỗ nông (≤ 0.5 m), chặn ở chỗ sâu; đi được trên bến; thuyền, cọc, đá chặn */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLEAR_FNS } from './route.js';
@@ -792,31 +793,21 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
   wm.blendSrc = THREE.OneFactor;
   wm.blendDst = THREE.OneMinusSrcAlphaFactor;
   group.add(water);
-  // phản chiếu: tối đa 1 lần / khung hình, chỉ khi ở gần (≤ 900 m); Thấp: cách 1 khung; ẩn mặt biển trong lượt vẽ phản chiếu
-  const reflBR = water.onBeforeRender;
-  let allow = true,
-    frame = 0,
+  // phản chiếu (frame.js gọi): chỉ khi ở gần (≤ 900 m); Thấp: cách 1 khung; ẩn mặt biển trong lượt vẽ phản chiếu
+  let frame = 0,
     camNear = true,
     skip = level == 'low' ? 2 : 1;
   // cỏ thẻ / cụm cỏ quanh máy quay (hàng chục nghìn instance, gần như không thấy trong ảnh phản chiếu): ẩn trong lượt phản chiếu
   let grassList = [],
     grassAt = -1e9;
-  water.onBeforeRender = function (renderer, sc, cam) {
-    if (!allow || !camNear) return;
-    allow = false;
+  function notInMirror() {
     if (frame - grassAt > 120) {
       grassAt = frame;
       grassList = [];
-      sc.traverse((o) => o.isInstancedMesh && !o.frustumCulled && o.material && o.material.alphaTest > 0 && grassList.push(o));
+      scene.traverse((o) => o.isInstancedMesh && !o.frustumCulled && o.material && o.material.alphaTest > 0 && grassList.push(o));
     }
-    const sv = sea ? sea.visible : false,
-      gv = grassList.map((o) => o.visible);
-    if (sea) sea.visible = false;
-    for (const o of grassList) o.visible = false;
-    reflBR.call(this, renderer, sc, cam);
-    if (sea) sea.visible = sv;
-    grassList.forEach((o, i) => (o.visible = gv[i]));
-  };
+    return [sea, ...grassList];
+  }
 
   // suối
   const inflow = inflowMesh(normals);
@@ -915,6 +906,7 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
   boat.position.set(BOAT.x, LAKE.L - 0.16, BOAT.z);
   boat.rotation.y = -BOAT.yaw;
   group.add(boat);
+  moving(boat);
   {
     const [px, pz] = dockW(DOCK.len - 0.25 + 0.02, -(DOCK.w / 2 + 0.06)),
       a = new THREE.Vector3(px, DOCK.y + 0.62, pz),
@@ -1040,6 +1032,9 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
   let t0 = 0;
   const api = {
     group,
+    water,
+    /** cách vẽ ảnh phản chiếu mặt hồ, cho frame.mirror() */
+    mirror: { when: () => camNear && frame % skip == 0, hide: notInMirror },
     zone,
     colliders: () => ({ circles: [...dock.circles, ...boatC, ...rockC], segs: dock.segs }),
     onColliders: null,
@@ -1047,7 +1042,6 @@ export function addLake(scene, { sea = null, level = 'mid' } = {}) {
     update(t, cam) {
       frame++;
       camNear = Math.hypot(cam.x - LAKE.x, cam.z - LAKE.z) < 900 && group.visible;
-      allow = frame % skip == 0;
       wm.uniforms.time.value = t;
       inflow.tex.offset.y = -t * 0.9;
       // thuyền dập dềnh nhẹ

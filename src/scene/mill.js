@@ -8,11 +8,12 @@
  * - bàn gỗ (Wooden Table 01) dưới cửa sổ, ê-tô, mỏ lết, búa, cưa treo tường, thùng gỗ, can dầu
  * Trả về va chạm, update (theo góc guồng), trạng thái cho âm thanh. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MILL } from './stream.js';
-import { WEATHERED, boxUV, instanced, matte, pbr, pbrMat, timberBox } from './props.js';
+import { WEATHERED, boxUV, bulbGlass, instanced, matte, pbr, pbrMat, timberBox } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
 import { tex } from './util.js';
 import { addGrime } from './groundgrime.js';
@@ -358,6 +359,7 @@ export function addMillInterior(scene, { level = 'mid' } = {}) {
     pit.add(new THREE.Mesh(hub, mat.steel));
   }
   group.add(pit);
+  moving(pit);
 
   /* --- trục trung gian: bánh răng lồng đèn + puli lớn --- */
   const lay = new THREE.Group();
@@ -379,6 +381,7 @@ export function addMillInterior(scene, { level = 'mid' } = {}) {
     lay.add(new THREE.Mesh(mergeGeometries(pp.map(nonIdx)), mat.iron));
   }
   group.add(lay);
+  moving(lay);
   // ổ trục: tấm gang trên tường + cột gỗ có gối đỡ
   {
     add('iron', new THREE.BoxGeometry(0.04, 0.3, 0.3).translate(R.x0 + 0.02, LY, W.z));
@@ -440,6 +443,7 @@ export function addMillInterior(scene, { level = 'mid' } = {}) {
     rotor.add(new THREE.Mesh(mergeGeometries(rc.map(nonIdx)), mat.copper));
     rotor.add(new THREE.Mesh(mergeGeometries(ri.map(nonIdx)), mat.iron));
     gen.add(rotor);
+    moving(rotor);
     segs.push({ ax: GEN.x - 0.62, az: GEN.z, bx: GEN.x + 0.58, bz: GEN.z, r: 0.37, top: FY + 1.5 });
   }
   group.add(gen);
@@ -481,6 +485,7 @@ export function addMillInterior(scene, { level = 'mid' } = {}) {
       nd.position.set(cx, cy - 0.0615, zf + 0.06);
       group.add(nd);
       needles.push({ g: nd, v0, ph: Math.random() * 6 });
+      moving(nd);
       // cọc đấu dây dưới đồng hồ
       for (const s of [-1, 1]) add('copper', new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8).rotateX(Math.PI / 2).translate(cx + s * 0.04, cy - 0.14, zf + 0.015));
     });
@@ -671,15 +676,14 @@ export function addMillInterior(scene, { level = 'mid' } = {}) {
       const s = 1.5,
         bg = new THREE.Group();
       for (const p of B.parts) {
-        const m = p.mat.clone();
+        const { geo, mat: m } = /glass/.test(p.name) ? bulbGlass(p) : { geo: p.geo, mat: p.mat.clone() };
         m.emissive = new THREE.Color(1, 0.62, 0.3);
         m.emissiveIntensity = /glass/.test(p.name) ? 2.2 : 1.2;
         if (/glass/.test(p.name)) {
-          m.transparent = true;
           m.opacity = Math.max(m.opacity, 0.85);
         }
         bulbMats.push(m);
-        const mesh = new THREE.Mesh(p.geo, m);
+        const mesh = new THREE.Mesh(geo, m);
         shared.add(mesh);
         bg.add(mesh);
       }

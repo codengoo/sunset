@@ -239,13 +239,17 @@ export function createRegions({ scene, cam, renderer, hAt, quality = () => 'mid'
       bottom: _sb.min.y,
     };
   }
-  const _v = new THREE.Vector3();
+  const _v = new THREE.Vector3(),
+    measured = new WeakSet();
   function refreshAuto() {
     const seen = new Set();
     for (const root of scene.children) {
       if (root.isLight || root.isCamera || root.userData.noRegion) continue;
       seen.add(root);
-      root.updateMatrixWorld();
+      if (!measured.has(root)) {
+        measured.add(root); // nhóm vừa gắn: khung vẽ kế tiếp mới tính ma trận (frame.js)
+        root.updateMatrixWorld();
+      }
       const b = boundsOf(root);
       let r = auto.get(root);
       if (!b || b.r > 1200) {
@@ -298,8 +302,8 @@ export function createRegions({ scene, cam, renderer, hAt, quality = () => 'mid'
     return false;
   }
   const reflSet = new Set();
-  /** chạy fn (vẽ phản chiếu) với các vật quá nhỏ cho texture phản chiếu tạm ẩn */
-  function reflect(fn) {
+  /** ẩn các vật quá nhỏ cho texture phản chiếu; trả về hàm hiện lại */
+  function reflect() {
     const hid = [];
     for (const o of reflSet) {
       if (!o.parent) {
@@ -311,11 +315,9 @@ export function createRegions({ scene, cam, renderer, hAt, quality = () => 'mid'
         o.layers.mask = CULL_MASK;
       }
     }
-    try {
-      fn();
-    } finally {
+    return () => {
       for (let i = 0; i < hid.length; i += 2) hid[i].layers.mask = hid[i + 1];
-    }
+    };
   }
   function collect() {
     cand = [];

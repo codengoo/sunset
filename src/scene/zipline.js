@@ -8,6 +8,7 @@
  * cổng + tay vịn ròng rọc Metal 032, vỏ ròng rọc Metal Plate, bánh xe + cột neo Metal 016 / 027, dây đai Fabric 039,
  * đệm cao su + tay nắm Plastic 006, sàn + bậc gỗ Weathered Planks, cột + dầm gỗ Raw Plank Wall, móng + khối neo Concrete Layers 02. */
 import * as THREE from 'three';
+import { moving } from './frame.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOWER, ZIP, towerL, zipL, zipW } from './towersite.js';
 import { WT, ZG, bar, fix, metalMat, tube } from './watchtower.js';
@@ -171,6 +172,7 @@ export function addZipline(scene, { level = 'mid', hud = document.body } = {}) {
       pv.userData.sd = sd;
       startNear.add(pv);
       gates.push(pv);
+      moving(pv);
     }
   }
   root.add(start);
@@ -361,6 +363,7 @@ export function addZipline(scene, { level = 'mid', hud = document.body } = {}) {
     D.build(harness, false);
   }
   root.add(trolley, harness);
+  moving(trolley, harness);
 
   /* ================= người đi ================= */
   const keys = new Set();
