@@ -110,7 +110,9 @@ const DEF = [
   // biển (kè), cong chữ S R25/R25 qua cầu bản trên suối (s ≈ 155) rồi vào đúng tiếp tuyến trục Cầu đá vòm (bigbridge.js BIG.ux/uz)
   { id: 'main', name: ROADS.roadMain.name, src: ROADS.roadMain.pts, isle: 'main', kinds: [K(0, 12, 'k'), K(12, 32, 'g'), K(32, 138, 'k'), K(138, 150.5, 'g'), K(150.5, 159.5, 'c'), K(159.5, 202, 'g')], lamps: [[0, 201]],
     endCut: true },
-  { id: 'hnW', name: ROADS.roadHN.name, src: ROADS.roadHN.pts, isle: 'main', kinds: [K(0, 26, 'k'), K(26, 84, 'g'), K(84, 94, 'c'), K(94, 109, 'k')], lamps: [[0, 109]] },
+  // đường bờ tây: rời ngã ba chữ Y đầu Cầu Mây ở hướng 100° (lệch 48.6° so với trục đường bắc, nhánh kia là Cầu Mây), cong trái R40,
+  // thẳng dọc bờ tây, cong phải R50 vào đúng trục Cầu Hòn Ngọc (cầu bản 84..94 bắc qua gốc cầu tàu gỗ z = −12)
+  { id: 'hnW', name: ROADS.roadHN.name, src: ROADS.roadHN.pts, isle: 'main', kinds: [K(0, 26, 'k'), K(26, 84, 'g'), K(84, 94, 'c'), K(94, 105, 'k')], lamps: [[0, 104.5]] },
   { id: 'hnBr', name: ROADS.bridgeHN.name, src: ROADS.bridgeHN.pts, isle: 'sw', kinds: [K(0, 182.5, 'b')], lamps: 'bridge', walk: -1, hw: 4.25 },
   // đường vào bãi Hòn Ngọc: vỉa hè lát 2 m phía đảo (trái), hnpark.js dựng (ownWalk)
   { id: 'hnPark', name: ROADS.parkHN.name, src: ROADS.parkHN.pts, isle: 'sw', kinds: [K(0, 1e3, 'k')], lamps: [[0, 19]], ownWalk: true },
