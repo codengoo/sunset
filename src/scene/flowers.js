@@ -2,7 +2,7 @@
  * dày trên đỉnh núi quanh chòi, vài bãi hoa trên sườn và trên hai đảo nối cầu. Mỗi bãi chủ yếu một loài.
  * Chỉ dựng hoa trong bán kính quanh máy quay (theo mức chất lượng), co nhỏ dần ở rìa; lay theo gió. */
 import * as THREE from 'three';
-import { SUMMIT, isClear } from './route.js';
+import { LH, SUMMIT, isClear } from './route.js';
 import { ISLETS, hAt, meshH, slope } from './terrain.js';
 import { loadParts } from './props.js';
 import { mulberry32, rngKit } from './rng.js';
@@ -37,7 +37,7 @@ export function density(x, z, h) {
 function summitBusy(x, z) {
   const dx = x - SUMMIT.x,
     dz = z - SUMMIT.z;
-  return Math.hypot(dx, dz) < 5.4 || Math.hypot(dx - 8.2, dz - 4.5) < 3.2;
+  return Math.hypot(dx, dz) < 5.4 || Math.hypot(dx - 8.2, dz - 4.5) < 3.2 || Math.hypot(x - LH.x, z - LH.z) < LH.RT + 0.35;
 }
 const CHUNKS = new Map();
 export function chunk(ci, cj) {

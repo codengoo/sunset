@@ -60,8 +60,7 @@ export function islandAt(x, z) {
 
 /** Các mốc (icon Tabler) */
 export const LANDMARKS = [
-  { x: SUMMIT.x, z: SUMMIT.z, ic: 'home', name: 'Chòi đỉnh núi' },
-  { x: LH.x, z: LH.z, ic: 'building-lighthouse', name: 'Hải đăng' },
+  { x: LH.x, z: LH.z, ic: 'building-lighthouse', name: 'Hải đăng (đỉnh núi)' },
   { x: MILL.x, z: MILL.z, ic: 'windmill', name: 'Cối xay nước' },
   { x: PIER.x1, z: PIER.z, ic: 'anchor', name: 'Cầu tàu' },
   { x: SUMMIT.x + T.sP2, z: SUMMIT.z, ic: 'building-tunnel', name: 'Cửa hầm dưới' },
@@ -573,14 +572,17 @@ function paint(hs, W, H) {
     c.arc(B.x, B.z, 1.35, 0, Math.PI * 2);
     c.fill();
   }
-  // chân hải đăng, chòi, nhà cối xay
+  // sân đá + chân hải đăng (đỉnh núi), nhà cối xay
   c.setLineDash([]);
+  c.fillStyle = '#b9b2a6';
+  c.beginPath();
+  c.arc(LH.x, LH.z, LH.RT, 0, Math.PI * 2);
+  c.fill();
   c.fillStyle = '#f4f1ea';
   c.beginPath();
   c.arc(LH.x, LH.z, LH.R0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = '#9a7a55';
-  c.fillRect(SUMMIT.x - 2.6, SUMMIT.z - 2.6, 5.2, 5.2);
   c.fillRect(MILL.x - MILL.w / 2, MILL.z - MILL.l / 2, MILL.w, MILL.l);
   // nhà kho (mái tôn gỉ) + tán đào đỏ
   c.fillStyle = '#8a4a32';
@@ -661,7 +663,7 @@ function placeAt(x, z, feet) {
     return null;
   }
   const dl = Math.hypot(x - LH.x, z - LH.z);
-  if (dl < LH.R0 + 0.2) return feet > LH.yt - 0.6 ? 'Đỉnh hải đăng' : feet < LH.yb + 1 ? 'Tầng hầm hải đăng' : 'Trong hải đăng';
+  if (dl < LH.R0 + 0.2) return feet > LH.yt - 0.6 ? 'Đỉnh hải đăng' : 'Trong hải đăng';
   const g = hAt(x, z),
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);

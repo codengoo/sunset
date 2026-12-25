@@ -1,6 +1,8 @@
 /* Hải đăng leo được: thân bê tông rỗng sơn trắng / đỏ (Concrete Layers 02), lòng tháp trát vữa lộ đá (Plaster Stone Wall 01),
- * cầu thang xoắn bậc đá (Grey Stone Path) quanh cột giữa từ tầng hầm (nối hầm nhánh) lên phòng đèn, vài ô cửa sổ hắt sáng,
+ * cầu thang xoắn bậc đá (Grey Stone Path) quanh cột giữa từ sàn trệt lên phòng đèn, vài ô cửa sổ hắt sáng,
  * phòng đèn kính + ban công lan can sắt gỉ (Rusty Metal 02), đèn quay về đêm.
+ * Đứng trên đỉnh núi đảo chính: sân lát đá (Grey Stone Path) quanh chân, bó vỉa đá khối (Large Sandstone Blocks 01) + tường móng đá phiến (Castle Wall Slates)
+ * xuống tới điểm thấp nhất của mặt đất dưới mép sân, lan can sắt gỉ chừa ba lối (miệng bậc hầm phía đông, hai đường mòn phía tây).
  * Kích thước / góc dùng chung trong route.js (LH) để va chạm, đường hầm và đường mòn khớp nhau. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -15,8 +17,10 @@ import { addGrime, skirtCircle } from './groundgrime.js';
 import { addLighthouseBeam } from './lhbeam.js';
 
 const TAU = Math.PI * 2;
-const { x: CX, z: CZ, yb, yt, yD, RI, RC, R0, R1, RG, RB, rise, dA, a0, N } = LH;
+const { x: CX, z: CZ, yb, yt, yD, yS, RI, RC, R0, R1, RG, RB, RT, rise, dA, a0, N } = LH;
 const wrap = (a) => ((a % TAU) + TAU) % TAU;
+/** số bậc đá ngoài cửa (mỗi bậc 0.12 m) xuống mặt sân / mặt đất */
+const OUT_STEPS = LH.yS != null ? Math.max(0, Math.round((yD - LH.yS) / 0.12)) : 3;
 /** bán kính ngoài theo độ cao (thon dần lên đỉnh) */
 const rOut = (y) => R0 + (R1 - R0) * THREE.MathUtils.clamp((y - yD) / (yt - yD), 0, 1);
 /** khoảng cách ngang (theo tiếp tuyến) từ tia góc c tới điểm ở góc a bán kính r; âm/dương không quan trọng */
@@ -152,17 +156,22 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
     0.72,
   );
   const tunSkip = (a, y) => {
-    if (!ahead(a, aTun)) return false;
+    if (!LH.tun || !ahead(a, aTun)) return false;
     const l = tang(a, aTun, RI);
     if (Math.abs(l) > HW + 0.02) return false;
     return y < yb + WALL_H + Math.sqrt(Math.max(0, HW * HW - l * l)) + 0.05;
   };
   const inner = shell(
     () => RI,
-    angles(RI, [
-      [aDoor, doorW / 2],
-      [aTun, HW],
-    ]),
+    angles(
+      RI,
+      LH.tun
+        ? [
+            [aDoor, doorW / 2],
+            [aTun, HW],
+          ]
+        : [[aDoor, doorW / 2]],
+    ),
     rows(yb - 0.5, yt, 0.4, [yD, yD + doorH, yb + WALL_H]),
     true,
     (a, y) => doorSkip(RI)(a, y) || tunSkip(a, y),
@@ -185,10 +194,10 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   const pm = new THREE.Mesh(mergeGeometries(passage), plaster);
   group.add(pm);
 
-  let tunFloor;
+  let tunFloor = null;
   /* ---- lối hầm nhánh xuyên tường (tầng hầm): ống vòm trát vữa từ mặt tường trong tới đầu ống hầm nhánh
    * (ống đá dừng ở 2.2m từ tâm, mặt tường trong cong nên hai bên chân vòm hở ~0.4m) + sàn đá liền ---- */
-  {
+  if (LH.tun) {
     const TE = 2.3, // vượt đầu ống hầm (2.2m) một chút, lọt trong ống
       ux = Math.cos(aTun),
       uz = Math.sin(aTun),
@@ -286,14 +295,14 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   {
     const len = R0 - RI + 0.9,
       mid = (RI + R0 + 0.9) / 2 - 0.05;
-    const g = [atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.3, len).translate(0, -0.15, 0), aDoor, mid, yD), tunFloor];
+    const g = [atAngle(new THREE.BoxGeometry(doorW + 0.9, 0.3, len).translate(0, -0.15, 0), aDoor, mid, yD), tunFloor].filter(Boolean);
     const m = new THREE.Mesh(mergeGeometries(g), stoneM);
     m.receiveShadow = true;
     group.add(m);
     // ba bậc đá ngoài cửa (mỗi bậc thấp 0.12m) xuống mặt đường mòn: mỗi bậc 2-3 phiến đá tự nhiên (natstone.js)
     const KN = rngKit(mulberry32(6061)),
       st = [];
-    for (const k of [1, 2, 3])
+    for (let k = 1; k <= OUT_STEPS; k++)
       for (const sg of stepSlabs(KN, { x: 0, z: 0, yaw: 0, w: doorW + 0.9, dep: 0.5, top: 0, th: 0.45, moss: 0.6, wear: 0.25, tint: stoneTint(KN, 0.64, 0.78) }))
         st.push(atAngle(sg, aDoor, R0 + 0.62 + 0.45 * k, yD - 0.12 * k));
     const sm = new THREE.Mesh(mergeGeometries(st), natStoneMat(texSize));
@@ -440,9 +449,12 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   beam.position.set(CX, yt + 1.45, CZ);
   group.add(beam);
 
+  /* ---- sân đá quanh chân tháp + tường móng + lan can ---- */
+  const terrace = buildTerrace(group, texSize, iron, segs);
+
   scene.add(group);
   addGrime(group);
-  skirtCircle('lighthouse', CX, CZ, R0 + 0.02);
+  skirtCircle('lighthouse', CX, CZ, RT + 0.05);
 
   /* ---- va chạm ---- */
   const ring = (r, n, fn) => {
@@ -459,7 +471,7 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   ring(RI + 0.05, 40, (a) =>
     near(a, aDoor, RI, doorW / 2 + 0.1)
       ? [{ top: yD - 0.4 }, { bot: yD + 0.4, top: yt - 0.45 }]
-      : near(a, aTun, RI, HW + 0.1)
+      : LH.tun && near(a, aTun, RI, HW + 0.1)
         ? [{ bot: yb + 0.4, top: yt - 0.45 }]
         : [{ top: yt - 0.45 }],
   );
@@ -467,7 +479,7 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
   ring(R0 + 0.08, 40, (a) =>
     near(a, aDoor, R0, doorW / 2 + 0.1)
       ? [{ top: yD - 0.4 }, { bot: yD + 0.6, top: yt - 1 }]
-      : near(a, aTun, R0, HW + 0.1)
+      : LH.tun && near(a, aTun, R0, HW + 0.1)
         ? [{ bot: yb + 2.6, top: yt - 1 }]
         : [{ top: yt - 1 }],
   );
@@ -499,13 +511,18 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
       const dx = x - CX,
         dz = z - CZ,
         r = Math.hypot(dx, dz);
-      if (r > R0 + 2.2) return null;
+      if (r > RT + 2.2) return null;
       const a = Math.atan2(dz, dx);
       // lối cửa xuyên tường
       if (r > RI - 0.1 && r < R0 + 2.1 && Math.abs(tang(a, aDoor, r)) < (r > R0 + 0.3 ? doorW / 2 + 0.45 : doorW / 2 + 0.05) && ahead(a, aDoor) && Math.abs(feet - yD) < 1.2)
-        return yD - 0.12 * THREE.MathUtils.clamp(Math.ceil((r - R0 - 0.84) / 0.45), 0, 3);
+        return yD - 0.12 * THREE.MathUtils.clamp(Math.ceil((r - R0 - 0.84) / 0.45), 0, OUT_STEPS);
       // lối hầm nhánh xuyên tường ở tầng hầm: sàn liền bằng sàn tầng hầm (không lộ hố khoét địa hình)
-      if (r > RI - 0.2 && r < R0 + 0.6 && feet < yb + 2.2 && ahead(a, aTun) && Math.abs(tang(a, aTun, r)) < HW + 0.1) return yb;
+      if (LH.tun && r > RI - 0.2 && r < R0 + 0.6 && feet < yb + 2.2 && ahead(a, aTun) && Math.abs(tang(a, aTun, r)) < HW + 0.1) return yb;
+      // sân đá quanh chân tháp (+ bó vỉa mép sân, bậc đá ở các lối)
+      if (r >= R0 - 0.05) {
+        const t = terrace.floor(r, a, feet);
+        if (t != null) return t;
+      }
       if (r > RB + 0.1) return null;
       if (r > RI + 0.05) return feet > yt - 1 ? yt : null; // ban công (trong bề dày tường: va chạm chặn)
       const lim = feet + 0.4,
@@ -534,7 +551,7 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
       if (feet < yb - 1.5 || r <= RI + 0.06 || r >= R0 - 0.05) return false;
       const a = Math.atan2(dz, dx);
       if (ahead(a, aDoor) && Math.abs(tang(a, aDoor, r)) < doorW / 2 && Math.abs(feet - yD) < 1.2) return false;
-      if (ahead(a, aTun) && Math.abs(tang(a, aTun, r)) < HW && feet < yb + 2.2) return false;
+      if (LH.tun && ahead(a, aTun) && Math.abs(tang(a, aTun, r)) < HW && feet < yb + 2.2) return false;
       return true;
     },
   };
@@ -551,4 +568,182 @@ export function addLighthouse(scene, { level = 'mid' } = {}) {
     winOutMat.emissiveIntensity = night * 0.6;
   }
   return { group, lamp, beam, colliders: { segs, circles }, zone, update, windows };
+}
+
+/* ---------------- sân đá quanh chân tháp ----------------
+ * Mặt sân yS (cao hơn nền đỉnh 0.12 m), lát Grey Stone Path; bó vỉa đá rộng 0.3 m nhô +0.1 ở mép; tường móng đá phiến từ mặt sân xuống dưới
+ * điểm thấp nhất của mặt đất quanh mép (móng bám địa hình). Ba lối ra (không bó vỉa, không lan can): miệng bậc đá lên từ hầm chính (đông)
+ * và hai đường mòn lên đỉnh (sườn nam / tây bắc); lối nào đất thấp hơn sân > 0.18 m thì thêm bậc đá tự nhiên. */
+const OPEN = [
+  { a: 0, w: 1.75 }, // miệng rãnh bậc hầm chính (s0 = 4.6, rộng 3.2 m)
+  { a: Math.atan2(5.2, 142.4 - 147.5), w: 1.15 }, // đường mòn đất (sườn nam)
+  { a: Math.atan2(-3.9, 141.6 - 147.5), w: 1.25 }, // đường lát đá (sườn tây bắc)
+];
+const inOpen = (a, pad = 0) => OPEN.find((o) => Math.abs(tang(a, o.a, RT)) < o.w + pad && ahead(a, o.a));
+function buildTerrace(group, texSize, iron, segs) {
+  const CURB = 0.3,
+    CY = 0.1, // bó vỉa: rộng, nhô
+    NA = 144;
+  const gEdge = (a) => {
+    let g = 1e9;
+    for (const r of [RT - 0.1, RT + 0.15, RT + 0.45]) g = Math.min(g, hAt(CX + Math.cos(a) * r, CZ + Math.sin(a) * r));
+    return g;
+  };
+  let yLow = 1e9;
+  for (let i = 0; i < NA; i++) yLow = Math.min(yLow, gEdge((i / NA) * TAU));
+  const P = { pos: [], uv: [] },
+    C = { pos: [], uv: [] },
+    Wl = { pos: [], uv: [] };
+  const quad = (D, q, uvq, flip) => {
+    for (const t of flip ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) D.pos.push(...q[t]), D.uv.push(...uvq[t]);
+  };
+  const W3 = (r, y, a) => [CX + Math.cos(a) * r, y, CZ + Math.sin(a) * r];
+  const flat = (D, r0, r1, y, a1, a2) => {
+    const q = [W3(r0, y, a1), W3(r1, y, a1), W3(r1, y, a2), W3(r0, y, a2)];
+    quad(
+      D,
+      q,
+      q.map((v) => [v[0] / 2.0, v[2] / 2.0]),
+      true,
+    );
+  };
+  for (let i = 0; i < NA; i++) {
+    const a1 = (i / NA) * TAU,
+      a2 = ((i + 1) / NA) * TAU,
+      open = inOpen((a1 + a2) / 2);
+    flat(P, R0 - 0.05, open ? RT : RT - CURB, yS, a1, a2);
+    if (!open) {
+      flat(C, RT - CURB, RT, yS + CY, a1, a2);
+      const q = [W3(RT - CURB, yS, a1), W3(RT - CURB, yS, a2), W3(RT - CURB, yS + CY, a2), W3(RT - CURB, yS + CY, a1)];
+      quad(
+        C,
+        q,
+        q.map((v, k) => [((k == 1 || k == 2 ? a2 : a1) * RT) / 1.5, v[1] / 1.5]),
+        true,
+      );
+    }
+    // tường móng ngoài: từ mặt sân / bó vỉa xuống dưới mặt đất (đáy theo từng góc, không cao hơn đất − 0.45)
+    const top = open ? yS : yS + CY,
+      b1 = Math.max(yLow - 0.4, gEdge(a1) - 0.45),
+      b2 = Math.max(yLow - 0.4, gEdge(a2) - 0.45);
+    const u = (a) => (a * RT) / 1.6;
+    quad(
+      Wl,
+      [W3(RT, b1, a1), W3(RT, b2, a2), W3(RT, top, a2), W3(RT, top, a1)],
+      [
+        [u(a1), b1 / 1.6],
+        [u(a2), b2 / 1.6],
+        [u(a2), top / 1.6],
+        [u(a1), top / 1.6],
+      ],
+      true,
+    );
+  }
+  const mk = (D) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(D.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(D.uv, 2));
+    g.computeVertexNormals();
+    return g;
+  };
+  const paveMat = matte(pbrMat('grey_stone_path', texSize, 1), { sat: 0.3, k: 1.05, moss: 0.12, rough: 0.92, env: 0.3 });
+  const curbMat = matte(pbrMat('large_sandstone_blocks_01', texSize, 1), { sat: 0.3, k: 0.9, moss: 0.2, rough: 0.95, env: 0.25 });
+  const wallMat = matte(pbrMat('castle_wall_slates', texSize, 1), { sat: 0.35, k: 0.9, moss: 0.25, rough: 0.95, env: 0.25 });
+  for (const [D, m] of [
+    [P, paveMat],
+    [C, curbMat],
+    [Wl, wallMat],
+  ]) {
+    const mesh = new THREE.Mesh(mk(D), m);
+    mesh.receiveShadow = true;
+    mesh.castShadow = D == Wl;
+    group.add(mesh);
+  }
+
+  /* bậc đá ở lối ra: nếu đất ngoài mép thấp hơn mặt sân > 0.18 m */
+  const KN = rngKit(mulberry32(7717)),
+    st = [],
+    stepsAt = [];
+  for (const o of OPEN) {
+    const g = hAt(CX + Math.cos(o.a) * (RT + 1.0), CZ + Math.sin(o.a) * (RT + 1.0)),
+      drop = yS - g,
+      n = drop > 0.18 ? Math.min(4, Math.ceil(drop / 0.17) - 1) : 0,
+      rise = n ? drop / (n + 1) : 0;
+    stepsAt.push({ o, n, rise });
+    for (let k = 1; k <= n; k++)
+      for (const sg of stepSlabs(KN, { x: 0, z: 0, yaw: 0, w: 2 * o.w + 0.2, dep: 0.42, top: 0, th: 0.4, moss: 0.6, wear: 0.3, tint: stoneTint(KN, 0.62, 0.76) }))
+        st.push(atAngle(sg, o.a, RT + 0.21 + 0.42 * (k - 1), yS - rise * k));
+  }
+  if (st.length) {
+    const sm = new THREE.Mesh(mergeGeometries(st), natStoneMat(texSize));
+    sm.receiveShadow = sm.castShadow = true;
+    group.add(sm);
+  }
+
+  /* lan can sắt: cột mỗi ~1.3 m trên bó vỉa + tay vịn trên (1.0 m) và giữa (0.5 m); ngắt ở các lối ra */
+  const ironParts = [],
+    rr = RT - CURB / 2,
+    runs = [];
+  {
+    const isOpen = (a) => !!inOpen(a, 0.05);
+    let start = 0;
+    while (isOpen(start)) start += 0.002;
+    let cur = null;
+    for (let t = 0; t <= TAU + 1e-6; t += 0.002) {
+      const b = start + t;
+      if (!isOpen(b)) {
+        if (!cur) cur = [b, b];
+        cur[1] = b;
+      } else if (cur) {
+        runs.push(cur);
+        cur = null;
+      }
+    }
+    if (cur) runs.push(cur);
+  }
+  for (const [a1, a2] of runs) {
+    const L = (a2 - a1) * rr,
+      n = Math.max(1, Math.round(L / 1.3));
+    for (let i = 0; i <= n; i++) {
+      const a = a1 + ((a2 - a1) * i) / n,
+        end = i == 0 || i == n;
+      ironParts.push(new THREE.BoxGeometry(end ? 0.07 : 0.05, 1.0, end ? 0.07 : 0.05).translate(CX + Math.cos(a) * rr, yS + CY + 0.5, CZ + Math.sin(a) * rr));
+    }
+    for (const [h, t] of [
+      [1.0, 0.035],
+      [0.5, 0.018],
+    ])
+      ironParts.push(
+        new THREE.TorusGeometry(rr, t, 6, Math.max(4, Math.round(L / 0.5)), a2 - a1)
+          .rotateX(Math.PI / 2)
+          .rotateY(-a1)
+          .translate(CX, yS + CY + h, CZ),
+      );
+    // va chạm: các đoạn ~1 m dọc cung
+    const m = Math.max(1, Math.ceil(L / 1.0));
+    for (let i = 0; i < m; i++) {
+      const b1 = a1 + ((a2 - a1) * i) / m,
+        b2 = a1 + ((a2 - a1) * (i + 1)) / m;
+      segs.push({ ax: CX + Math.cos(b1) * rr, az: CZ + Math.sin(b1) * rr, bx: CX + Math.cos(b2) * rr, bz: CZ + Math.sin(b2) * rr, r: 0.06, bot: yS - 1.2, top: yS + CY + 1.05 });
+    }
+  }
+  const im = new THREE.Mesh(mergeGeometries(ironParts.map((g) => (g.index ? g.toNonIndexed() : g))), iron);
+  im.castShadow = im.receiveShadow = true;
+  group.add(im);
+
+  return {
+    yLow,
+    /** mặt đi trên sân (r: khoảng cách tới tâm tháp, a: góc) — null nếu ngoài sân */
+    floor(r, a, feet) {
+      if (feet < yS - 1.6 || feet > yS + 1.4) return null;
+      if (r <= RT - CURB) return yS;
+      const o = inOpen(a);
+      if (r <= RT) return o ? yS : yS + CY;
+      if (!o) return null;
+      const S = stepsAt.find((q) => q.o == o);
+      if (!S || !S.n) return null;
+      const k = Math.floor((r - RT) / 0.42) + 1;
+      return k > S.n ? null : yS - S.rise * k;
+    },
+  };
 }

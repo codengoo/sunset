@@ -4,7 +4,7 @@
  * lên mặt đất, chiếu nghỉ lát đá nối sang chân bậc lối vào sau ga.
  * terrain.js dùng `cableCut` để khoét rãnh / bậc / chiếu nghỉ (lưới mịn ở `CABLE_PATCH`), cabletunnel.js dựng mesh + va chạm. */
 import * as THREE from 'three';
-import { BRANCH, CLEAR_CIRCLES, LH, TUNNEL as T, tunnelFloor } from './route.js';
+import { BRANCH, CLEAR_CIRCLES, TUNNEL as T, tunnelFloor } from './route.js';
 import { PLAT, hBase } from './height.js';
 
 const HW = T.W / 2;
@@ -34,8 +34,8 @@ const J = (() => {
     b = c.getPointAt(Math.min(1, u + 0.5 / L)),
     l = Math.hypot(b.x - a.x, b.z - a.z),
     F0 = tunnelFloor(BRANCH.sJ, PLAT),
-    F = F0 + (LH.yb - F0) * THREE.MathUtils.clamp((CJ_T - 4) / (L - 8), 0, 1),
-    sB = (LH.yb - F0) / (L - 8); // độ dốc dọc hầm nhánh hải đăng (m/m)
+    F = F0 + (BRANCH.yEnd - F0) * THREE.MathUtils.clamp((CJ_T - 4) / (L - 8), 0, 1),
+    sB = (BRANCH.yEnd - F0) / (L - 8); // độ dốc dọc hầm nhánh hải đăng (m/m)
   const tx = (b.x - a.x) / l,
     tz = (b.z - a.z) / l;
   // hướng rẽ = -n của hầm nhánh (n = (-tz, tx) chỉ về phía bắc ở đây)

@@ -84,6 +84,18 @@ function hMain(x, z) {
   let h = pierFlat(x, z, barnFlat(x, z, hBase(x, z)), hBase) - pathCut(x, z);
   h = sinkShoal(x, z, h);
   h = harborGround(x, z, h); // bến cảng bờ đông nam (harborsite.js)
+  // sân đá hải đăng trên đỉnh: dưới sân hạ đất dưới mặt sân; ngoài mép đắp dốc thoải 3 m lên ngang mép sân (đường mòn tới sân không bậc)
+  {
+    const dh = Math.hypot(x - LH.x, z - LH.z);
+    if (dh < LH.RT + 3) {
+      const yT = LH.yS - 0.03;
+      if (dh < LH.RT - 0.05) h = Math.min(h, LH.yS - 0.04);
+      else if (h < yT) {
+        const t = Math.max(0, (dh - LH.RT) / 3);
+        h = yT + (h - yT) * t * t * (3 - 2 * t);
+      }
+    }
+  }
   const T = TUNNEL,
     s = x - SUMMIT.x,
     lat = Math.abs(z - SUMMIT.z);

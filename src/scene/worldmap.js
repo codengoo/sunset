@@ -230,8 +230,7 @@ export async function worldMap({ px = 1600 } = {}) {
     c.stroke();
     if (label) text(label, u + dx, align == 'center' ? v + 13 : v, 12, '#13222c', 600, align);
   };
-  pin(LH.x, LH.z, 'Hải đăng', '#d8432f');
-  pin(SUMMIT.x, SUMMIT.z, 'Chòi đỉnh núi', '#8a5a2b');
+  pin(LH.x, LH.z, 'Hải đăng (đỉnh núi)', '#d8432f');
   pin(MILL.x, MILL.z, 'Cối xay nước', '#2a6fb0');
   pin(CAFE.cx, CAFE.cz, CAFE.name, '#c0662a', -8, 'right');
   pin(BUNGALOWS[2].cx, BUNGALOWS[2].cz, 'Bungalow', '#8a6a3a', 0, 'center');

@@ -919,7 +919,7 @@ export function addProps(scene, M, level) {
       list = [];
     for (const [dx, dz, rot] of [
       [2, -6.2, 0.3],
-      [-1.5, 6.4, 2.8],
+      [-1.0, 8.6, 2.8], // ngoài lan can sân hải đăng
       [4.5, 6.8, 1.9],
     ]) {
       const x = SUMMIT.x + dx,

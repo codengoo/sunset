@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { HUT } from './hut.js';
-import { STONE, STREAM, SUMMIT, routeOf, DIRT, pathDist, pathType } from './route.js';
+import { STONE, STREAM, routeOf, DIRT, pathDist, pathType } from './route.js';
 import { PLAT, hAt } from './terrain.js';
 import { SEA as SEA_LV } from './sealevel.js';
 
@@ -71,30 +71,7 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
     // hải đăng: va chạm thân tháp (vòng tường + cửa) thêm qua addStatic từ lighthouse.js
     for (const l of paths.lanterns) addC(l.x, l.z, 0.3);
     for (const p of paths.posts) addC(p.x, p.z, 0.09);
-    const { S } = HUT,
-      e = S - 0.12;
-    // cột chòi
-    for (const [a, b] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-      [0, -1],
-      [0, 1],
-      [1, 0],
-    ])
-      addC(SUMMIT.x + a * e, SUMMIT.z + b * e, 0.13);
-    // lan can 3 phía + 2 đoạn bên cửa (-X), giống hut.js
-    const X = SUMMIT.x,
-      Z = SUMMIT.z;
-    for (const [x0, z0, x1, z1] of [
-      [-e, -e, e, -e],
-      [e, -e, e, e],
-      [e, e, -e, e],
-      [-e, -e, -e, -0.75],
-      [-e, 0.75, -e, e],
-    ])
-      segs.push({ ax: X + x0, az: Z + z0, bx: X + x1, bz: Z + z1, r: 0.06 });
+    // (chòi gỗ đỉnh núi đã bỏ: hải đăng dựng trên đỉnh, va chạm qua addStatic từ lighthouse.js)
     staticC = circles.slice();
   }
   let nHutSegs = segs.length;
@@ -187,18 +164,6 @@ export function createWalker({ cam, dom, paths, onStep, onLand }) {
         sf = 'stone';
         dry = !!zn.dry; // sàn khô dưới mực nước biển (hầm dưới đáy biển)
       }
-    }
-    // sàn chòi + bậc lên ở cửa (-X)
-    const hx = x - SUMMIT.x,
-      hz = z - SUMMIT.z,
-      { S, FL } = HUT;
-    if (Math.abs(hx) < S && Math.abs(hz) < S) {
-      g = Math.max(g, PLAT + FL + 0.035);
-      sf = 'wood';
-    } else if (hx < -S && hx > -S - 1.1 && Math.abs(hz) < 0.65) {
-      const i = Math.min(2, Math.floor((-S - hx) / 0.32));
-      g = Math.max(g, PLAT + FL - (i + 1) * (FL / 3.4) + 0.03);
-      sf = 'wood';
     }
     // vùng tự chọn mặt bước (hồ: nước / sỏi / ván bến)
     for (const zn of zones)

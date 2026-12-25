@@ -111,7 +111,7 @@ export const branchPath = (() => {
     n = Math.ceil(L / 0.5),
     P = curve.getSpacedPoints(n),
     F0 = tunnelFloor(BRANCH.sJ, PLAT),
-    F1 = LH.yb;
+    F1 = BRANCH.yEnd;
   const out = P.map((p, i) => {
     const t = (i / n) * L,
       k = THREE.MathUtils.clamp((t - 4) / (L - 8), 0, 1);
@@ -564,6 +564,23 @@ export function addTunnel(scene, { level = 'mid', lantern = null } = {}) {
     const rm = new THREE.Mesh(mergeGeometries(ringM), stoneB);
     rm.castShadow = rm.receiveShadow = true;
     group.add(rm);
+    // cuối hầm nhánh (chỗ tầng hầm hải đăng cũ): vách đá bịt kín sau vòng đá cuốn
+    {
+      const e = BP[BP.length - 1],
+        sh = new THREE.Shape();
+      const Pf = profile();
+      sh.moveTo(Pf[0][0], Pf[0][1]);
+      for (const [l, h] of Pf.slice(1)) sh.lineTo(l, h);
+      const g = new THREE.ShapeGeometry(sh);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2.2, uv.getY(i) / 2.2);
+      g.rotateY(Math.atan2(e.tx, e.tz) + Math.PI);
+      g.translate(e.x + e.tx * 0.35, e.F, e.z + e.tz * 0.35);
+      const cap = new THREE.Mesh(g, rockB);
+      cap.receiveShadow = true;
+      group.add(cap);
+      segs.push({ ax: e.x + e.nx * HW, az: e.z + e.nz * HW, bx: e.x - e.nx * HW, bz: e.z - e.nz * HW, r: 0.15, top: e.F + ARCH_TOP });
+    }
     // đèn: mỗi ~10.5m, so le hai bên
     for (let t = 4, i = 0; t < branchPath.L - 4; t += 10.5, i++) {
       const p = BP[Math.round(t / 0.5)],

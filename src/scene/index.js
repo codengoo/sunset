@@ -12,7 +12,6 @@ import { createSunPath } from './sunPath.js';
 import { CAM0, IC, addIslets, addTerrain, hAt } from './terrain.js';
 import { addLighthouse } from './lighthouse.js';
 import { WIND } from './util.js';
-import { addHut } from './hut.js';
 import { addBigSummit } from './bigsummit.js';
 import { grimeGroundAt, grimeStats, initGrime, updateGrime } from './groundgrime.js';
 import { addWatchtower } from './watchtower.js';
@@ -125,7 +124,6 @@ export function createScene(stage, { onFrame } = {}) {
     onStep: (...a) => stepCb && stepCb(...a),
     onLand: (...a) => landCb && landCb(...a),
   });
-  addHut(scene);
   // đường hầm: dựng ngay (đèn lồng CC0 thêm khi model tải xong)
   let tunnel = addTunnel(scene, { level: 'mid' });
   walker.addStatic({ segs: tunnel.colliders.segs, zones: tunnel.zones });

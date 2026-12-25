@@ -2,25 +2,29 @@
  * Không phụ thuộc terrain.js (terrain.js dùng module này để tính độ cao); vòng đường mòn theo đường đồng mức
  * tính từ độ cao gốc (height.js). Suối cũng là một "tuyến" (đào lòng suối, không trải mặt đường). */
 import * as THREE from 'three';
-import { SUMMIT, hBase } from './height.js';
+import { PLAT as SUMMIT_Y, SUMMIT, hBase } from './height.js';
 import { BARN, BARN_PATH, PEACH } from './barnsite.js';
 import { GIANTS, giantCrownR, giantRootR } from './giantsite.js';
 import { HARBOR_ROAD, harborClear } from './harborsite.js';
 import { meander, tagBends } from './meander.js';
 export { SUMMIT };
 
-export const LIGHTHOUSE = { x: 60, z: -58 };
-/** Hải đăng leo được: thân bê tông rỗng, cầu thang xoắn quanh cột giữa, tầng hầm nối hầm nhánh.
- * Góc a đo trong mặt x-z: x = cos a, z = sin a. Bậc i chiếm góc [a0 + iΔ, a0 + (i+1)Δ], mặt bậc ở yb + rise*(i+1). */
+/** Hải đăng trên đỉnh núi đảo chính (thay chòi gỗ cũ): lệch tây 2.5 m khỏi tâm nền đỉnh, chừa miệng rãnh bậc đá lên từ hầm chính
+ * (phía đông, s0 = 4.6). Trước ở sườn tây bắc (60, -58), tầng hầm nối hầm nhánh — hầm nhánh nay lên Ga Hoàng Hôn. */
+export const LIGHTHOUSE = { x: 147.5, z: 0 };
+/** Hải đăng leo được: thân bê tông rỗng, cầu thang xoắn quanh cột giữa, cửa ra vào ở sàn trệt.
+ * Góc a đo trong mặt x-z: x = cos a, z = sin a. Bậc i chiếm góc [a0 + iΔ, a0 + (i+1)Δ], mặt bậc ở yb + rise*(i+1).
+ * Sân đá quanh chân tháp (tới bán kính RT, lan can sắt) cao yS; ngưỡng cửa cao hơn sân một bậc 0.12 m. */
 export const LH = (() => {
   const rise = 0.18,
     per = 16, // bậc mỗi vòng
     dA = (Math.PI * 2) / per,
-    a0 = (50 * Math.PI) / 180, // bậc đầu tiên ngay sau cửa hầm (cửa hầm ở góc 0 = phía đông)
-    iDoor = 23, // bậc ngang cửa ra vào ở mặt đất
-    yD = 11.7, // sàn cửa ra vào
-    yb = yD - rise * (iDoor + 1), // sàn tầng hầm
-    N = 146,
+    aDoor = Math.PI, // cửa ra vào hướng tây: ra sân, đón hai đường mòn lên đỉnh từ phía tây
+    a0 = aDoor + 0.5 * dA, // bậc đầu ngay sau cửa (trên đầu cửa là bậc 15 ở +2.88 m)
+    yS = SUMMIT_Y + 0.12, // mặt sân đá
+    yD = yS + 0.12, // sàn trệt = sàn cửa (một bậc đá ngoài cửa xuống sân)
+    yb = yD,
+    N = 122,
     yt = yb + rise * N; // sàn phòng đèn
   return {
     ...LIGHTHOUSE,
@@ -32,7 +36,9 @@ export const LH = (() => {
     yb,
     yt,
     yD,
-    aDoor: a0 + (iDoor + 0.5) * dA - Math.PI * 2, // ~219°: hướng tây bắc, ra đường mòn vòng thấp
+    yS,
+    aDoor,
+    tun: false, // chân tháp không còn lối hầm
     aTun: 0,
     aBal: Math.PI, // cửa ra ban công: hướng tây (nhìn ra biển)
     R0: 4.0, // bán kính ngoài ở chân
@@ -41,6 +47,7 @@ export const LH = (() => {
     RC: 0.35, // cột giữa
     RG: 2.62, // vách kính phòng đèn
     RB: 3.85, // mép ban công
+    RT: 6.2, // mép ngoài sân đá quanh chân (lan can)
     doorW: 1.2,
     doorH: 2.2,
     hole: 7, // số bậc cuối có lỗ sàn phòng đèn phía trên
@@ -48,7 +55,7 @@ export const LH = (() => {
 })();
 /** Độ cao mặt bậc i (0..N-1) */
 export const lhStep = (i) => LH.yb + LH.rise * (i + 1);
-/** Hầm nhánh: từ hành lang hầm chính (s = 52) rẽ về phía nam rồi chạy ngầm sang tây, vào tầng hầm hải đăng từ phía đông */
+/** Hầm nhánh: từ hành lang hầm chính (s = 52) rẽ về phía nam rồi chạy ngầm sang tây (trước vào tầng hầm hải đăng cũ ở (60, -58)) */
 export const BRANCH = {
   sJ: 52,
   pts: [
@@ -63,8 +70,9 @@ export const BRANCH = {
     [110, -54],
     [90, -57.2],
     [75, -58],
-    [LIGHTHOUSE.x + 2.2, -58],
+    [62.2, -58],
   ],
+  yEnd: 7.38, // sàn cuối hầm nhánh (= sàn tầng hầm hải đăng cũ)
 };
 
 /** Bãi đáp của cầu đá vòm trên Đảo xa đông bắc: điểm mép nước + hướng vào trong đảo (đơn vị).
@@ -101,16 +109,8 @@ function ring(H, win, N = 120) {
     for (let k = -win; k <= win; k++) s += R[(i + k + N) % N];
     const r = s / (2 * win + 1),
       a = (i / N) * Math.PI * 2;
-    let x = SUMMIT.x + Math.cos(a) * r,
+    const x = SUMMIT.x + Math.cos(a) * r,
       z = SUMMIT.z + Math.sin(a) * r;
-    // tránh chân hải đăng (bán kính 4m) — đường mòn chạy vòng ngoài cách thân ~1.6m
-    const dx = x - LIGHTHOUSE.x,
-      dz = z - LIGHTHOUSE.z,
-      d = Math.hypot(dx, dz);
-    if (d < 6.2) {
-      x = LIGHTHOUSE.x + (dx / d) * 6.2;
-      z = LIGHTHOUSE.z + (dz / d) * 6.2;
-    }
     return [x, z];
   });
 }
@@ -179,7 +179,7 @@ const DEFS = [
       [128, 26],
       [135, 19],
       [141, 11],
-      [144.5, 3],
+      [142.4, 5.2], // tới mép sân đá hải đăng
     ],
   },
   {
@@ -201,7 +201,7 @@ const DEFS = [
       [124, -22],
       [132, -14],
       [139, -7],
-      [143.5, -2.5],
+      [141.6, -3.9], // tới mép sân đá hải đăng
     ],
   },
   // vòng thấp (~13m) và vòng giữa (~32m) quanh núi
@@ -632,7 +632,7 @@ export function isClear(x, z, pad = 0.6, summit = true) {
     if (R && d < R.width * 0.5 + pad + (R.type == STREAM ? 0.8 : 0)) return true;
   }
   if (summit && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < SUMMIT.r + 2 + pad) return true;
-  if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 4.8 + pad) return true;
+  if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < LH.RT + 0.6 + pad) return true;
   const inRect = (r) => {
     const dx = x - r.x,
       dz = z - r.z,
