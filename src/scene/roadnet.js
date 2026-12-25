@@ -8,7 +8,7 @@
  *   b  Cầu Hòn Ngọc (dầm liên tục 5 nhịp)                                  c  cầu bản ngắn qua suối / gốc cầu tàu
  * Bảng KIND sinh bằng scripts/road-kinds.mjs (lấy mẫu độ cao tự nhiên dọc tim tuyến), sửa tay vài chỗ (ghi chú tại chỗ). */
 import { BRIDGES, NODES, ROADS } from './routes-plan.js';
-import { TRK, cmLocal, cmY } from './railsite.js';
+import { TRK, XING, cmLocal, cmY } from './railsite.js';
 import { HN_PARK, BAYS as HN_BAYS } from './hnparksite.js';
 
 /** mặt cắt ngang (m) */
@@ -70,30 +70,6 @@ function westDeck() {
 export const PLANT_GATE = { x: -2877, z: -63, y: 7 };
 const westPts = [[PLANT_GATE.x, PLANT_GATE.z, PLANT_GATE.y], ...ROADS.roadHT.pts.slice().reverse().slice(1), ...westDeck(), ...ROADS.rampNW.pts];
 
-/** thay back đoạn cuối polyline [x, z, y] bằng Bézier bậc ba tiếp tuyến cả hai đầu: điểm cuối giữ nguyên, hướng cuối (ux, uz);
- *  k1 / k2: tay đòn đầu / cuối (m) */
-function endCurve(src, [ux, uz], back, k1, k2) {
-  const i0 = src.length - 1 - back,
-    P0 = src[i0],
-    Pm = src[i0 - 1],
-    P3 = src[src.length - 1],
-    L = Math.hypot(P0[0] - Pm[0], P0[1] - Pm[1]),
-    dx = (P0[0] - Pm[0]) / L,
-    dz = (P0[1] - Pm[1]) / L,
-    C1 = [P0[0] + dx * k1, P0[1] + dz * k1],
-    C2 = [P3[0] - ux * k2, P3[1] - uz * k2],
-    out = src.slice(0, i0 + 1),
-    n = 24;
-  for (let i = 1; i <= n; i++) {
-    const t = i / n,
-      a = (1 - t) ** 3,
-      b = 3 * (1 - t) ** 2 * t,
-      c = 3 * (1 - t) * t * t,
-      d = t ** 3;
-    out.push([a * P0[0] + b * C1[0] + c * C2[0] + d * P3[0], a * P0[1] + b * C1[1] + c * C2[1] + d * P3[1], P0[2] + (P3[2] - P0[2]) * t]);
-  }
-  return out;
-}
 /** Các tuyến. isle: lưới địa hình chứa phần nền (groundmods). walk: lề bộ hành (+1 trái / -1 phải theo hướng đi) trên phần cầu. */
 const SHIFT_CC = 5;
 const DEF = [
@@ -130,10 +106,10 @@ const DEF = [
     lamps: 'bridge',
     walk: 0,
   },
-  // đầu cuối: vuốt cong 38 m cuối (bán kính nhỏ nhất ~10 m) cho tiếp tuyến trục Cầu đá vòm (bigbridge.js BIG.ux/uz; tuyến cũ gãy 60° ngay mố, lan can đầu cầu cắt vào mặt đường)
-  { id: 'main', name: ROADS.roadMain.name, src: endCurve(ROADS.roadMain.pts, [0.3592, -0.9333], 4, 14, 18), isle: 'main', kinds: [K(0, 20, 'k'), K(20, 133, 'g'), K(133, 148, 'c'), K(148, 181, 'g')], lamps: [[0, 181]],
-    // s 6..42: tim đường cách tim ray 7.8 m (mép nhựa sát chân kè ray, đường thấp hơn ray tới 1.5 m) -> dời 1.3 m ra xa ray
-    shift: [[6, 16, 28, 42, -1.3]], lift: [[112, 135, 146, 180.5, 5.9]], endCut: true }, // cầu bản cửa suối (166, -133): nước +4.6, mặt đường nâng +5.9, xuống cầu đá vòm dốc 11 %
+  // đường bắc (sau khi dời Ga Hoàng Hôn vào trong): cung trái R25 + cung phải R30 qua đường ngang ray (s ≈ 18.9, góc 47°), thẳng ven
+  // biển (kè), cong chữ S R25/R25 qua cầu bản trên suối (s ≈ 155) rồi vào đúng tiếp tuyến trục Cầu đá vòm (bigbridge.js BIG.ux/uz)
+  { id: 'main', name: ROADS.roadMain.name, src: ROADS.roadMain.pts, isle: 'main', kinds: [K(0, 12, 'k'), K(12, 32, 'g'), K(32, 138, 'k'), K(138, 150.5, 'g'), K(150.5, 159.5, 'c'), K(159.5, 202, 'g')], lamps: [[0, 201]],
+    endCut: true },
   { id: 'hnW', name: ROADS.roadHN.name, src: ROADS.roadHN.pts, isle: 'main', kinds: [K(0, 26, 'k'), K(26, 84, 'g'), K(84, 94, 'c'), K(94, 109, 'k')], lamps: [[0, 109]] },
   { id: 'hnBr', name: ROADS.bridgeHN.name, src: ROADS.bridgeHN.pts, isle: 'sw', kinds: [K(0, 182.5, 'b')], lamps: 'bridge', walk: -1, hw: 4.25 },
   // đường vào bãi Hòn Ngọc: vỉa hè lát 2 m phía đảo (trái), hnpark.js dựng (ownWalk)
@@ -328,6 +304,21 @@ for (const w of WAYS) {
         if (d < bd) (bd = d), (y2 = q.y);
       }
       p.y += (y2 - p.y) * sm(0, b0 - b1, s);
+    });
+  }
+  // đường ngang ray (railsite XING, đường bắc): mặt nhựa thấp hơn đỉnh ray 1 cm trong ±7 m quanh tim ray (đường ray nằm phẳng
+  // với mặt đường, không gờ), vuốt về cao độ tuyến trong 14 m tiếp theo
+  if (w.id == 'main' && XING) {
+    let sX = 0,
+      bd = 1e9;
+    w.P.forEach((p, i) => {
+      const d = Math.hypot(p.x - XING.x, p.z - XING.z);
+      if (d < bd) (bd = d), (sX = w.S[i]);
+    });
+    w.sXing = sX;
+    w.P.forEach((p, i) => {
+      const d = Math.abs(w.S[i] - sX);
+      p.y += (XING.y - 0.01 - p.y) * (1 - sm(7, 21, d));
     });
   }
   // hướng + pháp tuyến (trái theo hướng đi, nhìn từ trên: n = (tz, -tx))

@@ -12,6 +12,7 @@ import { harborGround } from './harborsite.js';
 import { pierFlat } from './piersite.js';
 import { EXIT_PATCH, exitCut, exitSkipCell } from './exitroute.js';
 import { CABLE_PATCH, cableCut, cableDirtK, cableSkipCell } from './cableroute.js';
+import { HALL_PATCH } from './stationhallsite.js';
 
 export const IC = new THREE.Vector2(H0.IC.x, H0.IC.y); // tâm đảo chính
 export const PLAT = H0.PLAT;
@@ -154,6 +155,7 @@ const LH_RING = 0.22;
   for (const p of STREAM_R.pts) addRect(p.x - 4.4, p.x + 4.4, p.z - 4.4, p.z + 4.4); // bờ suối (bãi bồi khúc cua rộng hơn)
   for (const r of EXIT_PATCH) addRect(r[0], r[1], r[2], r[3]);
   for (const r of CABLE_PATCH) addRect(r[0], r[1], r[2], r[3]);
+  for (const r of HALL_PATCH) addRect(r[0], r[1], r[2], r[3]); // chân tường sảnh Ga Hoàng Hôn
 }
 const inPatch = (x, z) => {
   const i = Math.floor((x - GX0) / STEP),

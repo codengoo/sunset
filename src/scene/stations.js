@@ -1,4 +1,5 @@
-/* Ba ga tàu hỏa: Hòn Tây (trên cầu cạn đầu Cầu Tây, đầu cuối), Bản Mây (nền cắt sườn, ga đi qua), Hoàng Hôn (trên kè bờ bắc, đầu cuối).
+/* Ba ga tàu hỏa: Hòn Tây (trên cầu cạn đầu Cầu Tây, đầu cuối), Bản Mây (nền cắt sườn, ga đi qua), Hoàng Hôn (nền cắt sườn bắc
+ * đảo chính, đầu cuối; lối vào là sảnh ga phía nam — stationhall.js — nên lan can chừa trống trước dãy cửa sảnh).
  * Mỗi ga: sân ga cao (mặt +0.95 so với mặt ray, bậc lên toa 0.15 m) lát Square Concrete Pavers, dải cảnh báo Anti Slip Concrete
  * sát mép, mái tôn (Painted Metal Shutter) trên cột thép, đèn dải dưới mái (tự phát sáng ban đêm), ghế gỗ Teak, biển tên ga
  * hai mặt (chữ vẽ canvas), lan can mép ngoài, dốc / cầu thang xuống đất, trụ chặn cuối tuyến (Painted Metal 004).
@@ -6,8 +7,8 @@
 import * as THREE from 'three';
 import { PLAT, STN, TRK, Y } from './railsite.js';
 import { boxG, glow, mat, signTex, sweep, tileOf } from './railgeo.js';
-import { hAt } from './terrain.js';
 import { mirror } from './railbridge.js';
+import { HALL_GAP } from './stationhallsite.js';
 
 const { main } = TRK;
 const REG = { ht: 'railWest', bm: 'railMtnN', hh: 'railMain' };
@@ -81,8 +82,8 @@ export function addStations({ R, segs: SEGS }) {
       );
       floors.push({ st, s0: ra, s1: s0, a: inner, b: outer, y: (s) => lo + (P - lo) * Math.max(0, Math.min(1, (s - ra) / RAMP)) });
     }
-    // lan can mép ngoài (chừa chỗ cầu thang Hoàng Hôn)
-    const stairS = st.id == 'hh' ? [st.mid - 7, st.mid - 4.5] : null;
+    // lan can mép ngoài (Hoàng Hôn: chừa trống trước dãy cửa sảnh ga)
+    const gapS = st.id == 'hh' ? HALL_GAP : null;
     const railRun = (a, b) => {
       if (b - a < 0.5) return;
       r.dbin.add('handrail', sweep(main, a, b, sideProf([[outer - 0.08, P + 1.05], [outer - 0.02, P + 1.05], [outer - 0.02, P + 1.1], [outer - 0.08, P + 1.1]], sd), { tile: 1, closed: true, step: 4 }));
@@ -99,9 +100,9 @@ export function addStations({ R, segs: SEGS }) {
         segs.push({ ax: A.wx, az: A.wz, bx: B.wx, bz: B.wz, r: 0.12, bot: Math.min(A.y, B.y) + P - 1.5, top: Math.max(A.y, B.y) + P + 1.05 });
       }
     };
-    if (stairS) {
-      railRun(s0, stairS[0]);
-      railRun(stairS[1], s1);
+    if (gapS) {
+      railRun(s0, gapS[0]);
+      railRun(gapS[1], s1);
     } else railRun(st.id == 'ht' ? s0 : s0 - (st.id == 'bm' ? RAMP : 0), s1);
     // đầu sân ga (phía không có dốc): chắn ngang
     {
@@ -159,6 +160,7 @@ export function addStations({ R, segs: SEGS }) {
     }
     // ghế chờ
     for (let s = c0 + 6; s < c1 - 4; s += 16) {
+      if (gapS && s > gapS[0] - 1.2 && s < gapS[1] + 1.2) continue; // trước cửa sảnh ga
       const B = W(s, sd * 5.75),
         yaw = Math.atan2(-B.tz, B.tx);
       bench(r, B.wx, B.y + P, B.wz, yaw, sd);
@@ -190,7 +192,7 @@ export function addStations({ R, segs: SEGS }) {
     }
     // cột biển đầu sân ga (lối vào)
     {
-      const s = st.id == 'hh' ? st.mid - 5.75 : s0 + 1.5,
+      const s = st.id == 'hh' ? gapS[1] + 3 : s0 + 1.5,
         A = W(s, sd * (st.id == 'hh' ? outer - 0.6 : 5.9)),
         yaw = Math.atan2(-A.tz, A.tx) + Math.PI / 2;
       const y = A.y + P + 2.6;
@@ -214,54 +216,12 @@ export function addStations({ R, segs: SEGS }) {
       r.det.add(lampMesh(A.wx, A.y + P + 4.45, A.wz, Math.atan2(-A.tz, A.tx), glowLamp, 0.5));
       circles.push({ x: A.wx, z: A.wz, r: 0.15, y: A.y + P });
     }
-    // cầu thang Hoàng Hôn: chiếu nghỉ ngang sân ga, bậc chạy dọc theo tuyến xuống mặt đất phía nam
-    if (st.id == 'hh') {
-      const L0 = stairS[0],
-        L1 = stairS[1],
-        dA = outer,
-        dB = outer + 2.4;
-      const yTop = P,
-        gnd = Math.max(4.6, hAt(...xz(W(L1 + 6, sd * (dA + 1.2))))) - main.at(L1).y,
-        nStep = Math.max(1, Math.round((yTop - gnd) / 0.16)),
-        rise = (yTop - gnd) / nStep,
-        run = 0.3;
-      // chiếu nghỉ
-      r.bin.add('deck', sweep(main, L0, L1, sideProf([[dA - 0.02, -0.7], [dB, -0.7], [dB, P], [dA - 0.02, P]], sd), { tile: tileOf('deck'), closed: true, cap0: true, cap1: true }));
-      r.bin.add('pave', sweep(main, L0, L1, sideProf([[dB, P + 0.006], [dA - 0.02, P + 0.006]], sd), { tile: tileOf('pave') }));
-      floors.push({ st, s0: L0, s1: L1, a: dA - 0.05, b: dB, y: () => P });
-      for (let i = 1; i <= nStep; i++) {
-        const sa = L1 + (i - 1) * run,
-          y = yTop - i * rise;
-        r.bin.add('pave', sweep(main, sa, sa + run, sideProf([[dA, gnd - 0.4], [dB, gnd - 0.4], [dB, y], [dA, y]], sd), { tile: tileOf('pave'), closed: true, cap0: true, cap1: true }));
-      }
-      const sEnd = L1 + nStep * run;
-      floors.push({ st, s0: L1, s1: sEnd, a: dA, b: dB, y: (s) => yTop - Math.min(nStep, Math.floor((s - L1) / run) + 1) * rise, stair: true });
-      floors.push({ st, s0: sEnd, s1: sEnd + 1.2, a: dA, b: dB, y: () => gnd, foot: true });
-      // tay vịn hai bên bậc + lan can chiếu nghỉ phía ngoài
-      for (const d of [dA + 0.05, dB - 0.05]) {
-        const A = W(L1, sd * d),
-          B = W(sEnd, sd * d);
-        segs.push({ ax: A.wx, az: A.wz, bx: B.wx, bz: B.wz, r: 0.1, bot: A.y + gnd - 1.5, top: A.y + yTop + 1.05 });
-        r.dbin.add('handrail', tubeRail(A.wx, A.y + yTop + 0.95, A.wz, B.wx, B.y + gnd + 0.95, B.wz));
-      }
-      const A = W(L0, sd * (dB - 0.05)),
-        B = W(L1, sd * (dB - 0.05));
-      segs.push({ ax: A.wx, az: A.wz, bx: B.wx, bz: B.wz, r: 0.1, bot: A.y + P - 1.5, top: A.y + P + 1.05 });
-      const A2 = W(L0, sd * (dA - 0.02)),
-        B2 = W(L0, sd * (dB - 0.05));
-      segs.push({ ax: A2.wx, az: A2.wz, bx: B2.wx, bz: B2.wz, r: 0.1, bot: A2.y + P - 1.5, top: A2.y + P + 1.05 });
-      r.dbin.add('handrail', tubeRail(A.wx, A.y + P + 1.05, A.wz, B.wx, B.y + P + 1.05, B.wz));
-      st.stair = { L0, L1, sEnd, dA, dB, gnd };
-    }
     // trụ chặn cuối tuyến
     if (st.end) buffer(r, st.end == 'start' ? 1.6 : main.L - 1.4, st.end == 'start' ? -1 : 1);
   }
   // trụ chặn cuối nhánh hàng + cuối đường dạt ga hàng (bãi ray nhà máy điện)
   buffer(R('railSpur'), TRK.spur.L - 1.4, 1, TRK.spur);
   buffer(R('railSpur'), TRK.yard.L - 1.4, 1, TRK.yard);
-  function xz(o) {
-    return [o.wx, o.wz];
-  }
   function buffer(r, s, dir, T = main) {
     const p = T.at(s, {}),
       yaw = Math.atan2(-p.tz, p.tx);
@@ -286,14 +246,6 @@ export function addStations({ R, segs: SEGS }) {
     r.bin.add('wood', boxG(x, y + 0.44, z, 1.9, 0.06, 0.42, yaw, 1.2));
     r.bin.add('wood', boxG(x - nx * 0.21, y + 0.72, z - nz * 0.21, 1.9, 0.38, 0.05, yaw, 1.2));
     for (const e of [-0.8, 0.8]) r.bin.add('column', boxG(x + c * e, y + 0.22, z - s * e, 0.06, 0.44, 0.4, yaw, 1));
-  }
-  function tubeRail(ax, ay, az, bx, by, bz) {
-    const g = new THREE.CylinderGeometry(0.03, 0.03, Math.hypot(bx - ax, by - ay, bz - az), 6, 1, true);
-    g.translate(0, Math.hypot(bx - ax, by - ay, bz - az) / 2, 0);
-    const v = new THREE.Vector3(bx - ax, by - ay, bz - az).normalize();
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v));
-    g.translate(ax, ay, az);
-    return g;
   }
   function lampMesh(x, y, z, yaw, m, len = 1.2) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.16), m);

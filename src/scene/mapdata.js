@@ -30,6 +30,7 @@ import { BOAT_PIER } from './boatdata.js';
 import { PAGODA } from './pagoda.js';
 import { TERRACE_MARKS, drawTerraces, terracePlace } from './terracemap.js';
 import { HN, HN_HW, hnNear } from './hnroute.js';
+import { HALL, inHall } from './stationhallsite.js';
 export { EXTRA_MARKS, EXTRA_LINES } from './mapextra.js'; // mốc + nét của module mới (đường, ray, metro, điện)
 
 const HW = T.W / 2;
@@ -102,7 +103,7 @@ export function bridgeLines() {
     { A: { x: PIER.x0, z: PIER.z }, B: { x: PIER.x1, z: PIER.z }, w: PIER.w, col: '#b8875a', name: 'Cầu tàu' },
   ];
 }
-/** Hầm ngầm (bản đồ lớn vẽ nét đứt đè lên ảnh nền): hầm chính, nhánh tới hải đăng, hầm ra suối */
+/** Hầm ngầm (bản đồ lớn vẽ nét đứt đè lên ảnh nền): hầm chính, nhánh xuống Ga Hoàng Hôn, hầm ra suối */
 export function tunnelLines() {
   return [
     [
@@ -672,7 +673,8 @@ function placeAt(x, z, feet) {
     if ((s > T.s0 && s <= T.sP1) || (s >= T.sP2 && s < T.sEnd)) return 'Lối vào hầm';
   }
   const q = branchNear(x, z);
-  if (q && Math.abs(q.lat) < HW + 0.4 && feet < g - 1.5) return 'Hầm nhánh tới hải đăng';
+  if (inHall(x, z) && Math.abs(feet - HALL.floor) < 2) return 'Sảnh Ga Hoàng Hôn';
+  if (q && Math.abs(q.lat) < HW + 0.4 && feet < g - 1.5) return 'Hầm xuống Ga Hoàng Hôn';
   {
     const e = exitNear(x, z);
     if (e && Math.abs(e.lat) < HW + 0.4 && Math.abs(e.along) < 0.6) {

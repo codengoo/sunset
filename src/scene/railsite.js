@@ -225,7 +225,8 @@ const stOf = (id) => STATIONS.rail.find((s) => s.id == id);
 export const STN = [
   { id: 'ht', name: stOf('ht').name, s0: 29.6, s1: 113.3, side: 1, end: 'start' },
   { id: 'bm', name: stOf('bm').name, s0: 1111.4, s1: 1207.2, side: 1 },
-  { id: 'hh', name: stOf('hh').name, s0: 2909.4, s1: 2974.9, side: -1, end: 'end' },
+  // Hoàng Hôn: sân ga 66 m kết thúc 4 m trước trụ chặn cuối tuyến (đoạn thẳng nền cắt sau đường ven biển)
+  { id: 'hh', name: stOf('hh').name, s0: main.L - 70, s1: main.L - 4, side: -1, end: 'end' },
 ];
 for (const st of STN) st.mid = (st.s0 + st.s1) / 2;
 /** sân ga: mép trong (sát ray) / mép ngoài (lệch ngang tính từ tim ray) */
@@ -356,16 +357,16 @@ export const S_MAIN = {
   groundMtn: [846, 1213], // nền đào / đắp sườn bắc Núi Mây (gồm Ga Bản Mây)
   cmStart: sAtCM(CM.sa0 + 0.01), // M
   cmEnd: main.near(...cmW(CM.sa1 - 0.01, CM.railC)).s, // mố đảo chính
-  ke: [0, main.L], // (điền dưới)
+  groundMain: [0, main.L], // (điền dưới) nền đắp / nền cắt đảo chính từ mố cầu Mây tới trụ chặn cuối tuyến
 };
-S_MAIN.ke = [S_MAIN.cmEnd, main.L];
+S_MAIN.groundMain = [S_MAIN.cmEnd, main.L];
 /** sa (trục cầu Mây) tại s tuyến chính (đoạn chung) */
 export function cmSaOfS(s) {
   const p = main.at(s);
   return cmLocal(p.x, p.z)[0];
 }
 
-/** loại kết cấu tại s tuyến chính: 'cut' | 'via' | 'cw' | 'ground' | 'cm' | 'ke' */
+/** loại kết cấu tại s tuyến chính: 'cut' | 'via' | 'cw' | 'ground' | 'cm' */
 export function secAt(s) {
   if (s < S_MAIN.cwStart) return 'cut';
   if (s < S_MAIN.csStart) return 'via';
@@ -374,7 +375,7 @@ export function secAt(s) {
   if (s < S_MAIN.groundMtn[1]) return 'ground';
   if (s < S_MAIN.cmStart) return 'via';
   if (s < S_MAIN.cmEnd) return 'cm';
-  return 'ke';
+  return 'ground';
 }
 
 /* ---------------- trụ cầu cạn ray riêng ---------------- */
@@ -641,6 +642,79 @@ export function railGroundMtn(x, z, h) {
   else if (h > yV) hn = Math.min(h, yV + (d - W) * 1.0);
   else hn = Math.max(h, yV - (d - W) * 0.67);
   const w = Math.min(sm(g0 - 12, g0, q.s), 1 - sm(g1, g1 + 12, q.s));
+  return h + (hn - h) * w;
+}
+/** Nền ray đảo chính (mố cầu Mây -> trụ chặn Ga Hoàng Hôn): lề phẳng ±4.2 m ở TOR−0.68 (dưới đáy ba lát), đắp 1:1.5 trên bãi thấp
+ *  ven biển, đào 1:1 khi vào sườn đồi (đoạn ga). Sân ga Hoàng Hôn (phía nam, d < 0): san phẳng tới 11 m tính từ tim ở mặt sân −0.13
+ *  (thân sân ga phủ lên, sảnh ga đứng trên) rồi mới lên taluy. Tra gần nhất trên riêng đoạn đuôi (tầm 30 m, near() chỉ 14 m). */
+const TAIL_K = Math.max(0, main.at(S_MAIN.cmEnd, {}).i - 2),
+  TAIL = main.P.slice(TAIL_K);
+function tailNear(x, z) {
+  let best = 1e9,
+    o = null;
+  for (let i = 1; i < TAIL.length; i++) {
+    const a = TAIL[i - 1],
+      b = TAIL[i],
+      dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      l2 = dx * dx + dz * dz || 1,
+      t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)),
+      ex = x - a[0] - dx * t,
+      ez = z - a[1] - dz * t,
+      d = Math.hypot(ex, ez);
+    if (d < best) {
+      best = d;
+      o = { i, t, d: ex * dz - ez * dx >= 0 ? d : -d, y: a[2] + (b[2] - a[2]) * t, ad: d, end: i == TAIL.length - 1 && t >= 1 };
+    }
+  }
+  return o;
+}
+/** Đường ngang (ray chính × đường bắc ô tô): s trên tuyến, điểm giao, góc giữa hai tim (rad), hướng đường (đơn vị) */
+export const XING = (() => {
+  const R = ROADS.roadMain.pts;
+  for (let j = 1; j < R.length; j++)
+    for (let i = 1; i < TAIL.length; i++) {
+      const [ax, az] = TAIL[i - 1],
+        [bx, bz] = TAIL[i],
+        [cx, cz] = R[j - 1],
+        [dx, dz] = R[j];
+      const e = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
+      if (Math.abs(e) < 1e-9) continue;
+      const u = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / e,
+        v = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / e;
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      const s = main.S[TAIL_K + i - 1] + u * (main.S[TAIL_K + i] - main.S[TAIL_K + i - 1]),
+        p = main.at(s, {}),
+        rl = Math.hypot(dx - cx, dz - cz),
+        ux = (dx - cx) / rl,
+        uz = (dz - cz) / rl;
+      return { s, x: p.x, z: p.z, y: p.y, ux, uz, ang: Math.acos(Math.abs(ux * p.tx + uz * p.tz)) };
+    }
+  return null;
+})();
+export const RAIL_GROUND_MAIN = { x0: 0, z0: -165, x1: 190, z1: -75 };
+export function railGroundMain(x, z, h) {
+  const B = RAIL_GROUND_MAIN;
+  if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return h;
+  const q = tailNear(x, z);
+  if (!q || q.ad > 30) return h;
+  const sq = main.S[TAIL_K + q.i - 1] + q.t * (main.S[TAIL_K + q.i] - main.S[TAIL_K + q.i - 1]);
+  const g0 = S_MAIN.cmEnd;
+  const yF = q.y - 0.68,
+    W = 4.2,
+    d = q.ad;
+  let hn = d < W ? yF : h > yF ? Math.min(h, yF + (d - W) * 1.0) : Math.max(h, yF - (d - W) * 0.67);
+  const st = STN.find((e) => e.id == 'hh');
+  const wS = q.d < 0 && !q.end ? Math.min(sm(st.s0 - 9, st.s0 - 1, sq), 1 - sm(st.s1 + 1.5, st.s1 + 3.5, sq)) : 0;
+  if (wS > 0) {
+    const yP = q.y + Y.platform - 0.13,
+      WP = 11;
+    const hp = d < 3.4 ? yF : d < WP ? yP : h > yP ? Math.min(h, yP + (d - WP) * 1.0) : Math.max(h, yP - (d - WP) * 0.67);
+    hn += (hp - hn) * wS;
+  }
+  // từ mố cầu tới hết đường ngang: chỉ đắp, không hạ (mặt nút đầu Cầu Mây, mặt đường ngang do roadground san trước)
+  if (XING && sq < XING.s + 16) hn = hn + (Math.max(h, hn) - hn) * (1 - sm(XING.s + 10, XING.s + 16, sq));
+  const w = sm(g0 - 4, g0 + 2, sq) * (1 - sm(26, 30, d));
   return h + (hn - h) * w;
 }
 /** dải hoa / chừa cây: true nếu (x,z) nằm trong hành lang tuyến (lề + taluy) */

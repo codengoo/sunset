@@ -69,11 +69,26 @@ export const BRANCH = {
     [130, -50],
     [110, -54],
     [90, -57.2],
-    [75, -58],
-    [62.2, -58],
+    // từ đây (sau ngã ba hầm cáp t = 114) rẽ phải lên bắc, xuống dốc đều tới cửa sau sảnh Ga Hoàng Hôn (stationhallsite.js)
+    [84.6, -65.6],
+    [85.4, -76],
+    [89.6, -86.2],
+    [94.4, -94.6],
+    [96.3, -99.8],
+    [96.6, -104.55], // lọt vào giữa bề dày tường sau sảnh ga (mặt ngoài z = −104.28)
   ],
-  yEnd: 7.38, // sàn cuối hầm nhánh (= sàn tầng hầm hải đăng cũ)
+  yEnd: 7.4, // sàn cuối hầm nhánh = sàn sảnh ga = mặt sân ga (TOR 6.45 + 0.95)
+  Lref: 162.406, // chiều dài đường tâm cũ (tới tầng hầm hải đăng cũ): sàn đoạn đầu giữ nguyên độ dốc cũ (ngã ba hầm cáp t = 114)
+  tK: 118, // sau quãng này sàn dốc đều xuống sảnh ga
 };
+/** Sàn hầm nhánh tại quãng t (L: chiều dài đường tâm hiện tại, F0: sàn ở ngã ba hầm chính) */
+export function branchFloor(t, L, F0) {
+  const B = BRANCH,
+    k = (u) => F0 + (B.yEnd - F0) * Math.min(1, Math.max(0, (u - 4) / (B.Lref - 8)));
+  if (t <= B.tK) return k(t);
+  const fK = k(B.tK);
+  return fK + (B.yEnd - fK) * Math.min(1, (t - B.tK) / (L - 1.2 - B.tK));
+}
 
 /** Bãi đáp của cầu đá vòm trên Đảo xa đông bắc: điểm mép nước + hướng vào trong đảo (đơn vị).
  * Địa hình quanh đây được san thành bãi cát thoải (terrain.js); cầu đá đi từ đảo chính tới đây. */

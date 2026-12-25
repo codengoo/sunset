@@ -7,7 +7,7 @@
  *        nằm trong [mặt đường − 0.3, mặt đường + 4.8] thì đo khoảng hở ngang tới mép công trình đường (mặt nhựa + lề bộ hành
  *        + bó vỉa / gờ / hộ lan 0.55 m, nút, bãi đỗ): nhỏ nhất phải ≥ 1.0 m;
  *     2. kết cấu của chính cầu mang đường (vòm Cầu Mây rail:arch, tháp Cầu Tây rail:pylon): không lấn mặt nhựa + lề bộ hành;
- *     3. mặt kè ray (rail:ke) + nền đất (rail:soil): không điểm nào trồi lên trên mặt nhựa / lề bộ hành (> +0.03 m);
+ *     3. mặt kè ray (rail:ke, nếu còn) + nền đất (rail:soil): không điểm nào trồi lên trên mặt nhựa / lề bộ hành (> +0.03 m);
  *     4. va chạm (walker.hitsAt, r 0.05): mặt nhựa mọi tuyến (bước 0.75 m dọc, 0.5 m ngang, tới cách mép nhựa 0.3 m) + mặt nút /
  *        bãi đỗ (tới cách mép 1.0 m, trừ đảo giữa vòng xuyến): số điểm bị chặn phải = 0;
  *     5. va chạm thân xe (r 0.95 như car.js) ở |l| 1.0, 1.6, 2.2 (tim làn ±0.6 m), ngoài nút: số điểm bị chặn phải = 0;
@@ -117,7 +117,7 @@ const R = await run(`(async () => {
     }
   });
   const nm = Object.keys(res.names || {});
-  for (const need of ['rail:pier', 'road-piers-', 'power-', 'rail:ke']) if (!nm.some((k) => k.startsWith(need))) return { err: 'chưa dựng xong mesh ' + need + '* (đợi tải hết rồi chạy lại)' };
+  for (const need of ['rail:pier', 'road-piers-', 'power-', 'rail:soil']) if (!nm.some((k) => k.startsWith(need))) return { err: 'chưa dựng xong mesh ' + need + '* (đợi tải hết rồi chạy lại)' };
   // va chạm: mặt nhựa (r 0.05) + thân xe ở tim làn (r 0.95)
   const W = __sx.walker, isl = N.PADS.filter((p) => p.island);
   const desc = (h) => (h.ax != null ? 'đoạn ' + [h.ax, h.az, h.bx, h.bz].map((v) => v.toFixed(1)).join(',') + ' r' + h.r : 'tròn ' + h.x.toFixed(1) + ',' + h.z.toFixed(1) + ' r' + (+h.r).toFixed(2));

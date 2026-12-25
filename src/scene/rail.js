@@ -2,10 +2,10 @@
  *  - kết cấu tầng trên toàn tuyến 2 982 m + nhánh hàng + đường đón gửi Bản Mây: đá ba lát (Gravel Stones), tà vẹt bê tông
  *    (Concrete Floor Worn 001, instanced), ray thép (thân Rusty Metal 02, mặt lăn Metal 032 bóng);
  *  - cầu cạn ray riêng (dầm hộp bê tông Concrete Wall 008, trụ Concrete Layers 02, lan can bê tông + tay vịn thép),
- *    nền đào / đắp sườn bắc Núi Mây (sửa địa hình qua railGroundMtn), kè đá ven biển đảo chính (Large Sandstone Blocks 01);
+ *    nền đào / đắp sườn bắc Núi Mây (railGroundMtn) và đảo chính sau đường ven biển (railGroundMain, mố đá đầu cầu Mây);
  *  - dải hoa dày nhiều màu hai bên ray (model Flowers CC0), loài + độ dày đổi theo mùa (ngày đang xem);
  *  - Cầu Tây + Cầu Mây (railbridge.js), 3 ga (stations.js), đoàn tàu (train.js);
- *  - va chạm: mặt đi trên dầm / nền / kè (zones), lan can mép cầu + kè (segs); vùng regions.js theo PLAN_REGIONS. */
+ *  - va chạm: mặt đi trên dầm / nền (zones), lan can mép cầu (segs); vùng regions.js theo PLAN_REGIONS. */
 import * as THREE from 'three';
 import { PLAN_REGIONS } from './routes-plan.js';
 import { YARD, CW, CM, GAUGE, LOOP, PIERS, PIERS_SPUR, SPUR_SEC, STN, S_MAIN, TRK, Y, cmEdges, cmLocal, cmY, cwEdges, cwLocal, secAt } from './railsite.js';
@@ -120,16 +120,6 @@ const railHead = (c) => [
   [c - 0.036, -0.038],
 ];
 // kè ven biển đảo chính: thân kè (bắc = +d là phía biển), mặt kè TOR-0.6
-const P_KE = [
-  [-15.5, -6.5],
-  [5.6, -10.5],
-  [3.6, -0.75],
-  [3.6, -0.15],
-  [3.25, -0.15],
-  [3.25, -0.6],
-  [-8.2, -0.6],
-  [-15.5, -6.5],
-];
 /** Bỏ phần đoạn va chạm (mép dầm / lan can ray) nằm trên mặt nhựa + lề bộ hành của đường ô tô đã dựng hoặc trong nút / bãi đỗ
  *  ở cùng cao độ (vd. mép làn ô tô Cầu Mây chạy vào ngã ba đầu cầu): lan can thật phía ô tô do roads.js dựng. */
 function offRoad(list) {
@@ -164,55 +154,6 @@ function offRoad(list) {
   }
   return out;
 }
-/* Kè phía đất liền chỗ đường ô tô (thấp hơn mặt kè) chạy sát: mái 1:1.2 trồi lên mặt đường (đường bắc Đảo Hoàng Hôn trước ga)
- * -> thay bằng tường chắn đứng, mặt kè dừng cách mép công trình đường (bó vỉa / hộ lan) 0.5 m, chân tường dưới mặt đường 1 m.
- * keAt(s) -> { c: bề rộng mặt kè phía đất liền (≤ 8.2), k: 0 mái / 1 tường, yb: chân tường (tương đối mặt ray) } */
-const KE_W = 8.2;
-let KE_G = null;
-function keAt(s) {
-  const main = TRK.main,
-    s0 = S_MAIN.cmEnd - 6,
-    s1 = main.L + 6;
-  if (!KE_G) {
-    const n = Math.ceil(s1 - s0) + 1,
-      raw = [],
-      p = {};
-    for (let i = 0; i < n; i++) {
-      main.at(s0 + i, p);
-      let hit = null;
-      for (let d = -3.0; d >= -16; d -= 0.1) {
-        const x = p.x + p.tz * d,
-          z = p.z - p.tx * d;
-        if (!roadSurf(x, z, p.y - 0.6, 0.5)) continue;
-        const q = roadQ(x, z);
-        const ry = q && q.d < 8 ? q.y : p.y;
-        if (ry > p.y - 0.6 + 0.05) continue; // mặt đường cao hơn mặt kè: kè nằm dưới đường
-        hit = { c: Math.max(3.4, Math.min(KE_W, -d)), yb: ry - p.y - 1 };
-        break;
-      }
-      raw.push(hit);
-    }
-    KE_G = raw.map((_, i) => {
-      let c = KE_W,
-        yb = 0,
-        w = 0;
-      for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) {
-        const h = raw[j];
-        if (!h) continue;
-        if (Math.abs(j - i) <= 3) c = Math.min(c, h.c);
-        yb = Math.min(yb, h.yb);
-        w = Math.max(w, 1 - Math.max(0, Math.abs(j - i) - 3) / 4);
-      }
-      return { c, k: w, yb: Math.min(-1.2, yb) };
-    });
-  }
-  const i = Math.max(0, Math.min(KE_G.length - 1, Math.round(s - s0)));
-  return KE_G[i];
-}
-const keProf = (s) => {
-  const { c, k, yb } = keAt(s);
-  return [...P_KE.slice(0, 6), [-c, -0.6], [-15.5 + (15.5 - c - 0.12) * k, -6.5 + (yb + 6.5) * k]];
-};
 // lan can thép (tay vịn) trên gờ bê tông
 const P_HANDRAIL = (d, y0) => [
   [d - 0.03, y0],
@@ -366,36 +307,19 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
     R('railMtnN').bin.add('pier', boxG(p.x, p.y - 4, p.z, 2.2, 7.4, 8.6, yaw, tileOf('pier')));
   }
 
-  /* ---- kè đảo chính ---- */
+  /* ---- nền đảo chính (mố cầu Mây -> trụ chặn Ga Hoàng Hôn): nền đắp / đào do railGroundMain san (railground.js);
+   *      mố đầu cầu: tường chắn đá + hai tường cánh ôm nền đắp ---- */
   {
-    const s0 = S_MAIN.cmEnd - 2,
-      s1 = main.L,
-      r = R('railMain');
-    r.bin.add('ke', sweep(main, s0, s1 + 3, keProf, { tile: tileOf('ke'), step: 2, cap0: true, cap1: true, closed: true }));
-    // lề đất trồng hoa phía đất liền (mặt kè)
-    r.bin.add(
-      'soil',
-      sweep(
-        main,
-        s0,
-        s1 + 3,
-        (s) => [
-          [-keAt(s).c, -0.58],
-          [-3.0, -0.58],
-        ],
-        { tile: tileOf('soil'), step: 2 },
-      ),
-    );
-    r.dbin.add('handrail', sweep(main, s0, s1 + 3, P_HANDRAIL(3.42, 0.95), { tile: 1, closed: true }));
-    const p = {};
-    for (let s = s0 + 1; s < s1 + 3; s += 2.5) {
-      main.at(s, p);
-      r.dbin.add('handrail', boxG(p.x + p.tz * 3.42, p.y + 0.4, p.z - p.tx * 3.42, 0.05, 1.1, 0.05, 0, 1));
+    const p = main.at(S_MAIN.cmEnd, {}),
+      yaw = Math.atan2(-p.tz, p.tx),
+      r = R('railMain'),
+      bot = Math.min(groundAt(p.x, p.z), 0) - 1.5,
+      hgt = p.y - 0.7 - bot;
+    r.bin.add('pier', boxG(p.x + p.tx * 0.4, bot + hgt / 2, p.z + p.tz * 0.4, 1.6, hgt, 8.6, yaw, tileOf('pier')));
+    for (const sd of [-1, 1]) {
+      const d = sd * 4.1;
+      r.bin.add('pier', boxG(p.x + p.tx * 3.4 + p.tz * d, bot + hgt / 2, p.z + p.tz * 3.4 - p.tx * d, 5.0, hgt, 0.5, yaw, tileOf('pier')));
     }
-    edgeSegs(main, s0, s1 + 3, [3.45], -0.6);
-    // đầu kè phía đông (bịt)
-    const e = main.at(s1 + 3, {});
-    segs.push({ ax: e.x + e.tz * 3.5, az: e.z - e.tx * 3.5, bx: e.x - e.tz * 8, bz: e.z + e.tx * 8, r: 0.2, bot: e.y - 2, top: e.y + 1 });
   }
 
   /* ---- cầu Tây, cầu Mây, ga, tàu ---- */
@@ -474,14 +398,13 @@ export function addRail(scene, { walker, quality = () => 'mid', hud = document.b
           if (off > so && off < no) take(cmY(sa) - 0.2);
         }
       }
-      // tuyến chính: cầu cạn / nền / kè
+      // tuyến chính: cầu cạn / nền
       const q = main.near(x, z);
       if (q) {
         const sec = secAt(q.s),
           ad = q.ad;
         if (sec == 'via' && ad < 2.8) take(q.y - 0.2);
         else if ((sec == 'ground' || sec == 'cut') && ad < 3.0) take(q.y - 0.2 - (ad > 1.8 ? (ad - 1.8) * 0.3 : 0));
-        else if (sec == 'ke' && q.d < 3.4 && q.d > -keAt(q.s).c) take(ad < 1.8 ? q.y - 0.2 : q.y - 0.58);
       }
       const qs = spur.near(x, z);
       if (qs && qs.s > SPUR_SEC.sLeave - 1 && qs.ad < 2.8) take(qs.s > YARD.sIn ? (qs.ad < 1.5 ? qs.y - 0.08 : null) : qs.y - 0.2);
@@ -575,7 +498,7 @@ const seasonOf = (d) => {
   return s;
 };
 function addTrackFlowers(R, root, stations) {
-  // điểm trồng: lề nền đất (2.5–7 m hai bên) — sườn Núi Mây, nền nhánh hàng, đầu cụt Hòn Tây, mặt kè đảo chính
+  // điểm trồng: lề nền đất (2.5–7 m hai bên) — sườn Núi Mây, nền nhánh hàng, đầu cụt Hòn Tây, nền ray đảo chính
   const spots = { railMtnN: [], railSpur: [], railWest: [], railMain: [] };
   let seed = 9173;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -609,7 +532,7 @@ function addTrackFlowers(R, root, stations) {
   plant(main, S_MAIN.groundMtn[0] + 4, S_MAIN.groundMtn[1] - 4, 2.6, 7.2, 'railMtnN', 6.5);
   plant(spur, SPUR_SEC.ground[0] + 3, SPUR_SEC.ground[1] - 3, 3.2, 8.5, 'railSpur', 4, 0, (x, z, q) => q.y - 0.66 - 0.6 * 0);
   plant(main, 3, S_MAIN.cutHT[1], 2.8, 6.5, 'railWest', 4.5);
-  plant(main, S_MAIN.cmEnd + 2, main.L + 2, 3.0, 8.0, 'railMain', 6, -1, (x, z, q) => q.y - 0.58);
+  plant(main, S_MAIN.cmEnd + 6, main.L - 2, 3.3, 6.0, 'railMain', 4);
   // (đoạn nền đắp nhánh hàng: cao độ hoa theo mặt nền, hoa chỉ trên đỉnh nền)
   for (const sp of spots.railSpur) {
     const q = spur.near(sp[0], sp[2]);

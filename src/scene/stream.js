@@ -12,6 +12,7 @@ import { mulberry32, rngKit } from './rng.js';
 import { NOISE_GLSL, WIND, fbm } from './util.js';
 import { waterNormals } from './water.js';
 import { addGrime, skirtRect } from './groundgrime.js';
+import { roadClear } from './roadnet.js';
 
 /** quãng s của guồng nước trên suối (suối đã uốn khúc, neo giữ nguyên chỗ guồng) */
 const S_MILL = STREAM_S.mill;
@@ -417,6 +418,8 @@ diffuseColor.a*=e*vW.x;diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,.35,vW.y));}`,
         stones.push({ x, z, y: hAt(x, z) + r * 0.2, r, rot: K.r(0, 6.28), s: p.s, bar: true });
       }
     }
+    // chừa mặt đường ô tô + lề (đoạn suối chui cống qua đường ven biển bắc)
+    for (let i = stones.length - 1; i >= 0; i--) if (roadClear(stones[i].x, stones[i].z, 0.4)) stones.splice(i, 1);
     const geo = new THREE.IcosahedronGeometry(1, 1);
     {
       const p = geo.attributes.position;

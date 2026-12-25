@@ -1,16 +1,19 @@
 /* San nền tuyến tàu hỏa (groundmods.js): file lá, chỉ dữ liệu tuyến (railsite.js -> routes-plan.js, mtntrails.js).
  *  - 'mtn': nền đào / đắp sườn bắc Núi Mây s 846–1213 (gồm Ga Bản Mây + đường đón gửi): lề phẳng ±7.5 m ở TOR−0.5 (trồng hoa),
  *    taluy đào 1:1, đắp 1:1.5.
+ *  - 'main': đảo chính từ mố cầu Mây tới trụ chặn Ga Hoàng Hôn (railGroundMain).
  *  - 'west': đầu cụt Ga Hòn Tây trong nền đào (s < 29.6), hạ đất dưới gầm cầu cạn ga (s 29.6–62, đất thấp hơn đáy dầm),
  *    nền đắp / đào đoạn nhánh hàng chạy trên bờ nam Hòn Tây. */
 import { GROUND_MODS } from './groundmods.js';
-import { SPUR_SEC, TRK, railGroundMtn } from './railsite.js';
+import { RAIL_GROUND_MAIN, SPUR_SEC, TRK, railGroundMain, railGroundMtn } from './railsite.js';
 
 const sm = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 GROUND_MODS.push({ id: 'railMtn', isle: 'mtn', x0: -1850, z0: 470, x1: -1400, z1: 640, fn: railGroundMtn });
+// đảo chính: nền đắp bãi thấp ven biển + nền cắt sườn đồi đoạn Ga Hoàng Hôn (sân ga phía nam san phẳng)
+GROUND_MODS.push({ id: 'railMain', isle: 'main', ...RAIL_GROUND_MAIN, fn: railGroundMain });
 
 // Hòn Tây: đầu cụt + gầm ga
 GROUND_MODS.push({

@@ -50,6 +50,7 @@ import { addTerraces } from './terraces.js';
 import { VILLAGE_MODELS, addVillage } from './village.js';
 import { addFalls } from './falls.js';
 import { addRail } from './rail.js';
+import { addStationHall } from './stationhall.js';
 import { addFauna } from './fauna/index.js';
 import { addHelipad } from './helipad.js';
 import { createOrbitPan, groundH } from './orbitpan.js';
@@ -175,6 +176,8 @@ export function createScene(stage, { onFrame } = {}) {
   // dựng trễ (loader.js): tuyến qua 3 đảo, ga Hoàng Hôn trên đảo chính -> tâm giữa tuyến, bán kính phủ cả 3 ga
   let rail = null;
   deferBuild({ name: 'rail', center: { x: -1200, z: 250 }, radius: 1500, build() { rail = addRail(scene, { walker, hud: stage }); rail.setNight(nightK); } });
+  // sảnh Ga Hoàng Hôn (cắt vào sườn đồi, cửa sau nối hầm nhánh từ hầm chính) + đường ngang ray × đường bắc (stationhall.js)
+  const hhHall = addStationHall(scene, { walker });
   // tàu điện ngầm M1 (metro.js / metrosite.js): 4 ga ngầm, hầm, đoàn tàu tự động, thang máy kiốt — tự addStatic + registerRegion.
   // Dựng trễ (loader.js): tuyến Hòn Tây – Bến Mây – Hoàng Hôn, tâm giữa tuyến; xong thì áp lại va chạm vật dựng (metro bọc walker.setProps)
   let metro = null;
@@ -466,6 +469,7 @@ export function createScene(stage, { onFrame } = {}) {
     pagoda?.setNight(nightK);
     village?.setNight(nightK);
     rail?.setNight(nightK);
+    hhHall.setNight(nightK);
     power?.setNight(nightK);
     roads.setNight(nightK);
     hnPark.setNight(nightK);
@@ -719,6 +723,7 @@ export function createScene(stage, { onFrame } = {}) {
       PERF.e();
       PERF.b('rail');
       const onTrain = rail ? rail.update(dt / 1000, cam, riding || driving || zipping || onBoat) : false;
+      hhHall.update(dt / 1000, rail?.trains);
       PERF.e();
       if (walker.active) {
         if (!riding && !driving && !onBoat && !zipping && !onTrain) walker.update(dt / 1000);

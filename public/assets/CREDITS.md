@@ -19,7 +19,7 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 - Raw Plank Wall — Dimitrios Savva — https://polyhaven.com/a/raw_plank_wall — CC0 1.0
 - Bark Willow 02 — Charlotte Baglioni — https://polyhaven.com/a/bark_willow_02 — CC0 1.0
 - Concrete Layers 02 — Rob Tuytel — https://polyhaven.com/a/concrete_layers_02 — CC0 1.0
-- Plaster Stone Wall 01 (tường trong hải đăng) — Charlotte Baglioni — https://polyhaven.com/a/plaster_stone_wall_01 — CC0 1.0
+- Plaster Stone Wall 01 (tường trong hải đăng, tường trong sảnh Ga Hoàng Hôn) — Charlotte Baglioni — https://polyhaven.com/a/plaster_stone_wall_01 — CC0 1.0
 - Grass Medium 01 (cụm cỏ 3D + atlas thẻ cỏ, scripts/grass-assets.mjs) — Rob Tuytel, Rico Cilliers — https://polyhaven.com/a/grass_medium_01 — CC0 1.0
 - Japanese Camphor Bark (vỏ cây lá rộng dựng bằng code + 5 cây lớn) — Charlotte Baglioni — https://polyhaven.com/a/japanese_camphor_bark — CC0 1.0
 - Rock Face 03 (vách đá trong hầm, suối nguồn; mặt dốc đứng của địa hình, chiếu ba mặt) — Dario Barresi, Rico Cilliers — https://polyhaven.com/a/rock_face_03 — CC0 1.0
@@ -40,7 +40,7 @@ Tất cả từ Poly Haven, giấy phép CC0 1.0 (public domain). Đã giảm l�
 Đợt biển / cát / cầu lớn / nhà máy phát điện / nhà kho (texture: WebP 1024+512; model: scripts/model-assets.mjs):
 - Sand 03 (cát khô bãi biển) — Charlotte Baglioni — https://polyhaven.com/a/sand_03 — CC0 1.0
 - Damp Beach Sand 02 (cát ướt mép nước) — Dimitrios Savva — https://polyhaven.com/a/damp_beach_sand_02 — CC0 1.0
-- Large Sandstone Blocks 01 (vòm + trụ cầu đá) — Rob Tuytel — https://polyhaven.com/a/large_sandstone_blocks_01 — CC0 1.0
+- Large Sandstone Blocks 01 (vòm + trụ cầu đá, lanh tô, mũ tường, vòng cuốn sảnh Ga Hoàng Hôn) — Rob Tuytel — https://polyhaven.com/a/large_sandstone_blocks_01 — CC0 1.0
 - Medieval Blocks 02 (lan can cầu đá, cửa vòm hầm ra suối) — Rob Tuytel — https://polyhaven.com/a/medieval_blocks_02 — CC0 1.0
 - Asphalt 02 (mặt cầu lớn) — Rob Tuytel — https://polyhaven.com/a/asphalt_02 — CC0 1.0
 - Old Wood Floor (sàn, xà nhà máy phát điện) — Guillaume Monsergent — https://polyhaven.com/a/old_wood_floor — CC0 1.0
@@ -91,11 +91,11 @@ Cáp treo vượt biển sang Đảo núi lớn (src/scene/cablecar.js, mtnpatch
 - Vệt gỉ chảy ở mối nối cột cáp treo: mặt nạ alpha vẽ bằng code, màu/normal từ Rusty Metal 02 (ở trên)
 - Metal Plate 02 (cột thép dàn vượt biển) — Rob Tuytel — https://polyhaven.com/a/metal_plate_02 — CC0 1.0
 - Blue Metal Plate (vỏ động cơ / hộp số trong ga) — Rob Tuytel — https://polyhaven.com/a/blue_metal_plate — CC0 1.0
-- Concrete Wall 008 (bệ ga, móng cột, bệ máy) — Rob Tuytel — https://polyhaven.com/a/concrete_wall_008 — CC0 1.0
+- Concrete Wall 008 (bệ ga, móng cột, bệ máy, bệ cột rào chắn đường ngang) — Rob Tuytel — https://polyhaven.com/a/concrete_wall_008 — CC0 1.0
 - Concrete Floor Worn 001 (sàn chờ, làn cabin, vạch sơn) — Rob Tuytel — https://polyhaven.com/a/concrete_floor_worn_001 — CC0 1.0
 - Box Profile Metal Sheet (mái tôn ga) — Rob Tuytel — https://polyhaven.com/a/box_profile_metal_sheet — CC0 1.0
-- Metal 032 (khung thép ga, lan can, bánh xe dẫn cáp, tay treo + khung kính cabin) — ambientCG — https://ambientcg.com/view?id=Metal032 — CC0 1.0
-- Painted Metal 004 (vỏ cabin sơn đỏ) — ambientCG — https://ambientcg.com/view?id=PaintedMetal004 — CC0 1.0
+- Metal 032 (khung thép ga, lan can, bánh xe dẫn cáp, tay treo + khung kính cabin, khung biển, chân ghế sảnh Ga Hoàng Hôn) — ambientCG — https://ambientcg.com/view?id=Metal032 — CC0 1.0
+- Painted Metal 004 (vỏ cabin sơn đỏ, cột rào chắn + cột đèn đường ngang (sơn vàng)) — ambientCG — https://ambientcg.com/view?id=PaintedMetal004 — CC0 1.0
 - Metal 027 (khung ghế ống inox, tay vịn, tấm ốp vách trong cabin) — ambientCG — https://ambientcg.com/view?id=Metal027 — CC0 1.0
 - Brown Leather (đệm ngồi + tựa lưng bọc da trong cabin) — Rob Tuytel — https://polyhaven.com/a/brown_leather — CC0 1.0
 - Rope 001 (cáp thép xoắn, khử màu; dây thừng gai ở cầu tàu gỗ: lan can dây, quấn đầu cọc, cuộn thừng, dây buộc thuyền) — ambientCG — https://ambientcg.com/view?id=Rope001 — CC0 1.0
@@ -136,7 +136,7 @@ Bến cảng bờ đông nam đảo chính (src/scene/harbor.js, harborsite.js �
 - Tự làm: hình kè, cầu tàu, cầu gỗ, cột neo (lathe), pallet, cuộn dây, container (khung + tay khoá), tàu cá gỗ (vỏ lofting, sơn chống hà / đường nước / thân xanh vẽ bằng shader theo cao độ), đèn hiệu chớp, quầng đèn ban đêm. Không tìm được model tàu cá / ca nô hiện đại CC0 dạng thật (Poly Haven chỉ có thuyền buồm cổ), nên dựng bằng code.
 
 Bãi tắm phía nam (src/scene/beachset.js):
-- Teak Veneer (khung ghế nằm, cán ô) — Jenelle van Heerden — https://polyhaven.com/a/teak_veneer — CC0 1.0
+- Teak Veneer (khung ghế nằm, cán ô, quầy vé, ghế chờ, ốp chân tường sảnh Ga Hoàng Hôn) — Jenelle van Heerden — https://polyhaven.com/a/teak_veneer — CC0 1.0
 - Cotton Jersey (đệm ghế, khử màu + nhuộm) — colormass, Rico Cilliers — https://polyhaven.com/a/cotton_jersey — CC0 1.0
 - Stretch Poplin (vân vải ô dù, normal map) — colormass, Rico Cilliers — https://polyhaven.com/a/stretch_poplin — CC0 1.0
 - Terry Cloth (khăn tắm, normal + độ nhám) — colormass, Rico Cilliers — https://polyhaven.com/a/terry_cloth — CC0 1.0
@@ -234,9 +234,9 @@ Chùa Vân Sơn trên sườn tây bắc Đảo núi lớn (src/scene/pagoda.js,
 - Yellow Plaster (tường hồi, tường hậu chính điện) — Rob Tuytel — https://polyhaven.com/a/yellow_plaster — CC0 1.0
 - Worn Mossy Plasterwall (trụ biểu, tường bao cổng, bờ nóc, bờ dải, đầu đao, rồng chầu) — Amal Kumar — https://polyhaven.com/a/worn_mossy_plasterwall — CC0 1.0
 - Mossy Brick (lan can gạch, tường chắn nền sân, chân tường điện) — Amal Kumar — https://polyhaven.com/a/mossy_brick — CC0 1.0
-- Sandstone Blocks 05 (nền điện, nền tháp chuông, thành bậc, chân tảng, trụ lan can, cột đèn, bể nước, bồn cây, bệ lư hương) — Rob Tuytel — https://polyhaven.com/a/sandstone_blocks_05 — CC0 1.0
+- Sandstone Blocks 05 (nền điện, nền tháp chuông, thành bậc, chân tảng, trụ lan can, cột đèn, bể nước, bồn cây, bệ lư hương, tường đá sảnh Ga Hoàng Hôn) — Rob Tuytel — https://polyhaven.com/a/sandstone_blocks_05 — CC0 1.0
 - Red Sandstone Pavement (bậc đá, sân đá trước cổng) — Amal Kumar — https://polyhaven.com/a/red_sandstone_pavement — CC0 1.0
-- Terracotta Floor Tiles (sân lát gạch, nền trong điện) — Dimitrios Savva — https://polyhaven.com/a/terracotta_floor_tiles — CC0 1.0
+- Terracotta Floor Tiles (sân lát gạch, nền trong điện, sàn sảnh Ga Hoàng Hôn) — Dimitrios Savva — https://polyhaven.com/a/terracotta_floor_tiles — CC0 1.0
 - Chinese Hackberry Bark (thân cây đại) — Charlotte Baglioni — https://polyhaven.com/a/chinese_hackberry_bark — CC0 1.0
 - Bark Platanus (thân cây bồ đề) — Dimitrios Savva — https://polyhaven.com/a/bark_platanus — CC0 1.0
 - Dùng lại: Old Wood Floor (mặt dưới mái), Metal 035 (chuông đồng, lư hương, tượng Phật thếp vàng, viền bệ thờ), Rock 07 + Namaqualand Boulder 02 (hòn non bộ)
@@ -289,7 +289,7 @@ Tự làm: hình nhà lò (tiện + vòm elip), tháp hyperboloid, cột giàn (
 
 ## Tàu hỏa Hòn Tây – Bản Mây – Hoàng Hôn, Cầu Tây + Cầu Mây (kết cấu), 3 ga (rail.js, railsite.js, railgeo.js, railbridge.js, railground.js, stations.js, train.js, src/audio/trainSound.js)
 Mới tải (Poly Haven, 1k, chuyển webp diffuse / nor_gl / arm):
-- Gravel Stones (đá ba lát) — Amal Kumar — https://polyhaven.com/a/gravel_stones — CC0 1.0
+- Gravel Stones (đá ba lát, mái sỏi sảnh Ga Hoàng Hôn) — Amal Kumar — https://polyhaven.com/a/gravel_stones — CC0 1.0
 - Square Concrete Pavers (mặt sân ga lát gạch bê tông) — Amal Kumar — https://polyhaven.com/a/square_concrete_pavers — CC0 1.0
 - Anti Slip Concrete (dải gạch xúc giác mép sân ga) — Charlotte Baglioni — https://polyhaven.com/a/anti_slip_concrete — CC0 1.0
 - Painted Metal Shutter (mái tôn mái che sân ga) — Dario Barresi, Rico Cilliers, Charlotte Baglioni — https://polyhaven.com/a/painted_metal_shutter — CC0 1.0
@@ -302,9 +302,9 @@ Tự làm: mặt cắt ray / ba lát / dầm / sân ga quét dọc tuyến, toa 
 Tàu điện ngầm M1 — 4 ga ngầm, hầm ray, đoàn tàu tự động, thang máy cửa lên (src/scene/metro.js, metrosite.js, src/audio/metroSound.js; texture WebP 1024+512 tải từ API Poly Haven, chuyển bằng scripts/dive-tex.mjs):
 - Granite Tile (sàn sân ga + sảnh trên, bậc thang, bệ kiốt) — Charlotte Baglioni — https://polyhaven.com/a/granite_tile — CC0 1.0
 - Long White Tiles (ốp tường sân ga, sảnh, hành lang) — Jenelle van Heerden, Sergej Majboroda — https://polyhaven.com/a/long_white_tiles — CC0 1.0
-- Rough Concrete (nền đường ray, lòng hầm) — Dimitrios Savva — https://polyhaven.com/a/rough_concrete — CC0 1.0
+- Rough Concrete (nền đường ray, lòng hầm, trần sảnh Ga Hoàng Hôn) — Dimitrios Savva — https://polyhaven.com/a/rough_concrete — CC0 1.0
 - Dashed Anti Skid Tiles (dải gạch dẫn hướng vàng mép sân ga) — Amal Kumar — https://polyhaven.com/a/dashed_anti_skid_tiles — CC0 1.0
-- Rubber Tiles (sàn toa tàu, sàn cabin thang máy) — Amal Kumar — https://polyhaven.com/a/rubber_tiles — CC0 1.0
+- Rubber Tiles (sàn toa tàu, sàn cabin thang máy, tấm cao su đường ngang) — Amal Kumar — https://polyhaven.com/a/rubber_tiles — CC0 1.0
 - Dùng lại ở trên: Concrete Wall 008 (vỏ ống hầm, vách giếng thang máy), Concrete Layers 02 (tường bê tông đầu ga), Metal Plate 02 (trần sân ga, nóc toa), Metal 032 (cửa chắn sân ga, lan can, vỏ toa, khung kiốt, vách cabin), Metal 016 (ray dẫn điện, cột vịn, cửa thang máy), Metal 027 (ray), Rusty Metal 02 (giá đỡ cáp, gầm toa), Rubber 004 (cáp hầm, đệm nối toa), Plastic 010 (ghế chờ, ghế toa), Plastic 006 (ốp nội thất toa), Painted Metal 004 (bảng, vỏ máy bán vé, sọc cam thân tàu), Box Profile Metal Sheet (vách sau kiốt), Concrete Floor Worn 001 (mái kiốt).
 - Tự làm: ống hầm, tà vẹt, đèn hầm, sân ga, cửa chắn trượt, cầu thang + lan can kính, sảnh soát vé + cổng, kiốt kính, giếng + cabin thang máy, đoàn tàu 3 toa (thân, cửa trượt, ghế, cột vịn, giá chuyển hướng, đèn pha) dựng bằng code; biển tên ga, sơ đồ tuyến, bảng giờ tàu điện tử vẽ canvas; chiếu sáng ngầm trong shader. Âm thanh tàu, cửa, loa thông báo, thang máy, quạt thông gió: tổng hợp WebAudio (giọng đọc thông báo dùng speechSynthesis của trình duyệt nếu có giọng tiếng Việt).
 

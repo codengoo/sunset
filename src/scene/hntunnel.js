@@ -301,7 +301,7 @@ function buildSigns(grp, metalM, texSize) {
       -1,
       [
         { text: 'Ga cáp treo', dir: st },
-        { text: 'Hầm chính · Hải đăng', dir: -st },
+        { text: 'Hầm chính · Ga Hoàng Hôn', dir: -st },
       ],
       1.2,
       0.6,
